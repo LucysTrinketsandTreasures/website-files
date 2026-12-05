@@ -13,8 +13,23 @@ permalink: /games/pet-shop-3d/
 
     <div class="pw-hud">
       <span class="pw-stat" id="pw-coins">🪙 0</span>
-      <span class="pw-stat pw-stat2" id="pw-count">🏠 0 / 6</span>
-      <span class="pw-help">Move: <b>WASD</b> or <b>arrow keys</b> · Talk/enter: <b>E</b></span>
+      <span class="pw-stat pw-stat2" id="pw-count" title="Pets in your shop">🏠 0 / 6</span>
+      <span class="pw-stat pw-stat3" id="pw-sale" title="Pets up for adoption">📋 0 / 6</span>
+      <button class="pw-hbtn" id="pw-custom-btn" type="button" title="Customize">🎨 <span class="pw-hide-sm">Customize</span></button>
+      <button class="pw-hbtn" id="pw-full-btn" type="button" title="Full screen">⛶ <span class="pw-hide-sm" id="pw-full-label">Full screen</span></button>
+      <span class="pw-help">Move: <b>WASD</b> / <b>arrows</b> · Talk/enter: <b>E</b></span>
+    </div>
+
+    <div class="pw-req" id="pw-req" hidden role="alert">
+      <div class="pw-face pw-req-face" id="pw-req-face"></div>
+      <div>
+        <b>📩 Adoption request!</b>
+        <p id="pw-req-text"></p>
+        <div class="pw-req-btns">
+          <button class="pw-btn pw-main pw-small-btn" id="pw-req-yes" type="button"></button>
+          <button class="pw-btn pw-small-btn" id="pw-req-no" type="button">Not yet</button>
+        </div>
+      </div>
     </div>
 
     <button class="pw-prompt" id="pw-prompt" type="button" hidden></button>
@@ -30,10 +45,13 @@ permalink: /games/pet-shop-3d/
     <div class="pw-start" id="pw-start">
       <div class="pw-card">
         <div class="pw-big">🐱🌲🐶</div>
-        <h2>Pet Shop Adventure</h2>
-        <p>Walk north into the forest to find cats and dogs. Walk up to your pink pet shop and press <b>E</b> to go inside.</p>
+        <h2>Pet Shop World 3D</h2>
+        <p>Walk north into the forest to find cats and dogs. Walk up to your pet shop and press <b>E</b> to go inside.</p>
         <p class="pw-small">Move with <b>WASD</b> or the <b>arrow keys</b> (or the arrow buttons on a phone).</p>
-        <button class="pw-btn pw-main" id="pw-play" type="button">▶ Play</button>
+        <div class="pw-actions">
+          <button class="pw-btn pw-main" id="pw-play" type="button">▶ Play</button>
+          <button class="pw-btn" id="pw-start-custom" type="button">🎨 Customize</button>
+        </div>
       </div>
     </div>
 
@@ -42,9 +60,14 @@ permalink: /games/pet-shop-3d/
         <div class="pw-face" id="pw-found-face"></div>
         <h2 id="pw-found-name"></h2>
         <p id="pw-found-info"></p>
+        <label class="pw-field">Give them a name:
+          <input id="pw-found-input" type="text" maxlength="12" autocomplete="off" spellcheck="false">
+          <span class="pw-counter" id="pw-found-count"></span>
+        </label>
+        <p class="pw-err" id="pw-found-err"></p>
         <div class="pw-actions">
           <button class="pw-btn pw-main" id="pw-adopt" type="button">❤️ Adopt</button>
-          <button class="pw-btn" id="pw-home" type="button"></button>
+          <button class="pw-btn" id="pw-home" type="button">📋 Put up for adoption</button>
           <button class="pw-btn pw-small-btn" id="pw-bye" type="button">👋 Say goodbye</button>
         </div>
       </div>
@@ -52,17 +75,59 @@ permalink: /games/pet-shop-3d/
 
     <div class="pw-modal" id="pw-shop" hidden>
       <div class="pw-card pw-shopcard">
-        <h2>Your Pet Shop</h2>
+        <h2 id="pw-shop-title">Your Pet Shop</h2>
         <p class="pw-small">Tap two pets of the same kind (two cats or two dogs), then press <b>Breed</b> to welcome a baby!</p>
         <div class="pw-actions">
           <button class="pw-btn pw-main" id="pw-breed" type="button" disabled>💞 Breed</button>
           <button class="pw-btn" id="pw-upgrade" type="button"></button>
+          <button class="pw-btn" id="pw-shop-custom" type="button">🎨 Customize</button>
           <button class="pw-btn" id="pw-leave" type="button">🚪 Leave shop</button>
         </div>
         <p class="pw-shopmsg" id="pw-shopmsg"></p>
+        <h3 class="pw-h3" id="pw-home-h"></h3>
         <div class="pw-grid" id="pw-pets"></div>
         <p class="pw-small" id="pw-empty">No pets yet. Go explore the forest!</p>
+        <h3 class="pw-h3" id="pw-sale-h"></h3>
+        <p class="pw-small">These pets wait in the For Adoption pen. Families will send you requests to adopt them!</p>
+        <div class="pw-grid" id="pw-salepets"></div>
         <button class="pw-btn pw-small-btn" id="pw-reset" type="button">Start over</button>
+      </div>
+    </div>
+
+    <div class="pw-modal" id="pw-rename" hidden>
+      <div class="pw-card">
+        <h2>Rename</h2>
+        <label class="pw-field">New name:
+          <input id="pw-rename-input" type="text" maxlength="12" autocomplete="off" spellcheck="false">
+          <span class="pw-counter" id="pw-rename-count"></span>
+        </label>
+        <p class="pw-err" id="pw-rename-err"></p>
+        <div class="pw-actions">
+          <button class="pw-btn pw-main" id="pw-rename-ok" type="button">✔ Save</button>
+          <button class="pw-btn" id="pw-rename-cancel" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pw-modal" id="pw-custom" hidden>
+      <div class="pw-card pw-customcard">
+        <h2>Customize</h2>
+        <h3 class="pw-h3">👤 You</h3>
+        <label class="pw-field">Your name:
+          <input id="pw-pname" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Your name">
+        </label>
+        <div class="pw-row"><span>Shirt</span><div class="pw-sws" data-group="shirt"></div></div>
+        <div class="pw-row"><span>Hair</span><div class="pw-sws" data-group="hair"></div></div>
+        <div class="pw-row"><span>Skin</span><div class="pw-sws" data-group="skin"></div></div>
+        <h3 class="pw-h3">🏪 Your shop</h3>
+        <label class="pw-field">Shop name:
+          <input id="pw-sname" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Pet Shop">
+        </label>
+        <div class="pw-row"><span>Walls</span><div class="pw-sws" data-group="wall"></div></div>
+        <div class="pw-row"><span>Roof</span><div class="pw-sws" data-group="roof"></div></div>
+        <div class="pw-actions">
+          <button class="pw-btn pw-main" id="pw-custom-done" type="button">✔ Done</button>
+        </div>
       </div>
     </div>
   </div>
@@ -73,23 +138,39 @@ permalink: /games/pet-shop-3d/
   .pw-title { font-family: var(--font-script); font-weight: 400; font-size: clamp(2.4rem, 8vw, 3.6rem); line-height: 1.1; }
   .pw-sub { color: var(--ink-soft); margin: 4px 0 14px; }
   .pw-game { position: relative; height: min(72vh, 620px); min-height: 380px; border-radius: 18px; overflow: hidden; background: #bae1ff; box-shadow: 0 6px 20px rgba(74,63,79,.15); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pw-game:fullscreen { height: 100%; border-radius: 0; }
+  .pw-game:-webkit-full-screen { height: 100%; border-radius: 0; }
+  .pw-game.pw-full { position: fixed; inset: 0; z-index: 9999; height: 100vh; height: 100dvh; min-height: 0; border-radius: 0; }
+  body.pw-noscroll { overflow: hidden; }
   #pw-canvas { display: block; width: 100%; height: 100%; outline: none; }
   .pw-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: none; }
   .pw-stat { font-weight: 700; padding: 4px 12px; border-radius: 999px; background: var(--pastel-yellow); box-shadow: 0 2px 6px rgba(0,0,0,.1); }
   .pw-stat2 { background: var(--pastel-blue); }
-  .pw-help { margin-left: auto; font-size: .82rem; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.85); }
+  .pw-stat3 { background: #ffd8e8; }
+  .pw-hbtn { pointer-events: auto; font: 700 .9rem var(--font-body); padding: 4px 12px; border-radius: 999px; border: 2px solid var(--pastel-purple); background: #fff; color: var(--ink); cursor: pointer; }
+  .pw-hbtn:hover { background: var(--pastel-purple); }
+  .pw-help { margin-left: auto; font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.85); }
   .pw-prompt { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font: 700 1rem var(--font-body); padding: 10px 20px; border-radius: 999px; border: 3px solid #ff9cc9; background: #fff; color: var(--ink); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
-  .pw-toast { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); max-width: 90%; margin: 0; padding: 6px 14px; border-radius: 12px; background: rgba(255,255,255,.92); font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .pw-toast { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); max-width: 90%; margin: 0; padding: 6px 14px; border-radius: 12px; background: rgba(255,255,255,.95); font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; }
   .pw-toast.on { opacity: 1; }
+  .pw-req { position: absolute; top: 54px; right: 10px; z-index: 5; display: flex; gap: 10px; align-items: center; max-width: 330px; padding: 10px 12px; border-radius: 16px; background: #fff; border: 3px solid #ffd8e8; box-shadow: 0 6px 18px rgba(0,0,0,.18); text-align: left; animation: pw-pop .35s ease; }
+  .pw-req[hidden] { display: none; }
+  .pw-req p { margin: 2px 0 6px; font-size: .9rem; }
+  .pw-req-face { width: 52px; height: 52px; font-size: 1.8rem; flex: none; margin: 0; }
+  .pw-req-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  @keyframes pw-pop { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
   .pw-touch { position: absolute; left: 14px; bottom: 14px; display: none; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 6px; }
   .pw-touch button { font-size: 1.2rem; border-radius: 12px; border: 2px solid var(--pastel-purple); background: rgba(255,255,255,.85); }
   .t-up { grid-column: 2; grid-row: 1; } .t-left { grid-column: 1; grid-row: 2; } .t-down { grid-column: 2; grid-row: 2; } .t-right { grid-column: 3; grid-row: 2; }
-  @media (hover: none) and (pointer: coarse) { .pw-touch { display: grid; } .pw-help { display: none; } .pw-prompt { left: auto; right: 14px; transform: none; } }
-  .pw-start, .pw-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(60, 50, 70, .35); }
+  @media (hover: none) and (pointer: coarse) { .pw-touch { display: grid; } .pw-help { display: none; } .pw-prompt { left: auto; right: 14px; transform: none; } .pw-toast { bottom: 140px; } }
+  @media (max-width: 600px) { .pw-hide-sm { display: none; } .pw-req { left: 10px; right: 10px; max-width: none; } }
+  .pw-start, .pw-modal { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(60, 50, 70, .35); }
   .pw-start[hidden], .pw-modal[hidden] { display: none; }
   .pw-card { max-width: 380px; width: 100%; max-height: 100%; overflow: auto; padding: 18px; border-radius: 18px; background: #fffdf9; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
   .pw-card h2 { font-family: var(--font-script); font-weight: 400; font-size: 2rem; margin: 4px 0; }
+  .pw-h3 { font-size: 1.05rem; margin: 14px 0 4px; }
   .pw-shopcard { max-width: 760px; }
+  .pw-customcard { max-width: 440px; }
   .pw-big { font-size: 2.6rem; }
   .pw-small { font-size: .9rem; color: var(--ink-soft); margin: 6px 0; }
   .pw-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
@@ -99,25 +180,38 @@ permalink: /games/pet-shop-3d/
   .pw-main { background: var(--pastel-green); border-color: #8fe0a3; }
   .pw-main:hover:not(:disabled) { background: #a3f5b6; }
   .pw-small-btn { font-size: .85rem; padding: 6px 12px; }
+  .pw-field { display: block; font-weight: 600; margin: 8px 0 2px; }
+  .pw-field input { display: block; width: 100%; max-width: 260px; margin: 6px auto 0; font: 600 1.05rem var(--font-body); text-align: center; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--pastel-purple); background: #fff; color: var(--ink); }
+  .pw-field input:focus { outline: 3px solid #ffd8e8; }
+  .pw-counter { display: block; font-size: .78rem; font-weight: 400; color: var(--ink-soft); margin-top: 2px; }
+  .pw-err { min-height: 1.2em; margin: 2px 0; font-size: .85rem; font-weight: 600; color: #c0507a; }
+  .pw-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; text-align: left; }
+  .pw-row > span { width: 52px; font-weight: 600; font-size: .9rem; }
+  .pw-sws { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pw-sw { width: 32px; height: 32px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #ddd; cursor: pointer; padding: 0; }
+  .pw-sw.on { box-shadow: 0 0 0 3px #ff6fae; }
   .pw-shopmsg { min-height: 1.4em; font-weight: 600; margin: 4px 0; }
   .pw-face { width: 76px; height: 76px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; border: 3px solid rgba(0,0,0,.06); }
   .pw-face.baby { width: 58px; height: 58px; font-size: 2rem; }
-  .pw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 8px 0 12px; }
-  .pw-pet { padding: 10px 8px; border-radius: 14px; background: #fff; border: 3px solid transparent; box-shadow: 0 3px 10px rgba(74,63,79,.08); cursor: pointer; }
+  .pw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 12px; }
+  .pw-pet { padding: 10px 8px; border-radius: 14px; background: #fff; border: 3px solid transparent; box-shadow: 0 3px 10px rgba(74,63,79,.08); }
+  .pw-pet.can-pick { cursor: pointer; }
   .pw-pet.picked { border-color: #ff9cc9; background: #fff4f9; }
+  .pw-pet.forsale { background: #fffaf0; }
   .pw-pet:focus-visible { outline: 3px solid var(--pastel-purple); outline-offset: 2px; }
   .pw-name { font-weight: 700; }
   .pw-info { font-size: .8rem; color: var(--ink-soft); line-height: 1.35; }
   .pw-tag { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--pastel-yellow); }
   .pw-tag.rest { background: #eeeaf0; }
-  .pw-sell { margin-top: 6px; font-size: .78rem; padding: 5px 8px; }
+  .pw-petbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 6px; }
+  .pw-petbtns .pw-btn { font-size: .75rem; padding: 4px 8px; }
   .pw-nogl { padding: 40px 20px; }
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function () {
-  /* ---------- Game data (same save as before, so pets carry over) ---------- */
+  /* ---------- Game data (same save as Pet Shop Adventure, so pets carry over) ---------- */
   var CAT_BREEDS = ['Tabby', 'Calico', 'Siamese', 'Persian', 'Tuxedo', 'Maine Coon', 'Ragdoll'];
   var DOG_BREEDS = ['Beagle', 'Poodle', 'Corgi', 'Labrador', 'Pug', 'Golden Retriever', 'Husky', 'Dalmatian'];
   var RARE = ['Maine Coon', 'Ragdoll', 'Husky', 'Dalmatian', 'Golden Retriever'];
@@ -130,12 +224,27 @@ permalink: /games/pet-shop-3d/
   var NAMES = ['Biscuit', 'Pepper', 'Luna', 'Mochi', 'Pickles', 'Oreo', 'Maple', 'Cocoa', 'Scout', 'Ziggy', 'Peanut',
     'Willow', 'Bean', 'Muffin', 'Pip', 'Clover', 'Nugget', 'Toffee', 'Waffles', 'Bubbles', 'Sprout', 'Pebble',
     'Button', 'Cinnamon', 'Honey', 'Jellybean', 'Marshmallow', 'Noodle', 'Pumpkin', 'Skittles', 'Sprinkles', 'Twinkle'];
-  var REST_MS = 20000;
+  var FAMILIES = ['Rivera', 'Nguyen', 'Patel', 'Johnson', 'Kim', 'Garcia', 'Smith', 'Chen', 'Brown', 'Lopez', 'Miller', 'Davis', 'Wilson', 'Sato', 'Martin', 'Okafor'];
+  var SWATCHES = {
+    shirt: ['#b48cf2', '#ff9cc9', '#7ec8f5', '#8fe0a3', '#ffd166', '#ff8a7a', '#ffffff', '#4a3f4f'],
+    hair: ['#6b4a2f', '#2f2622', '#e8c36a', '#c0623b', '#9a9a9a', '#ff9cc9', '#8e7cf0'],
+    skin: ['#ffe0c7', '#f6d2b4', '#e0ac85', '#c68b5e', '#8d5a3b', '#5e3b27'],
+    wall: ['#ffffff', '#fff1c7', '#ffe0ec', '#dff1ff', '#e2f7dc', '#efe3ff'],
+    roof: ['#ff9cc9', '#b48cf2', '#7ec8f5', '#8fe0a3', '#ffb46b', '#ff7b7b', '#5e8cc9']
+  };
+  var REST_MS = 20000, SALE_CAP = 6, NAME_MAX = 12;
   var KEY = 'petShopAdventure.v1';
 
   var state = load() || fresh();
+  fillDefaults();
   var picked = [];
   function fresh() { return { coins: 20, capacity: 6, nextId: 1, pets: [] }; }
+  function fillDefaults() {
+    state.profile = state.profile || {};
+    var pr = state.profile; pr.name = pr.name || ''; pr.shirt = pr.shirt || SWATCHES.shirt[0]; pr.hair = pr.hair || SWATCHES.hair[0]; pr.skin = pr.skin || SWATCHES.skin[1];
+    state.store = state.store || {};
+    var st = state.store; st.name = st.name || 'Pet Shop'; st.wall = st.wall || SWATCHES.wall[0]; st.roof = st.roof || SWATCHES.roof[0];
+  }
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); return s && s.pets ? s : null; } catch (e) { return null; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -145,8 +254,12 @@ permalink: /games/pet-shop-3d/
   function emoji(p) { return p.type === 'cat' ? '🐱' : '🐶'; }
   function kind(p) { return p.type === 'cat' ? (p.baby ? 'kitten' : 'cat') : (p.baby ? 'puppy' : 'dog'); }
   function value(p) { var v = 10; if (RARE.indexOf(p.breed) > -1) v += 15; if (p.breed.indexOf(' mix') > -1) v += 8; if (p.baby) v += 5; return v; }
+  function homePets() { return state.pets.filter(function (p) { return !p.forSale; }); }
+  function salePets() { return state.pets.filter(function (p) { return p.forSale; }); }
   function allNames() { return state.pets.map(function (x) { return x.name; }).concat(wild.map(function (w) { return w.data.name; })); }
   function newName() { var used = allNames(); var free = NAMES.filter(function (n) { return used.indexOf(n) === -1; }); return pick(free.length ? free : NAMES); }
+  function cleanName(v) { return String(v || '').replace(/\s+/g, ' ').trim(); }
+  function nameProblem(n) { if (!n) return 'Please type a name.'; if (n.length > NAME_MAX) return 'Names can be ' + NAME_MAX + ' letters or less.'; return ''; }
   function makeWildData() {
     var type = Math.random() < 0.5 ? 'cat' : 'dog';
     var breeds = type === 'cat' ? CAT_BREEDS : DOG_BREEDS;
@@ -156,8 +269,12 @@ permalink: /games/pet-shop-3d/
   }
 
   var msgTimer;
-  function toast(text) { var m = $('pw-msg'); m.textContent = text; m.classList.add('on'); clearTimeout(msgTimer); msgTimer = setTimeout(function () { m.classList.remove('on'); }, 3200); }
-  function hud() { $('pw-coins').textContent = '🪙 ' + state.coins; $('pw-count').textContent = '🏠 ' + state.pets.length + ' / ' + state.capacity; }
+  function toast(text) { var m = $('pw-msg'); m.textContent = text; m.classList.add('on'); clearTimeout(msgTimer); msgTimer = setTimeout(function () { m.classList.remove('on'); }, 3400); }
+  function hud() {
+    $('pw-coins').textContent = '🪙 ' + state.coins;
+    $('pw-count').textContent = '🏠 ' + homePets().length + ' / ' + state.capacity;
+    $('pw-sale').textContent = '📋 ' + salePets().length + ' / ' + SALE_CAP;
+  }
 
   if (!window.THREE) { $('pw-game').innerHTML = '<p class="pw-nogl">Sorry, the 3D world could not load. Please check your internet connection and refresh.</p>'; return; }
 
@@ -174,13 +291,14 @@ permalink: /games/pet-shop-3d/
   scene.add(new THREE.HemisphereLight(0xffffff, 0x7fb86b, 0.6));
   var sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(30, 60, 20); scene.add(sun);
 
-  function resize() { var w = wrap.clientWidth, h = wrap.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  var lastW = 0, lastH = 0;
+  function resize() { var w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h || (w === lastW && h === lastH)) return; lastW = w; lastH = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   window.addEventListener('resize', resize); resize();
 
   function mat(c) { return new THREE.MeshLambertMaterial({ color: c }); }
   function box(w, h, d, c) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); }
 
-  /* ---------- Map: 140 x 140. City in the south (z > 0), forest in the north (z < -6) ---------- */
+  /* ---------- Map: 140 x 140. City in the south, forest in the north ---------- */
   var HALF = 70;
   var solids = [];      // circles {x,z,r}
   var blocks = [];      // boxes {x1,x2,z1,z2}
@@ -218,33 +336,49 @@ permalink: /games/pet-shop-3d/
     building(p[0], p[1], rand(10, 14), rand(9, 12), rand(8, 18), palette[i % palette.length]);
   });
 
-  // Pet shop (the player's shop), by the main path, door facing the camera
+  // The player's pet shop, beside the main path, door facing the camera
   var SHOP = { x: -14, z: 10 };
   var shopBody = box(16, 8, 11, 0xffffff); shopBody.position.set(SHOP.x, 4, SHOP.z); scene.add(shopBody);
   var shopRoof = new THREE.Mesh(new THREE.ConeGeometry(11.5, 4.5, 4), mat(0xff9cc9)); shopRoof.rotation.y = Math.PI / 4; shopRoof.position.set(SHOP.x, 10.2, SHOP.z); scene.add(shopRoof);
   var door = box(3, 4.6, 0.3, 0xd7baff); door.position.set(SHOP.x, 2.3, SHOP.z + 5.6); scene.add(door);
   var win1 = box(3.6, 2.4, 0.3, 0xbae1ff); win1.position.set(SHOP.x - 5, 4.4, SHOP.z + 5.6); scene.add(win1);
   var win2 = win1.clone(); win2.position.x = SHOP.x + 5; scene.add(win2);
-  (function () {
-    var c = document.createElement('canvas'); c.width = 512; c.height = 128; var g = c.getContext('2d');
-    g.fillStyle = '#ff9cc9'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#fff'; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('🐾 Pet Shop 🐾', 256, 66);
-    var s = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
-    s.position.set(SHOP.x, 7.1, SHOP.z + 5.8); scene.add(s);
-  })();
+  var signCanvas = document.createElement('canvas'); signCanvas.width = 512; signCanvas.height = 128;
+  var signTex = new THREE.CanvasTexture(signCanvas);
+  var sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshBasicMaterial({ map: signTex }));
+  sign.position.set(SHOP.x, 6.9, SHOP.z + 8.25); scene.add(sign);
+  function drawSign() {
+    var g = signCanvas.getContext('2d'), st = state.store;
+    g.clearRect(0, 0, 512, 128);
+    g.fillStyle = st.roof; g.fillRect(0, 0, 512, 128);
+    g.fillStyle = '#fffdf9'; g.fillRect(10, 10, 492, 108);
+    var text = '🐾 ' + st.name + ' 🐾', size = 60;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#4a3f4f';
+    do { g.font = 'bold ' + size + 'px sans-serif'; size -= 2; } while (g.measureText(text).width > 470 && size > 20);
+    g.fillText(text, 256, 66);
+    signTex.needsUpdate = true;
+  }
   blocks.push({ x1: SHOP.x - 8, x2: SHOP.x + 8, z1: SHOP.z - 5.5, z2: SHOP.z + 5.5 });
   var DOOR = { x: SHOP.x, z: SHOP.z + 7.5 };
 
-  // Pet pen (fenced yard) beside the shop, where adopted pets play
+  // Two fenced pens: your pets' yard (right of the path) and the For Adoption pen (left of the shop)
   var PEN = { x1: 8, x2: 24, z1: 4, z2: 18 };
-  (function () {
-    var yard = new THREE.Mesh(new THREE.PlaneGeometry(PEN.x2 - PEN.x1, PEN.z2 - PEN.z1), mat(0xc8f0b0));
-    yard.rotation.x = -Math.PI / 2; yard.position.set((PEN.x1 + PEN.x2) / 2, 0.04, (PEN.z1 + PEN.z2) / 2); scene.add(yard);
-    var postGeo = new THREE.BoxGeometry(0.3, 1.2, 0.3), railMat = mat(0xffffff);
-    for (var x = PEN.x1; x <= PEN.x2; x += 2) [PEN.z1, PEN.z2].forEach(function (z) { var p = new THREE.Mesh(postGeo, railMat); p.position.set(x, 0.6, z); scene.add(p); });
-    for (var z = PEN.z1; z <= PEN.z2; z += 2) [PEN.x1, PEN.x2].forEach(function (x) { var p = new THREE.Mesh(postGeo, railMat); p.position.set(x, 0.6, z); scene.add(p); });
-    blocks.push({ x1: PEN.x1 - 0.3, x2: PEN.x2 + 0.3, z1: PEN.z1 - 0.3, z2: PEN.z2 + 0.3 });
-  })();
+  var SALE_PEN = { x1: -42, x2: -28, z1: 4, z2: 16 };
+  function makePen(P, groundCol, fenceCol, label, labelBg) {
+    var yard = new THREE.Mesh(new THREE.PlaneGeometry(P.x2 - P.x1, P.z2 - P.z1), mat(groundCol));
+    yard.rotation.x = -Math.PI / 2; yard.position.set((P.x1 + P.x2) / 2, 0.04, (P.z1 + P.z2) / 2); scene.add(yard);
+    var postGeo = new THREE.BoxGeometry(0.3, 1.2, 0.3), railMat = mat(fenceCol);
+    for (var x = P.x1; x <= P.x2; x += 2) [P.z1, P.z2].forEach(function (z) { var p = new THREE.Mesh(postGeo, railMat); p.position.set(x, 0.6, z); scene.add(p); });
+    for (var z = P.z1; z <= P.z2; z += 2) [P.x1, P.x2].forEach(function (x) { var p = new THREE.Mesh(postGeo, railMat); p.position.set(x, 0.6, z); scene.add(p); });
+    blocks.push({ x1: P.x1 - 0.3, x2: P.x2 + 0.3, z1: P.z1 - 0.3, z2: P.z2 + 0.3 });
+    var c = document.createElement('canvas'); c.width = 320; c.height = 96; var g = c.getContext('2d');
+    g.fillStyle = labelBg; g.fillRect(0, 0, 320, 96); g.fillStyle = '#4a3f4f'; g.font = 'bold 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 160, 50);
+    var s = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+    var cx = (P.x1 + P.x2) / 2; s.position.set(cx, 2.4, P.z2 + 0.4); scene.add(s);
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.8, 8), mat(0x8a5a3b)); post.position.set(cx, 0.9, P.z2 + 0.35); scene.add(post);
+  }
+  makePen(PEN, 0xc8f0b0, 0xffffff, '🏠 My Pets', '#dff1ff');
+  makePen(SALE_PEN, 0xfff0c2, 0xffd1e3, '📋 For Adoption', '#ffe0ec');
 
   // Benches and lamp posts in town
   [[-12, 26], [12, 26], [-12, 38], [12, 38]].forEach(function (p) { var b = box(3, 0.5, 1, 0xc39b6e); b.position.set(p[0], 0.6, p[1]); scene.add(b); });
@@ -254,7 +388,7 @@ permalink: /games/pet-shop-3d/
     solids.push({ x: p[0], z: p[1], r: 0.5 });
   });
 
-  // Forest: trees, bushes, flowers, mushrooms
+  // Forest: trees, flowers, mushrooms
   var trunkGeo = new THREE.CylinderGeometry(0.45, 0.6, 3, 8), trunkMat = mat(0x8a5a3b);
   var leafGeo = new THREE.ConeGeometry(2.4, 5, 8), roundGeo = new THREE.SphereGeometry(2.3, 10, 10);
   var leafMats = [mat(0x3f9b54), mat(0x4caf63), mat(0x5fbf6e), mat(0x2f8a4a)];
@@ -264,14 +398,12 @@ permalink: /games/pet-shop-3d/
     l.position.set(x, round ? 4.6 : 5, z); var s = rand(0.8, 1.25); l.scale.set(s, s, s); scene.add(l);
     solids.push({ x: x, z: z, r: 0.9 });
   }
-  function clearOfPath(x, z) { return Math.abs(x) > 4 || z > -8; }
   for (var i = 0; i < 170; i++) {
     var tx = rand(-HALF + 2, HALF - 2), tz = rand(-HALF + 2, -10);
-    if (!clearOfPath(tx, tz)) continue;
-    if (Math.abs(tx) < 10 && tz > -24) continue; // open meadow at the forest entrance
+    if (Math.abs(tx) < 4) continue;                      // keep the path clear
+    if (Math.abs(tx) < 10 && tz > -24) continue;         // open meadow at the forest entrance
     tree(tx, tz);
   }
-  // Ring of trees around the whole map edge
   for (var e = -HALF; e <= HALF; e += 6) { tree(e, -HALF); tree(e, HALF); tree(-HALF, e); tree(HALF, e); }
   var flowerCols = [0xffb3ba, 0xffffba, 0xd7baff, 0xffdfba, 0xffffff];
   for (var k = 0; k < 140; k++) {
@@ -283,7 +415,6 @@ permalink: /games/pet-shop-3d/
     var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.6, 8), mat(0xfff7e6)); stem.position.set(mx, 0.3, mz); scene.add(stem);
     var cap = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xff6f6f)); cap.position.set(mx, 0.55, mz); scene.add(cap);
   }
-  // Forest entrance sign
   (function () {
     var c = document.createElement('canvas'); c.width = 256; c.height = 96; var g = c.getContext('2d');
     g.fillStyle = '#9a6a3e'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🌲 Forest 🌲', 128, 50);
@@ -298,9 +429,30 @@ permalink: /games/pet-shop-3d/
   var pHead = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 14), mat(0xf6d2b4)); pHead.position.y = 2.75; player.add(pHead);
   var pHair = new THREE.Mesh(new THREE.SphereGeometry(0.64, 16, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x6b4a2f)); pHair.position.y = 2.82; player.add(pHair);
   var legL = box(0.35, 0.6, 0.35, 0x6f8fd8), legR = legL.clone(); legL.position.set(-0.3, 0.3, 0); legR.position.set(0.3, 0.3, 0); player.add(legL); player.add(legR);
-  var nose = box(0.12, 0.12, 0.12, 0xf0b89a); nose.position.set(0, 2.75, 0.6); player.add(nose);
+  var nose = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), pHead.material); nose.position.set(0, 2.75, 0.6); player.add(nose);
+  var tagCanvas = document.createElement('canvas'); tagCanvas.width = 256; tagCanvas.height = 64;
+  var tagTex = new THREE.CanvasTexture(tagCanvas);
+  var nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, depthTest: false, transparent: true }));
+  nameTag.scale.set(4, 1, 1); nameTag.position.y = 4.1; player.add(nameTag);
   player.position.set(0, 0, 14);
   scene.add(player);
+
+  function applyLook() {
+    var pr = state.profile, st = state.store;
+    pBody.material.color.set(pr.shirt); pHair.material.color.set(pr.hair); pHead.material.color.set(pr.skin);
+    shopBody.material.color.set(st.wall); shopBody.material.emissive.set(st.wall).multiplyScalar(0.35); shopRoof.material.color.set(st.roof);
+    drawSign();
+    var g = tagCanvas.getContext('2d'); g.clearRect(0, 0, 256, 64);
+    nameTag.visible = !!pr.name;
+    if (pr.name) {
+      g.font = 'bold 30px sans-serif'; var w = Math.min(240, g.measureText(pr.name).width + 28);
+      g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath();
+      var x = 128 - w / 2, r = 16; g.moveTo(x + r, 8); g.arcTo(x + w, 8, x + w, 56, r); g.arcTo(x + w, 56, x, 56, r); g.arcTo(x, 56, x, 8, r); g.arcTo(x, 8, x + w, 8, r); g.fill();
+      g.fillStyle = '#4a3f4f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pr.name, 128, 33);
+    }
+    tagTex.needsUpdate = true;
+    $('pw-shop-title').textContent = st.name === 'Pet Shop' ? 'Your Pet Shop' : st.name;
+  }
 
   /* ---------- Pets (3D) ---------- */
   function petMesh(p) {
@@ -319,8 +471,7 @@ permalink: /games/pet-shop-3d/
       var snout = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.3), furMat); snout.position.set(0, 1.22, bodyL / 2 + 0.6); g.add(snout); noseM.position.z = bodyL / 2 + 0.77;
     }
     if (p.color === 'Spotted') [[0.2, 1.21, 0.2], [-0.25, 1.21, -0.3], [0.1, 1.21, -0.5]].forEach(function (s) { var spot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.3), dark); spot.position.set(s[0], s[1] - (isCat ? 0.15 : 0), s[2]); g.add(spot); });
-    var legs = [];
-    var legGeo = new THREE.BoxGeometry(0.2, 0.55, 0.2);
+    var legs = [], legGeo = new THREE.BoxGeometry(0.2, 0.55, 0.2);
     [[-0.25, bodyL / 2 - 0.2], [0.25, bodyL / 2 - 0.2], [-0.25, -bodyL / 2 + 0.2], [0.25, -bodyL / 2 + 0.2]].forEach(function (l) {
       var leg = new THREE.Mesh(legGeo, furMat); leg.position.set(l[0], 0.3, l[1]); g.add(leg); legs.push(leg);
     });
@@ -331,33 +482,37 @@ permalink: /games/pet-shop-3d/
     return g;
   }
 
-  // Wild pets live in the forest
   var FOREST = { x1: -HALF + 6, x2: HALF - 6, z1: -HALF + 6, z2: -12 };
   var wild = [];
   function spawnWild() {
     var data = makeWildData(), mesh = petMesh(data);
-    var x = rand(FOREST.x1, FOREST.x2), z = rand(FOREST.z1, FOREST.z2);
-    mesh.position.set(x, 0, z); scene.add(mesh);
+    mesh.position.set(rand(FOREST.x1, FOREST.x2), 0, rand(FOREST.z1, FOREST.z2)); scene.add(mesh);
     wild.push({ data: data, mesh: mesh, area: FOREST, target: null, wait: rand(0, 2), speed: rand(1.6, 2.6), pause: 0 });
   }
   for (var w = 0; w < 9; w++) spawnWild();
   setInterval(function () { if (wild.length < 9) spawnWild(); }, 6000);
 
-  // Adopted pets play in the yard
-  var yardPets = {};
-  function syncYard() {
+  function inner(P) { return { x1: P.x1 + 1.2, x2: P.x2 - 1.2, z1: P.z1 + 1.2, z2: P.z2 - 1.2 }; }
+  var penPets = {};
+  function syncPens() {
     var ids = {};
     state.pets.forEach(function (p) {
       ids[p.id] = true;
-      if (!yardPets[p.id]) {
-        var mesh = petMesh(p); mesh.position.set(rand(PEN.x1 + 1.5, PEN.x2 - 1.5), 0, rand(PEN.z1 + 1.5, PEN.z2 - 1.5)); scene.add(mesh);
-        yardPets[p.id] = { data: p, mesh: mesh, area: { x1: PEN.x1 + 1.2, x2: PEN.x2 - 1.2, z1: PEN.z1 + 1.2, z2: PEN.z2 - 1.2 }, target: null, wait: rand(0, 2), speed: rand(1, 1.8), pause: 0 };
+      var area = inner(p.forSale ? SALE_PEN : PEN), entry = penPets[p.id];
+      if (!entry) {
+        var mesh = petMesh(p); scene.add(mesh);
+        entry = penPets[p.id] = { data: p, mesh: mesh, target: null, wait: rand(0, 2), speed: rand(1, 1.8), pause: 0, forSale: null };
       }
+      entry.data = p;
+      if (entry.forSale !== !!p.forSale) {
+        entry.forSale = !!p.forSale; entry.area = area; entry.target = null;
+        entry.mesh.position.set(rand(area.x1, area.x2), 0, rand(area.z1, area.z2));
+      }
+      var s = p.baby ? 0.6 : 1; entry.mesh.scale.set(s, s, s);
     });
-    Object.keys(yardPets).forEach(function (id) { if (!ids[id]) { scene.remove(yardPets[id].mesh); delete yardPets[id]; } });
+    Object.keys(penPets).forEach(function (id) { if (!ids[id]) { scene.remove(penPets[id].mesh); delete penPets[id]; } });
     hud();
   }
-  syncYard();
 
   function wander(a, dt, t) {
     if (a.pause > 0) { a.pause -= dt; return; }
@@ -383,11 +538,12 @@ permalink: /games/pet-shop-3d/
   /* ---------- Controls ---------- */
   var keys = {}, started = false, paused = true;
   var KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+  function typing(e) { var t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'); }
   window.addEventListener('keydown', function (e) {
-    if (!started) return;
+    if (e.code === 'Escape' && anyModalOpen()) { closeModals(); return; }
+    if (!started || typing(e)) return;
     if (KEYMAP[e.code]) { if (!paused) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } return; }
     if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !paused && current) { e.preventDefault(); interact(); }
-    if (e.code === 'Escape') { closeModals(); }
   });
   window.addEventListener('keyup', function (e) { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
   window.addEventListener('blur', function () { keys = {}; });
@@ -396,8 +552,29 @@ permalink: /games/pet-shop-3d/
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); keys[k] = true; });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { keys[k] = false; }); });
   });
-  $('pw-play').addEventListener('click', function () { started = true; paused = false; $('pw-start').hidden = true; canvas.focus && canvas.focus(); toast('Head north (up) into the forest to find pets!'); });
+  $('pw-play').addEventListener('click', function () {
+    started = true; paused = false; $('pw-start').hidden = true;
+    nextReqAt = Date.now() + rand(12000, 20000);
+    toast('Head north (up) into the forest to find pets!');
+  });
   $('pw-prompt').addEventListener('click', function () { interact(); });
+
+  /* ---------- Full screen ---------- */
+  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement) || wrap.classList.contains('pw-full'); }
+  function fullLabel() { $('pw-full-label').textContent = isFull() ? 'Exit full screen' : 'Full screen'; setTimeout(resize, 60); }
+  $('pw-full-btn').addEventListener('click', function () {
+    if (isFull()) {
+      if (wrap.classList.contains('pw-full')) { wrap.classList.remove('pw-full'); document.body.classList.remove('pw-noscroll'); }
+      else if (document.exitFullscreen) document.exitFullscreen(); else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } else {
+      var req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+      var fallback = function () { wrap.classList.add('pw-full'); document.body.classList.add('pw-noscroll'); fullLabel(); };
+      if (req) { try { var r = req.call(wrap); if (r && r.catch) r.catch(fallback); } catch (err) { fallback(); } } else fallback();
+    }
+    fullLabel();
+  });
+  document.addEventListener('fullscreenchange', fullLabel);
+  document.addEventListener('webkitfullscreenchange', fullLabel);
 
   /* ---------- Movement + collisions ---------- */
   var PR = 0.9;
@@ -418,7 +595,7 @@ permalink: /games/pet-shop-3d/
   }
 
   /* ---------- Interactions ---------- */
-  var current = null; // {kind:'pet', pet} or {kind:'shop'}
+  var current = null;
   function nearest() {
     var best = null, bd = 3.4;
     wild.forEach(function (wp) { var d = wp.mesh.position.distanceTo(player.position); if (d < bd) { bd = d; best = wp; } });
@@ -431,69 +608,139 @@ permalink: /games/pet-shop-3d/
     current = n;
     if (!n || paused) { el.hidden = true; return; }
     el.hidden = false;
-    el.textContent = n.kind === 'pet' ? '💬 Say hi to ' + n.pet.data.name + ' (E)' : '🚪 Enter your Pet Shop (E)';
+    el.textContent = n.kind === 'pet' ? '💬 Say hi to ' + n.pet.data.name + ' (E)' : '🚪 Enter ' + (state.store.name === 'Pet Shop' ? 'your Pet Shop' : state.store.name) + ' (E)';
   }
-  var meeting = null;
-  function interact() {
-    if (!current) return;
-    if (current.kind === 'pet') openFound(current.pet); else openShop();
-  }
-  function closeModals() { $('pw-found').hidden = true; $('pw-shop').hidden = true; meeting = null; if (started) paused = false; }
+  function interact() { if (!current) return; if (current.kind === 'pet') openFound(current.pet); else openShop(); }
+  var MODALS = ['pw-found', 'pw-shop', 'pw-rename', 'pw-custom'];
+  function anyModalOpen() { return MODALS.some(function (id) { return !$(id).hidden; }); }
+  function closeModals() { MODALS.forEach(function (id) { $(id).hidden = true; }); meeting = null; renaming = null; if (started) paused = false; }
 
+  function bindCounter(input, counter) { var f = function () { $(counter).textContent = input.value.length + ' / ' + NAME_MAX + ' letters'; }; input.addEventListener('input', f); return f; }
+  var foundCount = bindCounter($('pw-found-input'), 'pw-found-count');
+  var renameCount = bindCounter($('pw-rename-input'), 'pw-rename-count');
+
+  var meeting = null;
   function openFound(wp) {
     meeting = wp; paused = true; keys = {};
     var p = wp.data, c = colorOf(p.color);
     var face = $('pw-found-face'); face.style.background = c.hex; face.textContent = emoji(p);
-    $('pw-found-name').textContent = 'You found ' + p.name + '!';
-    $('pw-found-info').textContent = 'A ' + p.color.toLowerCase() + ' ' + p.breed + ' ' + kind(p) + ' looking for a home.';
-    $('pw-home').textContent = '🏡 Find a home (🪙 ' + value(p) + ')';
+    $('pw-found-name').textContent = 'You found a ' + kind(p) + '!';
+    $('pw-found-info').textContent = 'A ' + p.color.toLowerCase() + ' ' + p.breed + ' looking for a home.';
+    $('pw-found-input').value = p.name; foundCount(); $('pw-found-err').textContent = '';
+    $('pw-home').textContent = '📋 Put up for adoption';
     $('pw-found').hidden = false;
-    $('pw-adopt').focus();
+    $('pw-found-input').focus(); $('pw-found-input').select();
   }
   function removeWild(wp) { scene.remove(wp.mesh); wild = wild.filter(function (x) { return x !== wp; }); }
-  $('pw-adopt').addEventListener('click', function () {
+  function takeFound(forSale) {
     if (!meeting) return;
-    if (state.pets.length >= state.capacity) { toast('Your shop is full! Find a home for a pet or make your shop bigger.'); closeModals(); return; }
-    var p = meeting.data; p.id = state.nextId++; state.pets.push(p); save();
-    removeWild(meeting); syncYard(); closeModals();
-    toast('❤️ You adopted ' + p.name + '! They are playing in the yard by your pet shop.');
-  });
-  $('pw-home').addEventListener('click', function () {
-    if (!meeting) return;
-    var p = meeting.data, v = value(p); state.coins += v; save();
-    removeWild(meeting); hud(); closeModals();
-    toast('🏡 ' + p.name + ' found a loving family! +🪙 ' + v);
-  });
+    var name = cleanName($('pw-found-input').value), problem = nameProblem(name);
+    if (problem) { $('pw-found-err').textContent = problem; return; }
+    if (!forSale && homePets().length >= state.capacity) { $('pw-found-err').textContent = 'Your shop is full! Put a pet up for adoption or make your shop bigger.'; return; }
+    if (forSale && salePets().length >= SALE_CAP) { $('pw-found-err').textContent = 'The For Adoption pen is full! Wait for a family to adopt one first.'; return; }
+    var p = meeting.data; p.name = name; p.id = state.nextId++; if (forSale) p.forSale = true;
+    state.pets.push(p); save();
+    removeWild(meeting); syncPens(); closeModals();
+    toast(forSale ? '📋 ' + p.name + ' is waiting in the For Adoption pen for a loving family!' : '❤️ You adopted ' + p.name + '! They are playing in your yard.');
+  }
+  $('pw-adopt').addEventListener('click', function () { takeFound(false); });
+  $('pw-home').addEventListener('click', function () { takeFound(true); });
+  $('pw-found-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); takeFound(false); } });
   $('pw-bye').addEventListener('click', function () {
     if (!meeting) return;
     var wp = meeting; wp.target = new THREE.Vector3(rand(FOREST.x1, FOREST.x2), 0, rand(FOREST.z1, FOREST.z2)); wp.pause = 0;
     toast(wp.data.name + ' happily scampered off into the trees.'); closeModals();
   });
 
+  /* ---------- Rename ---------- */
+  var renaming = null;
+  function openRename(p) {
+    renaming = p; $('pw-shop').hidden = true; $('pw-rename').hidden = false;
+    $('pw-rename-input').value = p.name; renameCount(); $('pw-rename-err').textContent = '';
+    $('pw-rename-input').focus(); $('pw-rename-input').select();
+  }
+  function finishRename(ok) {
+    if (ok && renaming) {
+      var n = cleanName($('pw-rename-input').value), problem = nameProblem(n);
+      if (problem) { $('pw-rename-err').textContent = problem; return; }
+      var old = renaming.name; renaming.name = n; save();
+      shopMsg('✏️ ' + old + ' is now called ' + n + '!');
+    }
+    renaming = null; $('pw-rename').hidden = true; $('pw-shop').hidden = false; renderShop();
+  }
+  $('pw-rename-ok').addEventListener('click', function () { finishRename(true); });
+  $('pw-rename-cancel').addEventListener('click', function () { finishRename(false); });
+  $('pw-rename-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); finishRename(true); } });
+
+  /* ---------- Customize ---------- */
+  var customFrom = null;
+  function buildSwatches() {
+    Array.prototype.forEach.call(document.querySelectorAll('.pw-sws'), function (box) {
+      var group = box.getAttribute('data-group'), target = (group === 'wall' || group === 'roof') ? state.store : state.profile;
+      box.innerHTML = '';
+      SWATCHES[group].forEach(function (col) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-sw' + (target[group] === col ? ' on' : '');
+        b.style.background = col; b.setAttribute('aria-label', group + ' color');
+        b.addEventListener('click', function () { target[group] = col; save(); applyLook(); buildSwatches(); });
+        box.appendChild(b);
+      });
+    });
+  }
+  function openCustom(from) {
+    customFrom = from; paused = true; keys = {};
+    $('pw-shop').hidden = true;
+    $('pw-pname').value = state.profile.name; $('pw-sname').value = state.store.name;
+    buildSwatches(); $('pw-custom').hidden = false;
+  }
+  $('pw-pname').addEventListener('input', function () { state.profile.name = cleanName(this.value).slice(0, NAME_MAX); save(); applyLook(); });
+  $('pw-sname').addEventListener('input', function () { state.store.name = cleanName(this.value).slice(0, 16) || 'Pet Shop'; save(); applyLook(); });
+  $('pw-custom-done').addEventListener('click', function () {
+    $('pw-custom').hidden = true;
+    if (customFrom === 'shop') { $('pw-shop').hidden = false; renderShop(); }
+    else if (started) paused = false;
+    toast('🎨 Looking great!');
+  });
+  $('pw-custom-btn').addEventListener('click', function () { if (!anyModalOpen()) openCustom(started ? 'game' : 'start'); });
+  $('pw-start-custom').addEventListener('click', function () { openCustom('start'); });
+  $('pw-shop-custom').addEventListener('click', function () { openCustom('shop'); });
+
   /* ---------- Shop screen ---------- */
   function byId(id) { for (var i = 0; i < state.pets.length; i++) if (state.pets[i].id === id) return state.pets[i]; return null; }
   function shopMsg(t) { $('pw-shopmsg').textContent = t; }
   function upgradeCost() { return 40 + (state.capacity - 6) * 20; }
-  function openShop() { paused = true; keys = {}; picked = []; shopMsg('Welcome to your pet shop!'); renderShop(); $('pw-shop').hidden = false; $('pw-leave').focus(); }
-  function renderShop() {
-    var grid = $('pw-pets'); grid.innerHTML = '';
-    state.pets.forEach(function (p) {
-      var resting = p.restUntil && p.restUntil > Date.now();
-      var el = document.createElement('div');
-      el.className = 'pw-pet' + (picked.indexOf(p.id) > -1 ? ' picked' : '');
+  function openShop() { paused = true; keys = {}; picked = []; shopMsg('Welcome to ' + (state.store.name === 'Pet Shop' ? 'your pet shop' : state.store.name) + '!'); renderShop(); $('pw-shop').hidden = false; $('pw-leave').focus(); }
+  function petCard(p, sale) {
+    var resting = p.restUntil && p.restUntil > Date.now();
+    var el = document.createElement('div');
+    el.className = 'pw-pet' + (sale ? ' forsale' : ' can-pick') + (picked.indexOf(p.id) > -1 ? ' picked' : '');
+    el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + colorOf(p.color).hex + '">' + emoji(p) + '</div>' +
+      '<div class="pw-name"></div><div class="pw-info"></div>' +
+      (p.baby ? '<span class="pw-tag">Baby</span> ' : '') + (resting && !sale ? '<span class="pw-tag rest">Resting</span>' : '') +
+      '<div class="pw-petbtns"></div>';
+    el.querySelector('.pw-name').textContent = p.name;
+    el.querySelector('.pw-info').textContent = p.color + ' ' + p.breed + ' ' + kind(p);
+    var btns = el.querySelector('.pw-petbtns');
+    function addBtn(label, fn, disabled) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn'; b.textContent = label; b.disabled = !!disabled; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); btns.appendChild(b); }
+    addBtn('✏️ Rename', function () { openRename(p); });
+    if (sale) addBtn('↩ Bring back', function () { bringBack(p.id); }, homePets().length >= state.capacity);
+    else addBtn('📋 Put up for adoption', function () { listPet(p.id); }, salePets().length >= SALE_CAP);
+    if (!sale) {
       el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-pressed', picked.indexOf(p.id) > -1 ? 'true' : 'false');
-      el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + colorOf(p.color).hex + '">' + emoji(p) + '</div>' +
-        '<div class="pw-name"></div><div class="pw-info"></div>' +
-        (p.baby ? '<span class="pw-tag">Baby</span> ' : '') + (resting ? '<span class="pw-tag rest">Resting</span>' : '') +
-        '<div><button class="pw-btn pw-sell" type="button">🏡 Find a home (🪙 ' + value(p) + ')</button></div>';
-      el.querySelector('.pw-name').textContent = p.name;
-      el.querySelector('.pw-info').textContent = p.color + ' ' + p.breed + ' ' + kind(p);
-      el.addEventListener('click', function (e) { if (e.target.closest('.pw-sell')) return; togglePick(p); });
+      el.addEventListener('click', function () { togglePick(p); });
       el.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); togglePick(p); } });
-      el.querySelector('.pw-sell').addEventListener('click', function () { sellPet(p.id); });
-      grid.appendChild(el);
-    });
-    $('pw-empty').hidden = state.pets.length > 0;
+    }
+    return el;
+  }
+  function renderShop() {
+    var home = homePets(), sale = salePets();
+    picked = picked.filter(function (id) { var p = byId(id); return p && !p.forSale; });
+    var grid = $('pw-pets'); grid.innerHTML = '';
+    home.forEach(function (p) { grid.appendChild(petCard(p, false)); });
+    var sgrid = $('pw-salepets'); sgrid.innerHTML = '';
+    sale.forEach(function (p) { sgrid.appendChild(petCard(p, true)); });
+    $('pw-home-h').textContent = '🏠 Your pets (' + home.length + ' / ' + state.capacity + ')';
+    $('pw-sale-h').textContent = '📋 Up for adoption (' + sale.length + ' / ' + SALE_CAP + ')';
+    $('pw-empty').hidden = home.length > 0;
     $('pw-breed').disabled = picked.length !== 2;
     var cost = upgradeCost(); $('pw-upgrade').textContent = '🔨 Make shop bigger (🪙 ' + cost + ')'; $('pw-upgrade').disabled = state.coins < cost;
     hud();
@@ -512,23 +759,29 @@ permalink: /games/pet-shop-3d/
     if (picked.length !== 2) return;
     var a = byId(picked[0]), b = byId(picked[1]);
     if (!a || !b || a.type !== b.type) return;
-    if (state.pets.length >= state.capacity) { shopMsg('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
+    if (homePets().length >= state.capacity) { shopMsg('Your shop is full! Put a pet up for adoption or make your shop bigger.'); return; }
     var breedName;
     if (a.breed === b.breed) breedName = a.breed;
     else { var r = Math.random(); breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix'; }
     var color = Math.random() < 0.15 ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
     var baby = { id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true };
     state.pets.push(baby); a.restUntil = b.restUntil = Date.now() + REST_MS; picked = []; save();
-    shopMsg('💞 ' + a.name + ' and ' + b.name + ' welcomed a baby ' + kind(baby) + ' named ' + baby.name + '!');
-    syncYard(); renderShop();
+    shopMsg('💞 ' + a.name + ' and ' + b.name + ' welcomed a baby ' + kind(baby) + ' named ' + baby.name + '! Tap ✏️ Rename to pick a new name.');
+    syncPens(); renderShop();
   });
-  function sellPet(id) {
+  function listPet(id) {
     var p = byId(id); if (!p) return;
-    var v = value(p);
-    state.pets = state.pets.filter(function (x) { return x.id !== id; }); picked = picked.filter(function (x) { return x !== id; });
-    state.coins += v; save();
-    shopMsg('🏡 ' + p.name + ' found a loving family! +🪙 ' + v);
-    syncYard(); renderShop();
+    if (salePets().length >= SALE_CAP) { shopMsg('The For Adoption pen is full!'); return; }
+    p.forSale = true; save(); syncPens();
+    shopMsg('📋 ' + p.name + ' moved to the For Adoption pen. Families will send requests!');
+    renderShop();
+  }
+  function bringBack(id) {
+    var p = byId(id); if (!p) return;
+    if (homePets().length >= state.capacity) { shopMsg('Your shop is full!'); return; }
+    delete p.forSale; save(); syncPens();
+    if (request && request.petId === id) clearRequest();
+    shopMsg('↩ ' + p.name + ' came back to your shop.'); renderShop();
   }
   $('pw-upgrade').addEventListener('click', function () {
     var cost = upgradeCost(); if (state.coins < cost) return;
@@ -537,15 +790,41 @@ permalink: /games/pet-shop-3d/
   });
   $('pw-leave').addEventListener('click', closeModals);
   $('pw-reset').addEventListener('click', function () {
-    if (!confirm('Start a brand new game? Your pets and coins will be cleared.')) return;
-    state = fresh(); picked = []; save(); syncYard(); renderShop(); shopMsg('A brand new pet shop!');
+    if (!confirm('Start a brand new game? Your pets, coins and customizing will be cleared.')) return;
+    state = fresh(); fillDefaults(); picked = []; clearRequest(); save(); syncPens(); applyLook(); renderShop(); shopMsg('A brand new pet shop!');
   });
+
+  /* ---------- Adoption requests (arrive anywhere, even in the forest) ---------- */
+  var request = null, nextReqAt = Infinity;
+  function showRequest() {
+    var list = salePets(); if (!list.length) return;
+    var p = pick(list), offer = value(p) + Math.floor(rand(0, 9)), fam = pick(FAMILIES);
+    request = { petId: p.id, offer: offer, family: fam, expires: Date.now() + 30000 };
+    var face = $('pw-req-face'); face.style.background = colorOf(p.color).hex; face.textContent = emoji(p);
+    $('pw-req-text').textContent = 'The ' + fam + ' family would love to adopt ' + p.name + ' the ' + p.breed + '!';
+    $('pw-req-yes').textContent = '✅ Yes (🪙 ' + offer + ')';
+    $('pw-req').hidden = false;
+  }
+  function clearRequest() { request = null; $('pw-req').hidden = true; nextReqAt = Date.now() + rand(15000, 30000); }
+  $('pw-req-yes').addEventListener('click', function () {
+    if (!request) return;
+    var p = byId(request.petId), r = request;
+    if (p && p.forSale) {
+      state.pets = state.pets.filter(function (x) { return x.id !== p.id; });
+      state.coins += r.offer; save(); syncPens();
+      toast('🏡 ' + p.name + ' went home with the ' + r.family + ' family! +🪙 ' + r.offer);
+      if (!$('pw-shop').hidden) { shopMsg('🏡 ' + p.name + ' went home with the ' + r.family + ' family!'); renderShop(); }
+    }
+    clearRequest();
+  });
+  $('pw-req-no').addEventListener('click', function () { if (request) toast('No problem! The ' + request.family + ' family will look again later.'); clearRequest(); });
 
   /* ---------- Main loop ---------- */
   var clock = new THREE.Clock(), camPos = new THREE.Vector3(), tmp = new THREE.Vector3();
   var SPEED = 11;
   function loop() {
     var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+    resize();
     if (!paused) {
       var dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
       var moving = dx || dz;
@@ -561,8 +840,13 @@ permalink: /games/pet-shop-3d/
       legL.rotation.x = swing; legR.rotation.x = -swing; player.position.y = moving ? Math.abs(Math.sin(t * 12)) * 0.12 : 0;
     }
     wild.forEach(function (wp) { if (wp !== meeting) wander(wp, dt, t); });
-    Object.keys(yardPets).forEach(function (id) { wander(yardPets[id], dt, t); });
+    Object.keys(penPets).forEach(function (id) { wander(penPets[id], dt, t); });
     f2.position.y = 0.85 + Math.sin(t * 2) * 0.03;
+    if (started) {
+      var now = Date.now();
+      if (request && now > request.expires) { toast('The ' + request.family + ' family will check back later.'); clearRequest(); }
+      else if (!request && now > nextReqAt) { if (salePets().length) showRequest(); else nextReqAt = now + 5000; }
+    }
     tmp.set(player.position.x, 15, player.position.z + 17);
     camPos.lerp(tmp, camPos.lengthSq() ? Math.min(1, dt * 5) : 1);
     camera.position.copy(camPos); camera.lookAt(player.position.x, 1.5, player.position.z);
@@ -570,7 +854,7 @@ permalink: /games/pet-shop-3d/
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
-  hud();
+  applyLook(); syncPens(); hud();
   loop();
 })();
 </script>
