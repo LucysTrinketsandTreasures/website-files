@@ -1,0 +1,341 @@
+---
+layout: default
+title: Pet Shop Adventure
+permalink: /games/pet-shop/
+---
+{% raw %}
+<section class="ps-wrap">
+  <h1 class="ps-title">Pet Shop Adventure</h1>
+  <p class="ps-sub">Explore the forest, find cats and dogs, and run your own pet shop!</p>
+
+  <div class="ps-bar">
+    <span class="ps-stat" id="ps-coins">🪙 0</span>
+    <span class="ps-stat" id="ps-count">🏠 0 / 6 pets</span>
+    <div class="ps-nav">
+      <button class="ps-btn ps-tab" id="ps-go-city" type="button">🏙️ City</button>
+      <button class="ps-btn ps-tab" id="ps-go-forest" type="button">🌲 Forest</button>
+    </div>
+  </div>
+
+  <p class="ps-msg" id="ps-msg" role="status" aria-live="polite">Welcome! Head to the forest to find pets who need a home.</p>
+
+  <!-- CITY -->
+  <div id="ps-city" class="ps-scene">
+    <div class="ps-skyline" aria-hidden="true">
+      <div class="ps-bldg b1"></div><div class="ps-bldg b2"></div>
+      <div class="ps-shop"><div class="ps-sign">Your Pet Shop</div><div class="ps-door"></div><div class="ps-window"></div></div>
+      <div class="ps-bldg b3"></div><div class="ps-bldg b4"></div>
+    </div>
+
+    <h2 class="ps-h2">Your Pets</h2>
+    <p class="ps-hint">Tap two pets of the same kind (two cats or two dogs), then press <b>Breed</b> to welcome a baby!</p>
+    <div class="ps-actions">
+      <button class="ps-btn ps-main" id="ps-breed" type="button" disabled>💞 Breed</button>
+      <button class="ps-btn" id="ps-upgrade" type="button">🔨 Make shop bigger</button>
+    </div>
+    <div class="ps-grid" id="ps-pets"></div>
+    <p class="ps-empty" id="ps-empty">No pets yet. Go explore the forest!</p>
+  </div>
+
+  <!-- FOREST -->
+  <div id="ps-forest" class="ps-scene" hidden>
+    <div class="ps-woods" id="ps-woods-anim" aria-hidden="true">
+      <span>🌲</span><span>🌳</span><span>🌲</span><span>🌿</span><span>🌲</span><span>🌳</span><span>🍄</span><span>🌲</span>
+    </div>
+    <div class="ps-actions">
+      <button class="ps-btn ps-main" id="ps-explore" type="button">🔍 Explore the forest</button>
+    </div>
+    <div class="ps-found" id="ps-found" hidden></div>
+  </div>
+
+  <div class="ps-footer">
+    <button class="ps-btn ps-small" id="ps-reset" type="button">Start over</button>
+  </div>
+</section>
+
+<style>
+  .ps-wrap { max-width: 880px; margin: 0 auto; text-align: center; }
+  .ps-title { font-family: var(--font-script); font-weight: 400; font-size: clamp(2.6rem, 9vw, 4rem); line-height: 1.1; }
+  .ps-sub { color: var(--ink-soft); margin: 6px 0 16px; }
+  .ps-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; background: #fff; border-radius: 16px; padding: 10px 14px; box-shadow: 0 4px 14px rgba(74,63,79,.08); }
+  .ps-stat { font-weight: 700; padding: 4px 12px; border-radius: 999px; background: var(--pastel-yellow); }
+  .ps-stat + .ps-stat { background: var(--pastel-blue); }
+  .ps-nav { display: flex; gap: 8px; margin-left: auto; }
+  @media (max-width: 600px) { .ps-nav { margin-left: 0; } }
+  .ps-btn { font: 600 1rem var(--font-body); padding: 9px 18px; border-radius: 999px; border: 2px solid var(--pastel-purple); background: #fff; color: var(--ink); cursor: pointer; }
+  .ps-btn:hover:not(:disabled) { background: var(--pastel-purple); }
+  .ps-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .ps-tab.on { background: var(--pastel-purple); }
+  .ps-main { background: var(--pastel-green); border-color: #8fe0a3; }
+  .ps-main:hover:not(:disabled) { background: #a3f5b6; }
+  .ps-small { font-size: .85rem; padding: 6px 14px; }
+  .ps-msg { min-height: 1.6em; margin: 14px 0; font-weight: 600; }
+  .ps-h2 { font-family: var(--font-script); font-weight: 400; font-size: 2.2rem; margin: 18px 0 4px; }
+  .ps-hint { color: var(--ink-soft); font-size: .95rem; }
+  .ps-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 14px 0; }
+  .ps-empty { color: var(--ink-soft); margin: 10px 0 20px; }
+
+  /* City skyline */
+  .ps-skyline { display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 170px; padding: 0 10px; border-radius: 18px; background: linear-gradient(#bae1ff, #e6f4ff 70%, #cfe9c4 70%); overflow: hidden; }
+  .ps-bldg { width: 60px; border-radius: 6px 6px 0 0; background-image: radial-gradient(#fff9c4 30%, transparent 32%); background-size: 18px 22px; }
+  .b1 { height: 110px; background-color: #c9b8e8; } .b2 { height: 140px; background-color: #f4b6c2; }
+  .b3 { height: 125px; background-color: #ffd59e; } .b4 { height: 95px; background-color: #b8e0d2; }
+  .ps-shop { position: relative; width: 150px; height: 105px; background: #fff; border: 4px solid #ff9cc9; border-bottom: 0; border-radius: 10px 10px 0 0; }
+  .ps-sign { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #ff9cc9; color: #fff; font-weight: 700; font-size: .85rem; padding: 3px 10px; border-radius: 999px; }
+  .ps-door { position: absolute; bottom: 0; left: 18px; width: 34px; height: 56px; background: #d7baff; border-radius: 6px 6px 0 0; }
+  .ps-window { position: absolute; top: 18px; right: 16px; width: 60px; height: 40px; background: #bae1ff; border-radius: 6px; }
+
+  /* Forest */
+  .ps-woods { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 26px 10px; border-radius: 18px; background: linear-gradient(#d9f7c8, #a8dd96); font-size: 2.6rem; line-height: 1.1; }
+  .ps-woods.searching span { animation: ps-sway .5s ease-in-out infinite alternate; }
+  @keyframes ps-sway { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+  @media (prefers-reduced-motion: reduce) { .ps-woods.searching span { animation: none; } }
+  .ps-found { max-width: 340px; margin: 0 auto 10px; padding: 16px; border-radius: 18px; background: #fff; box-shadow: 0 4px 14px rgba(74,63,79,.1); }
+  .ps-found .ps-actions { margin: 10px 0 0; }
+
+  /* Pets */
+  .ps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; text-align: center; }
+  .ps-pet { position: relative; padding: 12px 10px; border-radius: 16px; background: #fff; border: 3px solid transparent; box-shadow: 0 4px 14px rgba(74,63,79,.08); cursor: pointer; }
+  .ps-pet.picked { border-color: #ff9cc9; background: #fff4f9; }
+  .ps-pet:focus-visible { outline: 3px solid var(--pastel-purple); outline-offset: 2px; }
+  .ps-face { width: 76px; height: 76px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; border: 3px solid rgba(0,0,0,.06); }
+  .ps-face.baby { width: 60px; height: 60px; font-size: 2rem; }
+  .ps-name { font-weight: 700; }
+  .ps-info { font-size: .82rem; color: var(--ink-soft); line-height: 1.35; }
+  .ps-tag { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--pastel-yellow); }
+  .ps-tag.rest { background: #eeeaf0; }
+  .ps-sell { margin-top: 8px; font-size: .8rem; padding: 5px 10px; }
+  .ps-footer { margin: 28px 0 0; }
+</style>
+
+<script>
+(function () {
+  var CAT_BREEDS = ['Tabby', 'Calico', 'Siamese', 'Persian', 'Tuxedo', 'Maine Coon', 'Ragdoll'];
+  var DOG_BREEDS = ['Beagle', 'Poodle', 'Corgi', 'Labrador', 'Pug', 'Golden Retriever', 'Husky', 'Dalmatian'];
+  var RARE = ['Maine Coon', 'Ragdoll', 'Husky', 'Dalmatian', 'Golden Retriever'];
+  var COLORS = [
+    { name: 'Orange', hex: '#ffc58f' }, { name: 'Gray', hex: '#cfd3d8' }, { name: 'Black', hex: '#8a8a93' },
+    { name: 'White', hex: '#f7f7f7' }, { name: 'Brown', hex: '#d2a679' }, { name: 'Cream', hex: '#f6e7c1' },
+    { name: 'Golden', hex: '#f7d774' }, { name: 'Spotted', hex: '#e9e1d6' }
+  ];
+  var NAMES = ['Biscuit', 'Pepper', 'Luna', 'Mochi', 'Pickles', 'Oreo', 'Maple', 'Cocoa', 'Scout', 'Ziggy', 'Peanut',
+    'Willow', 'Bean', 'Muffin', 'Pip', 'Clover', 'Nugget', 'Toffee', 'Waffles', 'Bubbles', 'Sprout', 'Pebble',
+    'Button', 'Cinnamon', 'Honey', 'Jellybean', 'Marshmallow', 'Noodle', 'Pumpkin', 'Skittles', 'Sprinkles', 'Twinkle'];
+  var REST_MS = 20000;
+  var KEY = 'petShopAdventure.v1';
+
+  var state = load() || fresh();
+  var found = null;
+  var picked = [];
+
+  function fresh() { return { coins: 20, capacity: 6, nextId: 1, pets: [] }; }
+  function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); return s && s.pets ? s : null; } catch (e) { return null; } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function newName() {
+    var used = state.pets.map(function (x) { return x.name; });
+    var free = NAMES.filter(function (n) { return used.indexOf(n) === -1; });
+    return pick(free.length ? free : NAMES);
+  }
+  function $(id) { return document.getElementById(id); }
+  function say(text) { $('ps-msg').textContent = text; }
+  function colorHex(name) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i].name === name) return COLORS[i].hex; return '#eee'; }
+  function emoji(p) { return p.type === 'cat' ? '🐱' : '🐶'; }
+  function kind(p) { return p.type === 'cat' ? (p.baby ? 'kitten' : 'cat') : (p.baby ? 'puppy' : 'dog'); }
+  function value(p) {
+    var v = 10;
+    if (RARE.indexOf(p.breed) > -1) v += 15;
+    if (p.breed.indexOf(' mix') > -1) v += 8;
+    if (p.baby) v += 5;
+    return v;
+  }
+
+  function makeWildPet() {
+    var type = Math.random() < 0.5 ? 'cat' : 'dog';
+    var breeds = type === 'cat' ? CAT_BREEDS : DOG_BREEDS;
+    var breed = pick(breeds);
+    if (RARE.indexOf(breed) > -1 && Math.random() < 0.5) breed = pick(breeds);
+    return { type: type, breed: breed, color: pick(COLORS).name, name: newName(), baby: false };
+  }
+
+  function show(scene) {
+    $('ps-city').hidden = scene !== 'city';
+    $('ps-forest').hidden = scene !== 'forest';
+    $('ps-go-city').classList.toggle('on', scene === 'city');
+    $('ps-go-forest').classList.toggle('on', scene === 'forest');
+    if (scene === 'city') renderPets();
+  }
+
+  function renderBar() {
+    $('ps-coins').textContent = '🪙 ' + state.coins;
+    $('ps-count').textContent = '🏠 ' + state.pets.length + ' / ' + state.capacity + ' pets';
+    var cost = upgradeCost();
+    $('ps-upgrade').textContent = '🔨 Make shop bigger (🪙 ' + cost + ')';
+    $('ps-upgrade').disabled = state.coins < cost;
+  }
+  function upgradeCost() { return 40 + (state.capacity - 6) * 20; }
+
+  function petCard(p) {
+    var resting = p.restUntil && p.restUntil > Date.now();
+    var el = document.createElement('div');
+    el.className = 'ps-pet' + (picked.indexOf(p.id) > -1 ? ' picked' : '');
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-pressed', picked.indexOf(p.id) > -1 ? 'true' : 'false');
+    el.innerHTML =
+      '<div class="ps-face' + (p.baby ? ' baby' : '') + '" style="background:' + colorHex(p.color) + '">' + emoji(p) + '</div>' +
+      '<div class="ps-name"></div>' +
+      '<div class="ps-info"></div>' +
+      (p.baby ? '<span class="ps-tag">Baby</span> ' : '') +
+      (resting ? '<span class="ps-tag rest">Resting</span>' : '') +
+      '<div><button class="ps-btn ps-sell" type="button">🏡 Find a home (🪙 ' + value(p) + ')</button></div>';
+    el.querySelector('.ps-name').textContent = p.name;
+    el.querySelector('.ps-info').textContent = p.color + ' ' + p.breed + ' ' + kind(p);
+    el.addEventListener('click', function (e) { if (e.target.closest('.ps-sell')) return; togglePick(p); });
+    el.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); togglePick(p); } });
+    el.querySelector('.ps-sell').addEventListener('click', function () { sellPet(p.id); });
+    return el;
+  }
+
+  function renderPets() {
+    var grid = $('ps-pets');
+    grid.innerHTML = '';
+    state.pets.forEach(function (p) { grid.appendChild(petCard(p)); });
+    $('ps-empty').hidden = state.pets.length > 0;
+    $('ps-breed').disabled = picked.length !== 2;
+    renderBar();
+  }
+
+  function togglePick(p) {
+    var i = picked.indexOf(p.id);
+    if (i > -1) { picked.splice(i, 1); renderPets(); return; }
+    if (p.restUntil && p.restUntil > Date.now()) { say(p.name + ' is resting right now. Try again in a little while!'); return; }
+    if (picked.length === 1) {
+      var first = byId(picked[0]);
+      if (first.type !== p.type) { say('Pick two pets of the same kind: two cats or two dogs.'); return; }
+    }
+    if (picked.length === 2) picked.shift();
+    picked.push(p.id);
+    say(picked.length === 2 ? 'Ready! Press Breed to welcome a baby.' : 'Now pick another ' + p.type + '.');
+    renderPets();
+  }
+
+  function byId(id) { for (var i = 0; i < state.pets.length; i++) if (state.pets[i].id === id) return state.pets[i]; return null; }
+
+  function breed() {
+    if (picked.length !== 2) return;
+    var a = byId(picked[0]), b = byId(picked[1]);
+    if (!a || !b || a.type !== b.type) return;
+    if (state.pets.length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
+    var breedName;
+    if (a.breed === b.breed) breedName = a.breed;
+    else {
+      var r = Math.random();
+      breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix';
+    }
+    var color = Math.random() < 0.15 ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
+    var baby = { id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true };
+    state.pets.push(baby);
+    a.restUntil = b.restUntil = Date.now() + REST_MS;
+    picked = [];
+    save();
+    say('💞 ' + a.name + ' and ' + b.name + ' welcomed a baby ' + kind(baby) + ' named ' + baby.name + '!');
+    renderPets();
+  }
+
+  function sellPet(id) {
+    var p = byId(id);
+    if (!p) return;
+    var v = value(p);
+    state.pets = state.pets.filter(function (x) { return x.id !== id; });
+    picked = picked.filter(function (x) { return x !== id; });
+    state.coins += v;
+    save();
+    say('🏡 ' + p.name + ' found a loving family! +🪙 ' + v);
+    renderPets();
+  }
+
+  function explore() {
+    var btn = $('ps-explore');
+    btn.disabled = true;
+    $('ps-found').hidden = true;
+    $('ps-woods-anim').classList.add('searching');
+    say('Searching the forest...');
+    setTimeout(function () {
+      $('ps-woods-anim').classList.remove('searching');
+      btn.disabled = false;
+      if (Math.random() < 0.15) {
+        say(pick(['You found a pretty butterfly 🦋, but no pets this time. Try again!',
+                  'You found some berries 🫐, but no pets this time. Try again!',
+                  'A friendly squirrel 🐿️ waved hello. Keep exploring!']));
+        return;
+      }
+      found = makeWildPet();
+      showFound();
+    }, 1400);
+  }
+
+  function showFound() {
+    var box = $('ps-found');
+    var p = found;
+    box.innerHTML =
+      '<div class="ps-face" style="background:' + colorHex(p.color) + '">' + emoji(p) + '</div>' +
+      '<div class="ps-name"></div><div class="ps-info"></div>' +
+      '<div class="ps-actions">' +
+      '<button class="ps-btn ps-main" id="ps-adopt" type="button">❤️ Adopt</button>' +
+      '<button class="ps-btn" id="ps-sellfound" type="button">🏡 Find a home (🪙 ' + value(p) + ')</button>' +
+      '<button class="ps-btn ps-small" id="ps-letgo" type="button">👋 Say goodbye</button>' +
+      '</div>';
+    box.querySelector('.ps-name').textContent = 'You found ' + p.name + '!';
+    box.querySelector('.ps-info').textContent = 'A ' + p.color.toLowerCase() + ' ' + p.breed + ' ' + kind(p) + ' looking for a home.';
+    box.hidden = false;
+    say('You found a ' + kind(p) + '!');
+    $('ps-adopt').addEventListener('click', adoptFound);
+    $('ps-sellfound').addEventListener('click', function () {
+      var v = value(found);
+      state.coins += v; save(); renderBar();
+      say('🏡 ' + found.name + ' found a loving family! +🪙 ' + v);
+      found = null; box.hidden = true;
+    });
+    $('ps-letgo').addEventListener('click', function () {
+      say(found.name + ' happily scampered back into the forest.');
+      found = null; box.hidden = true;
+    });
+  }
+
+  function adoptFound() {
+    if (state.pets.length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
+    found.id = state.nextId++;
+    state.pets.push(found);
+    say('❤️ You adopted ' + found.name + '! They are waiting for you at your pet shop.');
+    found = null;
+    $('ps-found').hidden = true;
+    save(); renderBar();
+  }
+
+  function upgrade() {
+    var cost = upgradeCost();
+    if (state.coins < cost) return;
+    state.coins -= cost; state.capacity += 2; save();
+    say('🔨 Your shop got bigger! It now has room for ' + state.capacity + ' pets.');
+    renderPets();
+  }
+
+  $('ps-go-city').addEventListener('click', function () { show('city'); });
+  $('ps-go-forest').addEventListener('click', function () { show('forest'); });
+  $('ps-explore').addEventListener('click', explore);
+  $('ps-breed').addEventListener('click', breed);
+  $('ps-upgrade').addEventListener('click', upgrade);
+  $('ps-reset').addEventListener('click', function () {
+    if (!confirm('Start a brand new game? Your pets and coins will be cleared.')) return;
+    state = fresh(); picked = []; found = null; save();
+    $('ps-found').hidden = true;
+    say('A brand new pet shop! Head to the forest to find pets.');
+    show('city');
+  });
+  setInterval(function () { if (!$('ps-city').hidden && !document.querySelector('.ps-pet:focus')) renderPets(); }, 5000);
+
+  show('city');
+})();
+</script>
+{% endraw %}

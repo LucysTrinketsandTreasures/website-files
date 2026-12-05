@@ -5,5 +5,24 @@ permalink: /games/
 ---
 <section class="hero">
   <h1>Games</h1>
-  <p class="intro">Fun games are coming soon!</p>
+  <p class="intro">Pick a game to play!</p>
 </section>
+
+<section class="games-list">
+  <a class="game-card" href="{{ '/games/pet-shop/' | relative_url }}">
+    <div class="game-icon" aria-hidden="true">🐱🐶</div>
+    <p class="game-name">Pet Shop Adventure</p>
+    <p class="game-desc">Explore the forest, find cats and dogs, and run your own pet shop!</p>
+    <span class="view-details">Play &rarr;</span>
+  </a>
+</section>
+
+<style>
+  .games-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+  .game-card { display: block; width: 260px; padding: 20px 16px; border-radius: 18px; background: #fff; box-shadow: 0 4px 14px rgba(74,63,79,.08); text-decoration: none; color: inherit; text-align: center; transition: transform .15s ease, box-shadow .15s ease; }
+  .game-card:hover, .game-card:focus-visible { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(74,63,79,.18); }
+  .game-icon { font-size: 3rem; }
+  .game-name { font-family: var(--font-script); font-size: 1.9rem; margin: 6px 0; }
+  .game-desc { color: var(--ink-soft); margin-bottom: 12px; }
+  .game-card:hover .view-details { background: var(--pastel-purple); }
+</style>
