@@ -16,6 +16,7 @@ permalink: /games/pet-shop-3d/
       <span class="pw-stat pw-stat2" id="pw-count" title="Pets in your shop">🏠 0 / 6</span>
       <span class="pw-stat pw-stat3" id="pw-sale" title="Pets up for adoption">📋 0 / 6</span>
       <button class="pw-hbtn" id="pw-custom-btn" type="button" title="Customize">🎨 <span class="pw-hide-sm">Customize</span></button>
+      <button class="pw-hbtn" id="pw-save-btn" type="button" title="Save game">💾 <span class="pw-hide-sm" id="pw-save-label">Save</span></button>
       <button class="pw-hbtn" id="pw-games-btn" type="button" title="Saved games">📂 <span class="pw-hide-sm">Games</span></button>
       <button class="pw-hbtn" id="pw-full-btn" type="button" title="Full screen">⛶ <span class="pw-hide-sm" id="pw-full-label">Full screen</span></button>
       <span class="pw-help">Move: <b>WASD</b> / <b>arrows</b> · Talk/enter: <b>E</b></span>
@@ -177,6 +178,7 @@ permalink: /games/pet-shop-3d/
   .pw-stat3 { background: #ffd8e8; }
   .pw-hbtn { pointer-events: auto; font: 700 .9rem var(--font-body); padding: 4px 12px; border-radius: 999px; border: 2px solid var(--pastel-purple); background: #fff; color: var(--ink); cursor: pointer; }
   .pw-hbtn:hover { background: var(--pastel-purple); }
+  .pw-hbtn.pw-saved { background: var(--pastel-green); border-color: #8fe0a3; }
   .pw-help { margin-left: auto; font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.85); }
   .pw-prompt { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font: 700 1rem var(--font-body); padding: 10px 20px; border-radius: 999px; border: 3px solid #ff9cc9; background: #fff; color: var(--ink); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
   .pw-toast { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); max-width: 90%; margin: 0; padding: 6px 14px; border-radius: 12px; background: rgba(255,255,255,.95); font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; }
@@ -837,6 +839,12 @@ permalink: /games/pet-shop-3d/
   $('pw-new').addEventListener('click', function () {
     if (slotIds().length >= MAX_SLOTS) { openGames('start'); return; }
     newGame(); startGame('✨ New game started! Your other games are saved in 📂 Games.');
+  });
+  var saveFlash;
+  $('pw-save-btn').addEventListener('click', function () {
+    save(); toast('💾 Game saved! (It also saves by itself as you play.)');
+    $('pw-save-label').textContent = 'Saved ✓'; $('pw-save-btn').classList.add('pw-saved');
+    clearTimeout(saveFlash); saveFlash = setTimeout(function () { $('pw-save-label').textContent = 'Save'; $('pw-save-btn').classList.remove('pw-saved'); }, 2000);
   });
   $('pw-games-btn').addEventListener('click', function () { if (!anyModalOpen()) openGames(started ? 'game' : 'start'); });
   $('pw-prompt').addEventListener('click', function () { interact(); });
