@@ -16,6 +16,8 @@ permalink: /games/pet-shop-3d/
       <span class="pw-stat pw-stat2" id="pw-count" title="Pets in your shop">🏠 0 / 6</span>
       <span class="pw-stat pw-stat3" id="pw-sale" title="Pets up for adoption">📋 0 / 6</span>
       <span class="pw-stat pw-stat4" id="pw-where">📍 Town</span>
+      <button class="pw-hbtn" id="pw-shopjump-btn" type="button" title="Back to the pet shop (H)">🏪 <span class="pw-hide-sm">Shop</span></button>
+      <button class="pw-hbtn" id="pw-biomejump-btn" type="button" title="Back to the start of this place (B)">↩️ <span class="pw-hide-sm">Start of area</span></button>
       <button class="pw-hbtn" id="pw-travel-btn" type="button" title="Travel">🗺️ <span class="pw-hide-sm">Travel</span></button>
       <button class="pw-hbtn" id="pw-custom-btn" type="button" title="Customize">🎨 <span class="pw-hide-sm">Customize</span></button>
       <button class="pw-hbtn" id="pw-save-btn" type="button" title="Save game">💾 <span class="pw-hide-sm" id="pw-save-label">Save</span></button>
@@ -1680,6 +1682,20 @@ permalink: /games/pet-shop-3d/
     where = biomeAt(player.position.x, player.position.z); showWhere(); if (pl.hello) toast(pl.hello);
   }
   $('pw-travel-btn').addEventListener('click', function () { if (started && !anyModalOpen()) openTravel(); });
+  function jumpShop() { if (started && !anyModalOpen()) travelTo(PLACES[0]); }
+  function jumpAreaStart() {
+    if (!started || anyModalOpen()) return;
+    var b = biomeAt(player.position.x, player.position.z), pl;
+    if (b === TOWN) pl = player.position.z < -10 ? PLACES[1] : PLACES[0];
+    else pl = PLACES.filter(function (x) { return x.name === b.name; })[0];
+    if (pl) travelTo(pl);
+  }
+  $('pw-shopjump-btn').addEventListener('click', jumpShop);
+  $('pw-biomejump-btn').addEventListener('click', jumpAreaStart);
+  window.addEventListener('keydown', function (e) {
+    if (typing(e) || paused) return;
+    if (e.code === 'KeyH') jumpShop(); else if (e.code === 'KeyB') jumpAreaStart();
+  });
   $('pw-travel-close').addEventListener('click', function () { $('pw-travel').hidden = true; if (started) paused = false; });
   var where = TOWN, skyTarget = new THREE.Color(TOWN.sky);
   function showWhere() {
