@@ -54,6 +54,9 @@ permalink: /games/pet-shop/
 </section>
 
 <style>
+  .ps-gtag { display: inline-block; margin: 2px 0; padding: 1px 9px; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+  .ps-gtag.boy { background: #c7e4ff; color: #2a5a8a; }
+  .ps-gtag.girl { background: #ffcfe4; color: #9a2a5e; }
   .ps-wrap { max-width: 880px; margin: 0 auto; text-align: center; }
   .ps-title { font-family: var(--font-script); font-weight: 400; font-size: clamp(2.6rem, 9vw, 4rem); line-height: 1.1; }
   .ps-sub { color: var(--ink-soft); margin: 6px 0 16px; }
@@ -125,6 +128,11 @@ permalink: /games/pet-shop/
   var KEY = 'petShopAdventure.v1';
 
   var state = load() || fresh();
+  // Boys get a blue background, girls get a pink one
+  function ensureGender(p) { if (p.gender !== 'boy' && p.gender !== 'girl') p.gender = Math.random() < 0.5 ? 'boy' : 'girl'; return p; }
+  function genderBg(p) { ensureGender(p); return p.gender === 'girl' ? '#ffcfe4' : '#c7e4ff'; }
+  function genderTag(p) { ensureGender(p); return '<span class="ps-gtag ' + p.gender + '">' + (p.gender === 'girl' ? '♀ Girl' : '♂ Boy') + '</span>'; }
+  state.pets.forEach(ensureGender);
   var found = null;
   var picked = [];
 
@@ -158,7 +166,7 @@ permalink: /games/pet-shop/
     var breeds = type === 'cat' ? CAT_BREEDS : DOG_BREEDS;
     var breed = pick(breeds);
     if (RARE.indexOf(breed) > -1 && Math.random() < 0.5) breed = pick(breeds);
-    return { type: type, breed: breed, color: pick(COLORS).name, name: newName(), baby: false };
+    return ensureGender({ type: type, breed: breed, color: pick(COLORS).name, name: newName(), baby: false });
   }
 
   function show(scene) {
@@ -186,7 +194,7 @@ permalink: /games/pet-shop/
     el.setAttribute('role', 'button');
     el.setAttribute('aria-pressed', picked.indexOf(p.id) > -1 ? 'true' : 'false');
     el.innerHTML =
-      '<div class="ps-face' + (p.baby ? ' baby' : '') + '" style="background:' + colorHex(p.color) + '">' + emoji(p) + '</div>' +
+      '<div class="ps-face' + (p.baby ? ' baby' : '') + '" style="background:' + genderBg(p) + '">' + emoji(p) + '</div>' + genderTag(p) +
       '<div class="ps-name"></div>' +
       '<div class="ps-info"></div>' +
       (p.baby ? '<span class="ps-tag">Baby</span> ' : '') +
@@ -238,7 +246,7 @@ permalink: /games/pet-shop/
       breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix';
     }
     var color = Math.random() < 0.15 && !isWorldAnimal(a) ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
-    var baby = { id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true };
+    var baby = ensureGender({ id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true });
     state.pets.push(baby);
     a.restUntil = b.restUntil = Date.now() + REST_MS;
     picked = [];
@@ -283,7 +291,7 @@ permalink: /games/pet-shop/
     var box = $('ps-found');
     var p = found;
     box.innerHTML =
-      '<div class="ps-face" style="background:' + colorHex(p.color) + '">' + emoji(p) + '</div>' +
+      '<div class="ps-face" style="background:' + genderBg(p) + '">' + emoji(p) + '</div>' + genderTag(p) +
       '<div class="ps-name"></div><div class="ps-info"></div>' +
       '<div class="ps-actions">' +
       '<button class="ps-btn ps-main" id="ps-adopt" type="button">❤️ Adopt</button>' +

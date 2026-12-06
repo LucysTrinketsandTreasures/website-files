@@ -73,6 +73,7 @@ permalink: /games/pet-shop-3d/
       <div class="pw-card">
         <div class="pw-face" id="pw-found-face"></div>
         <h2 id="pw-found-name"></h2>
+        <div id="pw-found-gender"></div>
         <p id="pw-found-info"></p>
         <label class="pw-field">Give them a name:
           <input id="pw-found-input" type="text" maxlength="12" autocomplete="off" spellcheck="false">
@@ -252,6 +253,9 @@ permalink: /games/pet-shop-3d/
   .pw-nogl { padding: 40px 20px; }
   .pw-game [hidden] { display: none !important; }
   .pw-stat4 { background: #e2f7dc; }
+  .pw-gtag { display: inline-block; margin: 2px 0; padding: 1px 9px; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+  .pw-gtag.boy { background: #c7e4ff; color: #2a5a8a; }
+  .pw-gtag.girl { background: #ffcfe4; color: #9a2a5e; }
   .pw-ridebtn { background: #ffe0ec; border-color: #ff9cc9; }
   .pw-home-tag { font-size: .72rem; font-weight: 700; color: var(--ink-soft); margin-top: 2px; }
   .pw-travelcard { max-width: 560px; }
@@ -307,7 +311,12 @@ permalink: /games/pet-shop-3d/
   fillDefaults();
   var picked = [];
   function fresh() { return { coins: 20, capacity: 6, nextId: 1, pets: [] }; }
+  // Boys get a blue background, girls get a pink one
+  function ensureGender(p) { if (p.gender !== 'boy' && p.gender !== 'girl') p.gender = Math.random() < 0.5 ? 'boy' : 'girl'; return p; }
+  function genderBg(p) { ensureGender(p); return p.gender === 'girl' ? '#ffcfe4' : '#c7e4ff'; }
+  function genderTag(p) { ensureGender(p); return '<span class="pw-gtag ' + p.gender + '">' + (p.gender === 'girl' ? '♀ Girl' : '♂ Boy') + '</span>'; }
   function fillDefaults() {
+    state.pets.forEach(ensureGender);
     state.profile = state.profile || {};
     var pr = state.profile; pr.name = pr.name || ''; pr.shirt = pr.shirt || SWATCHES.shirt[0]; pr.hair = pr.hair || SWATCHES.hair[0]; pr.skin = pr.skin || SWATCHES.skin[1];
     state.store = state.store || {};
@@ -1433,7 +1442,7 @@ permalink: /games/pet-shop-3d/
   var FOREST = { x1: -HALF + 6, x2: HALF - 6, z1: -HALF + 6, z2: -12 };
   var wild = [];
   function spawnWild(bk) {
-    var b = bk ? BIOME[bk] : null, data = makeWildData(b), sp = SPECIES[data.type], mesh = makeMesh(data);
+    var b = bk ? BIOME[bk] : null, data = ensureGender(makeWildData(b)), sp = SPECIES[data.type], mesh = makeMesh(data);
     var area = b ? (sp && sp.hab === 'water' && b.water ? b.water : b.land) : FOREST;
     mesh.position.set(rand(area.x1, area.x2), 0, rand(area.z1, area.z2)); mesh.rotation.y = rand(0, 6.28); scene.add(mesh);
     wild.push({ data: data, mesh: mesh, area: area, biome: bk || 'forest', target: null, wait: rand(0, 2), speed: sp ? sp.speed * rand(0.85, 1.15) : rand(1.6, 2.6), pause: 0 });
@@ -1822,7 +1831,8 @@ permalink: /games/pet-shop-3d/
   function openFound(wp) {
     meeting = wp; paused = true; keys = {};
     var p = wp.data, c = lookOf(p);
-    var face = $('pw-found-face'); face.style.background = c.hex; face.textContent = emoji(p);
+    var face = $('pw-found-face'); face.style.background = genderBg(p); face.textContent = emoji(p);
+    $('pw-found-gender').innerHTML = genderTag(p);
     $('pw-found-name').textContent = 'You found ' + an(kind(p)) + '!';
     var desc = isPet(p.type) ? p.color.toLowerCase() + ' ' + p.breed : p.color.toLowerCase() + ' ' + kind(p);
     $('pw-found-info').textContent = an(desc).replace(/^a/, 'A') + ' looking for a home.';
@@ -1914,7 +1924,7 @@ permalink: /games/pet-shop-3d/
     var resting = p.restUntil && p.restUntil > Date.now();
     var el = document.createElement('div');
     el.className = 'pw-pet' + (sale ? ' forsale' : ' can-pick') + (picked.indexOf(p.id) > -1 ? ' picked' : '');
-    el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + lookOf(p).hex + '">' + emoji(p) + '</div>' +
+    el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + genderBg(p) + '">' + emoji(p) + '</div>' + genderTag(p) +
       '<div class="pw-name"></div><div class="pw-info"></div>' +
       (p.baby ? '<span class="pw-tag">Baby</span> ' : '') + (resting && !sale ? '<span class="pw-tag rest">Resting</span>' : '') +
       '<div class="pw-petbtns"></div>';
@@ -1969,7 +1979,7 @@ permalink: /games/pet-shop-3d/
     else if (a.breed === b.breed) breedName = a.breed;
     else { var r = Math.random(); breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix'; }
     var color = Math.random() < 0.15 ? (isPet(a.type) ? pick(COLORS).name : pick(SPECIES[a.type].looks)[0]) : (Math.random() < 0.5 ? a.color : b.color);
-    var baby = { id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true };
+    var baby = ensureGender({ id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true });
     state.pets.push(baby); a.restUntil = b.restUntil = Date.now() + REST_MS; picked = []; save();
     shopMsg('💞 ' + a.name + ' and ' + b.name + ' welcomed a baby ' + kind(baby) + ' named ' + baby.name + '! Tap ✏️ Rename to pick a new name.');
     syncPens(); renderShop();
@@ -2002,7 +2012,7 @@ permalink: /games/pet-shop-3d/
     var list = salePets(); if (!list.length) return;
     var p = pick(list), offer = value(p) + Math.floor(rand(0, 9)), fam = pick(FAMILIES);
     request = { petId: p.id, offer: offer, family: fam, expires: Date.now() + 30000 };
-    var face = $('pw-req-face'); face.style.background = lookOf(p).hex; face.textContent = emoji(p);
+    var face = $('pw-req-face'); face.style.background = genderBg(p); face.textContent = emoji(p);
     $('pw-req-text').textContent = 'The ' + fam + ' family would love to adopt ' + p.name + ' the ' + p.breed + '!';
     $('pw-req-yes').textContent = '✅ Yes (🪙 ' + offer + ')';
     $('pw-req').hidden = false;
