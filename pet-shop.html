@@ -140,8 +140,11 @@ permalink: /games/pet-shop/
   function $(id) { return document.getElementById(id); }
   function say(text) { $('ps-msg').textContent = text; }
   function colorHex(name) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i].name === name) return COLORS[i].hex; return '#eee'; }
-  function emoji(p) { return p.type === 'cat' ? '🐱' : '🐶'; }
-  function kind(p) { return p.type === 'cat' ? (p.baby ? 'kitten' : 'cat') : (p.baby ? 'puppy' : 'dog'); }
+  // Animals from Pet Shop World 3D share this save, so show them properly here too
+  var WORLD_ANIMALS = { tiger: '🐯', lion: '🦁', cheetah: '🐆', zebra: '🦓', elephant: '🐘', giraffe: '🦒', camel: '🐫', gorilla: '🦍', monkey: '🐒', sloth: '🦥', snake: '🐍', lizard: '🦎', parrot: '🦜', frog: '🐸', shark: '🦈', fish: '🐟', crab: '🦀', jellyfish: '🪼', scorpion: '🦂', spider: '🕷️', butterfly: '🦋', caterpillar: '🐛', bee: '🐝', swan: '🦢', duck: '🦆', goose: '🪿', peacock: '🦚', polarbear: '🐻‍❄️', wolf: '🐺', bunny: '🐰', penguin: '🐧', dragon: '🐉', dinosaur: '🦕', phoenix: '🔥' };
+  function isWorldAnimal(p) { return p.type !== 'cat' && p.type !== 'dog'; }
+  function emoji(p) { if (isWorldAnimal(p)) return WORLD_ANIMALS[p.type] || '🐾'; return p.type === 'cat' ? '🐱' : '🐶'; }
+  function kind(p) { if (isWorldAnimal(p)) return (p.baby ? 'baby ' : '') + String(p.breed).toLowerCase(); return p.type === 'cat' ? (p.baby ? 'kitten' : 'cat') : (p.baby ? 'puppy' : 'dog'); }
   function value(p) {
     var v = 10;
     if (RARE.indexOf(p.breed) > -1) v += 15;
@@ -190,7 +193,7 @@ permalink: /games/pet-shop/
       (resting ? '<span class="ps-tag rest">Resting</span>' : '') +
       '<div><button class="ps-btn ps-sell" type="button">🏡 Find a home (🪙 ' + value(p) + ')</button></div>';
     el.querySelector('.ps-name').textContent = p.name;
-    el.querySelector('.ps-info').textContent = p.color + ' ' + p.breed + ' ' + kind(p);
+    el.querySelector('.ps-info').textContent = isWorldAnimal(p) ? p.color + ' ' + kind(p) : p.color + ' ' + p.breed + ' ' + kind(p);
     el.addEventListener('click', function (e) { if (e.target.closest('.ps-sell')) return; togglePick(p); });
     el.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); togglePick(p); } });
     el.querySelector('.ps-sell').addEventListener('click', function () { sellPet(p.id); });
@@ -212,7 +215,7 @@ permalink: /games/pet-shop/
     if (p.restUntil && p.restUntil > Date.now()) { say(p.name + ' is resting right now. Try again in a little while!'); return; }
     if (picked.length === 1) {
       var first = byId(picked[0]);
-      if (first.type !== p.type) { say('Pick two pets of the same kind: two cats or two dogs.'); return; }
+      if (first.type !== p.type) { say('Pick two of the same animal, like two cats or two lions.'); return; }
     }
     if (picked.length === 2) picked.shift();
     picked.push(p.id);
@@ -228,12 +231,12 @@ permalink: /games/pet-shop/
     if (!a || !b || a.type !== b.type) return;
     if (state.pets.length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
     var breedName;
-    if (a.breed === b.breed) breedName = a.breed;
+    if (isWorldAnimal(a) || a.breed === b.breed) breedName = a.breed;
     else {
       var r = Math.random();
       breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix';
     }
-    var color = Math.random() < 0.15 ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
+    var color = Math.random() < 0.15 && !isWorldAnimal(a) ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
     var baby = { id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true };
     state.pets.push(baby);
     a.restUntil = b.restUntil = Date.now() + REST_MS;

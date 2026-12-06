@@ -15,6 +15,8 @@ permalink: /games/pet-shop-3d/
       <span class="pw-stat" id="pw-coins">🪙 0</span>
       <span class="pw-stat pw-stat2" id="pw-count" title="Pets in your shop">🏠 0 / 6</span>
       <span class="pw-stat pw-stat3" id="pw-sale" title="Pets up for adoption">📋 0 / 6</span>
+      <span class="pw-stat pw-stat4" id="pw-where">📍 Town</span>
+      <button class="pw-hbtn" id="pw-travel-btn" type="button" title="Travel">🗺️ <span class="pw-hide-sm">Travel</span></button>
       <button class="pw-hbtn" id="pw-custom-btn" type="button" title="Customize">🎨 <span class="pw-hide-sm">Customize</span></button>
       <button class="pw-hbtn" id="pw-save-btn" type="button" title="Save game">💾 <span class="pw-hide-sm" id="pw-save-label">Save</span></button>
       <button class="pw-hbtn" id="pw-games-btn" type="button" title="Saved games">📂 <span class="pw-hide-sm">Games</span></button>
@@ -85,7 +87,7 @@ permalink: /games/pet-shop-3d/
     <div class="pw-modal" id="pw-shop" hidden>
       <div class="pw-card pw-shopcard">
         <h2 id="pw-shop-title">Your Pet Shop</h2>
-        <p class="pw-small">Tap two pets of the same kind (two cats or two dogs), then press <b>Breed</b> to welcome a baby!</p>
+        <p class="pw-small">Tap two animals of the same kind (like two cats or two tigers), then press <b>Breed</b> to welcome a baby!</p>
         <div class="pw-actions">
           <button class="pw-btn pw-main" id="pw-breed" type="button" disabled>💞 Breed</button>
           <button class="pw-btn" id="pw-upgrade" type="button"></button>
@@ -115,6 +117,15 @@ permalink: /games/pet-shop-3d/
           <button class="pw-btn pw-main" id="pw-rename-ok" type="button">✔ Save</button>
           <button class="pw-btn" id="pw-rename-cancel" type="button">Cancel</button>
         </div>
+      </div>
+    </div>
+
+    <div class="pw-modal" id="pw-travel" hidden>
+      <div class="pw-card pw-travelcard">
+        <h2>Where to?</h2>
+        <p class="pw-small">Tap a place to jump right there!</p>
+        <div class="pw-travelgrid" id="pw-travelgrid"></div>
+        <div class="pw-actions"><button class="pw-btn" id="pw-travel-close" type="button">Close</button></div>
       </div>
     </div>
 
@@ -237,6 +248,15 @@ permalink: /games/pet-shop-3d/
   .pw-petbtns .pw-btn { font-size: .75rem; padding: 4px 8px; }
   .pw-nogl { padding: 40px 20px; }
   .pw-game [hidden] { display: none !important; }
+  .pw-stat4 { background: #e2f7dc; }
+  .pw-home-tag { font-size: .72rem; font-weight: 700; color: var(--ink-soft); margin-top: 2px; }
+  .pw-travelcard { max-width: 560px; }
+  .pw-travelgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+  .pw-place { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 14px; border: 2px solid var(--pastel-purple); background: #fff; color: var(--ink); font: 600 .95rem var(--font-body); cursor: pointer; }
+  .pw-place:hover:not(:disabled) { background: #f6efff; }
+  .pw-place:disabled { opacity: .55; cursor: not-allowed; }
+  .pw-place .pw-pbig { font-size: 1.7rem; }
+  .pw-place small { font-weight: 400; font-size: .8rem; line-height: 1.3; }
   .pw-savebox { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #fff4f9; font-weight: 600; }
   .pw-gamescard { max-width: 480px; }
   .pw-slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(74,63,79,.08); text-align: left; }
@@ -263,7 +283,7 @@ permalink: /games/pet-shop-3d/
     { name: 'Brown', hex: '#d2a679', fur: 0x9a6a3e }, { name: 'Cream', hex: '#f6e7c1', fur: 0xeedcb0 },
     { name: 'Golden', hex: '#f7d774', fur: 0xe2b44a }, { name: 'Spotted', hex: '#e9e1d6', fur: 0xe9e1d6 }
   ];
-  var NAMES = ['Biscuit', 'Pepper', 'Luna', 'Mochi', 'Pickles', 'Oreo', 'Maple', 'Cocoa', 'Scout', 'Ziggy', 'Peanut',
+  var NAMES = ['Coco', 'Kiwi', 'Mango', 'Ollie', 'Rocket', 'Shadow', 'Sparky', 'Stripes', 'Teddy', 'Ginger', 'Daisy', 'Rosie', 'Zuzu', 'Fig', 'Bubba', 'Poppy', 'Echo', 'Blaze', 'Comet', 'Nova', 'Pearl', 'Splash', 'Fuzzy', 'Tiki', 'Hazel', 'Jasper', 'Lulu', 'Milo', 'Nala', 'Snowball', 'Ember', 'Bolt', 'Sunny', 'Sky', 'Ruby', 'Goldie', 'Pebbles', 'Snickers', 'Tango', 'Zippy', 'Biscuit', 'Pepper', 'Luna', 'Mochi', 'Pickles', 'Oreo', 'Maple', 'Cocoa', 'Scout', 'Ziggy', 'Peanut',
     'Willow', 'Bean', 'Muffin', 'Pip', 'Clover', 'Nugget', 'Toffee', 'Waffles', 'Bubbles', 'Sprout', 'Pebble',
     'Button', 'Cinnamon', 'Honey', 'Jellybean', 'Marshmallow', 'Noodle', 'Pumpkin', 'Skittles', 'Sprinkles', 'Twinkle'];
   var FAMILIES = ['Rivera', 'Nguyen', 'Patel', 'Johnson', 'Kim', 'Garcia', 'Smith', 'Chen', 'Brown', 'Lopez', 'Miller', 'Davis', 'Wilson', 'Sato', 'Martin', 'Okafor'];
@@ -312,16 +332,30 @@ permalink: /games/pet-shop-3d/
   function rand(a, b) { return a + Math.random() * (b - a); }
   function $(id) { return document.getElementById(id); }
   function colorOf(name) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i].name === name) return COLORS[i]; return COLORS[3]; }
-  function emoji(p) { return p.type === 'cat' ? '🐱' : '🐶'; }
-  function kind(p) { return p.type === 'cat' ? (p.baby ? 'kitten' : 'cat') : (p.baby ? 'puppy' : 'dog'); }
-  function value(p) { var v = 10; if (RARE.indexOf(p.breed) > -1) v += 15; if (p.breed.indexOf(' mix') > -1) v += 8; if (p.baby) v += 5; return v; }
+  function emoji(p) { if (p.type === 'cat') return '🐱'; if (p.type === 'dog') return '🐶'; var sp = SPECIES[p.type]; return sp ? sp.emoji : '🐾'; }
+  function kind(p) {
+    if (p.type === 'cat') return p.baby ? 'kitten' : 'cat';
+    if (p.type === 'dog') return p.baby ? 'puppy' : 'dog';
+    var sp = SPECIES[p.type]; return sp ? (p.baby ? sp.baby : sp.name.toLowerCase()) : 'animal';
+  }
+  function animalWord(p) { return isPet(p.type) ? p.type : SPECIES[p.type].name.toLowerCase(); }
+  function an(word) { return (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word; }
+  function describe(p) { return isPet(p.type) ? p.color + ' ' + p.breed + ' ' + kind(p) : p.color + ' ' + kind(p); }
+  function value(p) {
+    if (!isPet(p.type)) { var sp = SPECIES[p.type]; return (sp ? sp.v : 10) + (lookOf(p).rare ? 10 : 0) + (p.baby ? 5 : 0); }
+    var v = 10; if (RARE.indexOf(p.breed) > -1) v += 15; if (p.breed.indexOf(' mix') > -1) v += 8; if (p.baby) v += 5; return v;
+  }
   function homePets() { return state.pets.filter(function (p) { return !p.forSale; }); }
   function salePets() { return state.pets.filter(function (p) { return p.forSale; }); }
   function allNames() { return state.pets.map(function (x) { return x.name; }).concat(wild.map(function (w) { return w.data.name; })); }
   function newName() { var used = allNames(); var free = NAMES.filter(function (n) { return used.indexOf(n) === -1; }); return pick(free.length ? free : NAMES); }
   function cleanName(v) { return String(v || '').replace(/\s+/g, ' ').trim(); }
   function nameProblem(n) { if (!n) return 'Please type a name.'; if (n.length > NAME_MAX) return 'Names can be ' + NAME_MAX + ' letters or less.'; return ''; }
-  function makeWildData() {
+  function makeWildData(b) {
+    if (b) {
+      var type = pick(b.spawn), sp = SPECIES[type], looks = sp.looks.filter(function (l) { return !l[2] || Math.random() < 0.3; });
+      return { type: type, breed: sp.name, color: pick(looks.length ? looks : sp.looks)[0], name: newName(), baby: false };
+    }
     var type = Math.random() < 0.5 ? 'cat' : 'dog';
     var breeds = type === 'cat' ? CAT_BREEDS : DOG_BREEDS;
     var breed = pick(breeds);
@@ -393,7 +427,7 @@ permalink: /games/pet-shop-3d/
     blocks.push({ x1: x - w / 2, x2: x + w / 2, z1: z - d / 2, z2: z + d / 2 });
   }
   var palette = ['#c9b8e8', '#f4b6c2', '#ffd59e', '#b8e0d2', '#bae1ff', '#ffe9a8'];
-  [[-52, 18], [52, 18], [-52, 46], [-24, 46], [24, 46], [52, 46], [-52, 62], [52, 62], [-18, 62], [18, 62]].forEach(function (p, i) {
+  [[-52, 46], [-24, 46], [24, 46], [52, 46], [-52, 62], [52, 62], [-18, 62], [18, 62]].forEach(function (p, i) {
     building(p[0], p[1], rand(10, 14), rand(9, 12), rand(8, 18), palette[i % palette.length]);
   });
 
@@ -440,6 +474,37 @@ permalink: /games/pet-shop-3d/
   }
   makePen(PEN, 0xc8f0b0, 0xffffff, '🏠 My Pets', '#dff1ff');
   makePen(SALE_PEN, 0xfff0c2, 0xffd1e3, '📋 For Adoption', '#ffe0ec');
+  // More homes for adopted animals
+  var SAFARI = { x1: -66, x2: -46, z1: -8, z2: 9 };
+  var GARDEN = { x1: 46, x2: 66, z1: -8, z2: 9 };
+  var NEST = { x1: 10, x2: 24, z1: -8, z2: 1 };
+  var AQUA = { x1: 28, x2: 42, z1: 0, z2: 12 };
+  makePen(SAFARI, 0xe9d59c, 0xb08050, '🦁 Safari Yard', '#fff1c7');
+  makePen(GARDEN, 0xb8ec9c, 0x5fae5a, '🌷 Garden', '#e2f7dc');
+  makePen(NEST, 0xd9c8f5, 0xc9a8ff, '✨ Magic Nest', '#efe3ff');
+  (function () {
+    var acacia = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 3.6, 8), mat(0x7a5a3a)); acacia.position.set(-62, 1.8, -4); scene.add(acacia);
+    var top = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.5, 14), mat(0x7aa64a)); top.position.set(-62, 3.8, -4); scene.add(top);
+    var trough = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, 1), mat(0x9a7a5a)); trough.position.set(-50, 0.3, 6.5); scene.add(trough);
+    var tw = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.7), mat(0x5ec2ee)); tw.position.set(-50, 0.62, 6.5); scene.add(tw);
+    var pd = new THREE.Mesh(new THREE.CircleGeometry(4.6, 32), mat(0x5ec2ee)); pd.rotation.x = -Math.PI / 2; pd.position.set(56, 0.06, 0); scene.add(pd);
+    [[49, -5], [63, -5], [49, 6], [63, 6], [52, 5], [60, -6]].forEach(function (p, i) { for (var k = 0; k < 6; k++) { var f = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), mat([0xff7a9a, 0xffd23a, 0xb48cf2, 0xffffff][(i + k) % 4])); f.position.set(p[0] + (k % 3) * 0.7 - 0.7, 0.28, p[1] + Math.floor(k / 3) * 0.7); scene.add(f); } });
+    [[12, -6], [22, -6], [12, -1], [22, -1], [17, -7]].forEach(function (p, i) { var c = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), new THREE.MeshBasicMaterial({ color: [0xff9ad5, 0x9ad8ff, 0xc9a8ff, 0x9affd8, 0xfff09a][i] })); c.scale.y = 1.8; c.position.set(p[0], 1, p[1]); scene.add(c); });
+    // Aquarium: a glass tank full of water
+    var cx = (AQUA.x1 + AQUA.x2) / 2, cz = (AQUA.z1 + AQUA.z2) / 2, w = AQUA.x2 - AQUA.x1, d = AQUA.z2 - AQUA.z1, h = 4.2;
+    var sand = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), mat(0xe9d5a0)); sand.position.set(cx, 0.15, cz); scene.add(sand);
+    var wtr = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, h - 0.6, d - 0.3), new THREE.MeshLambertMaterial({ color: 0x5ec2ee, transparent: true, opacity: 0.3, depthWrite: false })); wtr.position.set(cx, 0.3 + (h - 0.6) / 2, cz); scene.add(wtr);
+    var frameM = mat(0xffffff);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (k) { var post = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 0.3), frameM); post.position.set(cx + k[0] * w / 2, h / 2, cz + k[1] * d / 2); scene.add(post); });
+    [[0, h, w, 0.3, 0.3, -1], [0, h, w, 0.3, 0.3, 1]].forEach(function (b) { var bar = new THREE.Mesh(new THREE.BoxGeometry(b[2], b[3], b[4]), frameM); bar.position.set(cx, b[1], cz + b[5] * d / 2); scene.add(bar); });
+    [-1, 1].forEach(function (k) { var bar = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, d), frameM); bar.position.set(cx + k * w / 2, h, cz); scene.add(bar); });
+    for (var s = 0; s < 10; s++) { var sw = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, rand(1, 2.4), 6), mat([0x3f9b54, 0x5fbf6e][s % 2])); sw.position.set(rand(AQUA.x1 + 1, AQUA.x2 - 1), 0.9, rand(AQUA.z1 + 1, AQUA.z2 - 1)); scene.add(sw); }
+    [[cx - 4, cz - 3], [cx + 4.5, cz + 2]].forEach(function (p) { var r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), mat(0x9a9aa2)); r.position.set(p[0], 0.6, p[1]); scene.add(r); });
+    var c2 = document.createElement('canvas'); c2.width = 320; c2.height = 96; var g2 = c2.getContext('2d');
+    g2.fillStyle = '#dff1ff'; g2.fillRect(0, 0, 320, 96); g2.fillStyle = '#4a3f4f'; g2.font = 'bold 38px sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText('🐠 Aquarium', 160, 50);
+    var sg = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c2) })); sg.position.set(cx, h + 1, AQUA.z2 + 0.2); scene.add(sg);
+    blocks.push({ x1: AQUA.x1 - 0.2, x2: AQUA.x2 + 0.2, z1: AQUA.z1 - 0.2, z2: AQUA.z2 + 0.2 });
+  })();
 
   // Benches and lamp posts in town
   [[-12, 26], [12, 26], [-12, 38], [12, 38]].forEach(function (p) { var b = box(3, 0.5, 1, 0xc39b6e); b.position.set(p[0], 0.6, p[1]); scene.add(b); });
@@ -467,7 +532,6 @@ permalink: /games/pet-shop-3d/
     if (Math.abs(tx) < 10 && tz > -24) continue;         // open meadow at the forest entrance
     tree(tx, tz);
   }
-  for (var e = -HALF; e <= HALF; e += 6) { tree(e, -HALF); tree(e, HALF); tree(-HALF, e); tree(HALF, e); }
   var flowerCols = [0xffb3ba, 0xffffba, 0xd7baff, 0xffdfba, 0xffffff];
   for (var k = 0; k < 140; k++) {
     var fl = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), new THREE.MeshLambertMaterial({ color: pick(flowerCols) }));
@@ -485,6 +549,242 @@ permalink: /games/pet-shop-3d/
     s.position.set(6, 3, -6); scene.add(s);
     var post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3, 8), trunkMat); post.position.set(6, 1.5, -6); scene.add(post);
   })();
+
+  /* ---------- The big world: town in the middle, 7 biomes around it ---------- */
+  var WORLD = 210;
+  var BIOMES = [
+    { key: 'arctic', name: 'Arctic', emoji: '❄️', x1: -70, x2: 70, z1: -210, z2: -70, sky: 0xe2eff8, entry: { x: 0, z: -80 }, count: 7, spawn: ['polarbear', 'wolf', 'bunny', 'penguin'], hello: '❄️ Brrr! Welcome to the Arctic!' },
+    { key: 'mystical', name: 'Mystical Land', emoji: '✨', x1: -210, x2: -70, z1: -210, z2: -70, sky: 0xdac8f4, entry: { x: -140, z: -80 }, count: 6, spawn: ['dragon', 'dragon', 'dinosaur', 'dinosaur', 'phoenix'], hello: '✨ Welcome to the Mystical Land!' },
+    { key: 'meadow', name: 'Wild Meadow', emoji: '🚧', x1: 70, x2: 210, z1: -210, z2: -70, sky: 0xc9ecff, entry: { x: 140, z: -80 }, count: 0, spawn: [], soon: true, hello: '🚧 The Wild Meadow is coming soon!' },
+    { key: 'jungle', name: 'Jungle', emoji: '🌴', x1: -210, x2: -70, z1: -70, z2: 70, sky: 0xc2e8cc, entry: { x: -80, z: 32 }, count: 9, spawn: ['tiger', 'snake', 'lizard', 'parrot', 'gorilla', 'monkey', 'frog', 'sloth'], hello: '🌴 Welcome to the Jungle!' },
+    { key: 'savanna', name: 'Savanna', emoji: '🦁', x1: 70, x2: 210, z1: -70, z2: 70, sky: 0xf8e4b8, entry: { x: 80, z: 32 }, count: 8, spawn: ['zebra', 'elephant', 'lion', 'cheetah', 'giraffe'], hello: '🦁 Welcome to the Savanna!' },
+    { key: 'ocean', name: 'Ocean', emoji: '🌊', x1: -210, x2: -70, z1: 70, z2: 210, sky: 0xb2e0f7, entry: { x: -140, z: 80 }, count: 10, spawn: ['shark', 'fish', 'fish', 'fish', 'crab', 'crab', 'jellyfish', 'jellyfish'], hello: '🌊 Welcome to the Ocean! Wade in to meet the sea animals.',
+      land: { x1: -202, x2: -76, z1: 76, z2: 98 }, water: { x1: -200, x2: -108, z1: 112, z2: 202 } },
+    { key: 'park', name: 'Park', emoji: '🌷', x1: -70, x2: 70, z1: 70, z2: 210, sky: 0xc8ebff, entry: { x: 0, z: 80 }, count: 10, spawn: ['butterfly', 'butterfly', 'caterpillar', 'bee', 'bee', 'swan', 'duck', 'duck', 'goose', 'peacock'], hello: '🌷 Welcome to the Park!',
+      water: { x1: 22, x2: 38, z1: 132, z2: 148 } },
+    { key: 'desert', name: 'Desert', emoji: '🏜️', x1: 70, x2: 210, z1: 70, z2: 210, sky: 0xf9e9c2, entry: { x: 140, z: 80 }, count: 8, spawn: ['snake', 'scorpion', 'scorpion', 'spider', 'spider', 'camel', 'camel'], hello: '🏜️ Welcome to the Desert!' }
+  ];
+  var TOWN = { key: 'town', name: 'Town', emoji: '🏘️', x1: -70, x2: 70, z1: -70, z2: 70, sky: 0xbfe4ff };
+  var BIOME = {};
+  BIOMES.forEach(function (b) { BIOME[b.key] = b; if (!b.land) b.land = { x1: b.x1 + 8, x2: b.x2 - 8, z1: b.z1 + 8, z2: b.z2 - 8 }; b.group = new THREE.Group(); scene.add(b.group); });
+  function biomeAt(x, z) { for (var i = 0; i < BIOMES.length; i++) { var b = BIOMES[i]; if (x >= b.x1 && x < b.x2 && z >= b.z1 && z < b.z2) return b; } return TOWN; }
+  function rectDist(px, pz, b) { var dx = Math.max(b.x1 - px, 0, px - b.x2), dz = Math.max(b.z1 - pz, 0, pz - b.z2); return Math.sqrt(dx * dx + dz * dz); }
+  function onPath(x, z) { return Math.abs(x) < 6 || Math.abs(z - 32) < 7 || Math.abs(x + 140) < 6 || Math.abs(x - 140) < 6; }
+
+  var _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+  var tintL = new THREE.MeshLambertMaterial({ color: 0xffffff }), tintB = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  function inst(geo, m, items, parent) {
+    if (!items.length) return null;
+    var im = new THREE.InstancedMesh(geo, m, items.length), colored = items.some(function (it) { return it.c != null; });
+    items.forEach(function (it, i) {
+      _e.set(it.rx || 0, it.ry || 0, it.rz || 0); _q.setFromEuler(_e); _v.set(it.x, it.y || 0, it.z);
+      _s.set(it.sx != null ? it.sx : (it.s || 1), it.sy != null ? it.sy : (it.s || 1), it.sz != null ? it.sz : (it.s || 1));
+      _m4.compose(_v, _q, _s); im.setMatrixAt(i, _m4);
+      if (colored) im.setColorAt(i, _c.set(it.c != null ? it.c : 0xffffff));
+    });
+    im.frustumCulled = false; im.userData.items = items; parent.add(im); return im;
+  }
+  // Treetops between the camera and the player shrink away so you can always see yourself
+  var seeThrough = [];
+  function seeThru(im) { if (im) seeThrough.push(im); return im; }
+  function updateSeeThrough(px, pz) {
+    for (var k = 0; k < seeThrough.length; k++) {
+      var im = seeThrough[k], items = im.userData.items, dirty = false;
+      if (!im.parent || !im.parent.visible) continue;
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i], hide = it.z > pz - 3 && it.z < pz + 17 && Math.abs(it.x - px) < 7;
+        if (hide === !!it._h) continue;
+        it._h = hide; dirty = true;
+        _e.set(it.rx || 0, it.ry || 0, it.rz || 0); _q.setFromEuler(_e); _v.set(it.x, it.y || 0, it.z);
+        var k2 = hide ? 0.0001 : 1;
+        _s.set((it.sx != null ? it.sx : (it.s || 1)) * k2, (it.sy != null ? it.sy : (it.s || 1)) * k2, (it.sz != null ? it.sz : (it.s || 1)) * k2);
+        _m4.compose(_v, _q, _s); im.setMatrixAt(i, _m4);
+      }
+      if (dirty) im.instanceMatrix.needsUpdate = true;
+    }
+  }
+  function scat(n, r, avoid, minGap) {
+    var out = [], tries = 0;
+    while (out.length < n && tries < n * 30) {
+      tries++;
+      var x = rand(r.x1, r.x2), z = rand(r.z1, r.z2);
+      if (avoid && avoid(x, z)) continue;
+      if (minGap && out.some(function (p) { return Math.abs(p.x - x) < minGap && Math.abs(p.z - z) < minGap; })) continue;
+      out.push({ x: x, z: z, s: rand(0.8, 1.25) });
+    }
+    return out;
+  }
+  function plane(parent, x1, x2, z1, z2, c, y, opacity) {
+    var p = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), opacity ? tm(c, opacity) : mat(c));
+    p.rotation.x = -Math.PI / 2; p.position.set((x1 + x2) / 2, y || 0.012, (z1 + z2) / 2); parent.add(p); return p;
+  }
+  function disc(parent, x, z, r, c, y, opacity) {
+    var d = new THREE.Mesh(new THREE.CircleGeometry(r, 40), opacity ? tm(c, opacity) : mat(c));
+    d.rotation.x = -Math.PI / 2; d.position.set(x, y || 0.03, z); parent.add(d); return d;
+  }
+  function textSign(parent, lines, x, z, opts) {
+    opts = opts || {};
+    var w = opts.w || 6, h = opts.h || 1.9, c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
+    var g = c.getContext('2d');
+    g.fillStyle = opts.border || '#9a6a3e'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = opts.bg || '#fffdf9'; g.fillRect(10, 10, c.width - 20, c.height - 20);
+    g.fillStyle = opts.fg || '#4a3f4f'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    var lh = (c.height - 20) / lines.length;
+    lines.forEach(function (t, i) { var size = Math.min(lh * 0.62, 64); do { g.font = 'bold ' + size + 'px sans-serif'; size -= 2; } while (g.measureText(t).width > c.width - 40 && size > 12); g.fillText(t, c.width / 2, 10 + lh * (i + 0.55)); });
+    var s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
+    var py = opts.y || 2.6; s.position.set(x, py, z); if (opts.ry) s.rotation.y = opts.ry; parent.add(s);
+    [-1, 1].forEach(function (k) { var post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, py, 8), mat(opts.post || 0x8a5a3b)); post.position.set(x + k * (w / 2 - 0.3) * Math.cos(opts.ry || 0), py / 2 - h / 2 + 0.1, z - k * (w / 2 - 0.3) * Math.sin(opts.ry || 0)); parent.add(post); });
+    return s;
+  }
+
+  var sphG = new THREE.SphereGeometry(1, 12, 9), cylG = new THREE.CylinderGeometry(1, 1, 1, 10), coneG = new THREE.ConeGeometry(1, 1, 10), boxG = new THREE.BoxGeometry(1, 1, 1);
+  var octG = new THREE.OctahedronGeometry(1, 0), rockG = new THREE.DodecahedronGeometry(1, 0), hemiG = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  var WATER_C = 0x5ec2ee;
+  function pineTrees(parent, pts, leafC, snow) {
+    inst(trunkGeo, trunkMat, pts.map(function (p) { return { x: p.x, y: 1.5 * p.s, z: p.z, s: p.s }; }), parent);
+    inst(coneG, tintL, pts.map(function (p) { return { x: p.x, y: 4.6 * p.s, z: p.z, sx: 2.5 * p.s, sy: 4.8 * p.s, sz: 2.5 * p.s, c: leafC[Math.floor(Math.random() * leafC.length)] }; }), parent);
+    if (snow) inst(coneG, mat(0xffffff), pts.map(function (p) { return { x: p.x, y: 6.3 * p.s, z: p.z, sx: 1.35 * p.s, sy: 2.4 * p.s, sz: 1.35 * p.s }; }), parent);
+    pts.forEach(function (p) { solids.push({ x: p.x, z: p.z, r: 0.9 }); });
+  }
+  function roundTrees(parent, pts, leafC, trunkH, canopy) {
+    inst(cylG, trunkMat, pts.map(function (p) { return { x: p.x, y: trunkH * p.s / 2, z: p.z, sx: 0.45 * p.s, sy: trunkH * p.s, sz: 0.45 * p.s }; }), parent);
+    seeThru(inst(sphG, tintL, pts.map(function (p) { return { x: p.x, y: trunkH * p.s + canopy * 0.4, z: p.z, s: canopy * p.s, c: leafC[Math.floor(Math.random() * leafC.length)] }; }), parent));
+    seeThru(inst(sphG, tintL, pts.map(function (p) { return { x: p.x + canopy * 0.5, y: trunkH * p.s + canopy * 0.1, z: p.z + canopy * 0.3, s: canopy * 0.65 * p.s, c: leafC[Math.floor(Math.random() * leafC.length)] }; }), parent));
+    pts.forEach(function (p) { solids.push({ x: p.x, z: p.z, r: 1 }); });
+  }
+  function palms(parent, pts) {
+    inst(cylG, mat(0xa07a4e), pts.map(function (p) { return { x: p.x, y: 3, z: p.z, sx: 0.32, sy: 6, sz: 0.32, rz: 0.08 }; }), parent);
+    var leaves = [];
+    pts.forEach(function (p) { for (var k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; leaves.push({ x: p.x + Math.cos(a) * 1.7 + 0.24, y: 5.9, z: p.z + Math.sin(a) * 1.7, sx: 2.1, sy: 0.14, sz: 0.55, ry: -a, rz: -0.25, c: k % 2 ? 0x3f9b54 : 0x5fbf6e }); } blob(parent, mat(0x7a5a3a), 0.35, 0.35, 0.35, p.x + 0.24, 5.9, p.z); solids.push({ x: p.x, z: p.z, r: 0.6 }); });
+    seeThru(inst(sphG, tintL, leaves, parent));
+  }
+  function flowers(parent, pts, cols, size) { inst(sphG, tintL, pts.map(function (p) { return { x: p.x, y: (size || 0.3) * 0.9, z: p.z, s: (size || 0.3) * p.s, c: cols[Math.floor(Math.random() * cols.length)] }; }), parent); }
+  function water(parent, x, z, r, y) { disc(parent, x, z, r + 0.8, 0xe8dcb8, 0.025); disc(parent, x, z, r, WATER_C, y || 0.05, 0.82); }
+
+  function buildWorld() {
+    var B = BIOME, g, keepOut;
+    // Big ground and the ring of trees at the edge of the world
+    ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(WORLD * 2 + 80, WORLD * 2 + 80);
+    var ring = [];
+    for (var e = -WORLD; e <= WORLD; e += 5) { ring.push({ x: e, z: -WORLD, s: 1.1 }, { x: e, z: WORLD, s: 1.1 }, { x: -WORLD, z: e, s: 1.1 }, { x: WORLD, z: e, s: 1.1 }); }
+    pineTrees(scene, ring, [0x3f9b54, 0x2f8a4a, 0x4caf63]);
+
+    // Paths between places
+    plane(scene, -3, 3, -70, -28, 0xc9bfb4, 0.02); plane(scene, -3, 3, -210, -70, 0xd3dee8, 0.022);
+    plane(scene, -3, 3, 36, 210, 0xe6d8bf, 0.022);
+    plane(scene, -210, -60, 29, 35, 0xa98a62, 0.022); plane(scene, 60, 210, 29, 35, 0xcfb27a, 0.022);
+    plane(scene, -143, -137, -210, 100, 0xb89c78, 0.023); plane(scene, 137, 143, -210, 210, 0xcfb27a, 0.023);
+
+    // Signs
+    textSign(scene, ['⬆ Forest · Arctic', '⬅ Jungle · Ocean', '➡ Savanna · Desert', '⬇ Park'], 9, 21, { w: 6, h: 4, y: 3 });
+    BIOMES.forEach(function (b) { var dx = b.entry.x === 0 ? 7 : (b.entry.z === 32 ? 0 : 7), dz = b.entry.z === 32 ? -7 : 0; textSign(scene, [b.emoji + ' ' + b.name], b.entry.x + dx, b.entry.z + dz, { w: 5, h: 1.5 }); });
+
+    // ARCTIC
+    g = B.arctic.group; plane(g, -70, 70, -210, -70, 0xf3f8fc);
+    disc(g, -30, -140, 17, 0xc6e8f7, 0.03); disc(g, -30, -140, 15, 0xdff3fb, 0.035);
+    keepOut = function (x, z) { return onPath(x, z) || Math.hypot(x + 30, z + 140) < 20 || Math.hypot(x - 35, z + 150) < 10 || (z > -86 && Math.abs(x) < 16); };
+    pineTrees(g, scat(75, B.arctic.land, keepOut, 4), [0x2f7a52, 0x3a8a5e, 0x2a6a4a], true);
+    inst(sphG, mat(0xffffff), scat(45, B.arctic.land, keepOut).map(function (p) { return { x: p.x, y: 0, z: p.z, sx: rand(1.5, 3.5), sy: rand(0.4, 0.9), sz: rand(1.5, 3.5) }; }), g);
+    inst(boxG, tm(0xbfe6f7, 0.85), scat(16, B.arctic.land, keepOut).map(function (p) { var s = rand(1.2, 2.6); return { x: p.x, y: s / 2, z: p.z, sx: s, sy: s, sz: s, ry: rand(0, 3) }; }), g);
+    var ig = new THREE.Mesh(hemiG, mat(0xffffff)); ig.scale.setScalar(5); ig.position.set(35, 0, -150); g.add(ig);
+    var tun = new THREE.Mesh(hemiG, mat(0xf2f6f9)); tun.scale.set(2, 2.2, 2.6); tun.position.set(35, 0, -145.4); g.add(tun);
+    var door2 = disc(g, 35, -142.7, 1.2, 0x5a6a7a, 0.04); door2.rotation.x = 0; door2.position.set(35, 0.9, -142.7);
+    solids.push({ x: 35, z: -150, r: 5.4 });
+
+    // MYSTICAL LAND
+    g = B.mystical.group; plane(g, -210, -70, -210, -70, 0xbfaee6);
+    keepOut = function (x, z) { return onPath(x, z) || Math.hypot(x + 180, z + 180) < 22 || (Math.abs(x + 115) < 16 && Math.abs(z + 150) < 4) || (z > -88 && Math.abs(x + 140) < 14); };
+    var crystals = scat(60, B.mystical.land, keepOut, 3);
+    inst(octG, tintB, crystals.map(function (p) { var h = rand(1.6, 3.2); return { x: p.x, y: h * 0.7, z: p.z, sx: rand(0.6, 1.1), sy: h, sz: rand(0.6, 1.1), ry: rand(0, 3), c: pick([0xff9ad5, 0x9ad8ff, 0xc9a8ff, 0x9affd8, 0xfff09a]) }; }), g);
+    crystals.forEach(function (p) { solids.push({ x: p.x, z: p.z, r: 0.8 }); });
+    var shrooms = scat(35, B.mystical.land, keepOut, 3);
+    inst(cylG, mat(0xfff7ee), shrooms.map(function (p) { return { x: p.x, y: 0.8 * p.s, z: p.z, sx: 0.3 * p.s, sy: 1.6 * p.s, sz: 0.3 * p.s }; }), g);
+    inst(hemiG, tintB, shrooms.map(function (p) { return { x: p.x, y: 1.55 * p.s, z: p.z, s: 1.3 * p.s, c: pick([0xff7ac8, 0x7ad8ff, 0xb48cff, 0x7affc0]) }; }), g);
+    inst(rockG, mat(0x8a7aa8), scat(12, B.mystical.land, null).map(function (p) { return { x: p.x, y: rand(6, 11), z: p.z, s: rand(1.4, 2.8), ry: rand(0, 3) }; }), g);
+    inst(sphG, tintB, scat(60, B.mystical.land, null).map(function (p) { return { x: p.x, y: rand(1.5, 8), z: p.z, s: 0.12, c: pick([0xffffff, 0xfff09a, 0xff9ad5]) }; }), g);
+    var volc = new THREE.Mesh(new THREE.ConeGeometry(17, 20, 14, 1, true), mat(0x6e5468)); volc.position.set(-180, 10, -180); g.add(volc);
+    var lava = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.6, 16), new THREE.MeshBasicMaterial({ color: 0xff7a2a })); lava.position.set(-180, 18.6, -180); g.add(lava);
+    solids.push({ x: -180, z: -180, r: 17 });
+    [0xff5a5a, 0xffa84a, 0xffe45a, 0x6ad86a, 0x5aa8ff, 0xb07aff].forEach(function (col, i) { var t = new THREE.Mesh(new THREE.TorusGeometry(13 - i * 0.85, 0.45, 8, 56, Math.PI), new THREE.MeshBasicMaterial({ color: col })); t.position.set(-115, 0, -150); g.add(t); });
+
+    // WILD MEADOW (coming soon)
+    g = B.meadow.group; plane(g, 70, 210, -210, -70, 0xb2e29e);
+    flowers(g, scat(120, B.meadow.land, onPath), [0xffb3ba, 0xffffba, 0xd7baff, 0xffdfba, 0xffffff], 0.32);
+    roundTrees(g, scat(18, B.meadow.land, function (x, z) { return onPath(x, z) || Math.hypot(x - 140, z + 140) < 14; }, 5), [0x6cc47a, 0x7ad08a], 2.6, 2.4);
+    textSign(g, ['🚧 Coming soon!', 'More animals will', 'live here one day.'], 140, -136, { w: 6, h: 3.2, y: 2.6 });
+
+    // JUNGLE
+    g = B.jungle.group; plane(g, -210, -70, -70, 70, 0x5f9e4c);
+    keepOut = function (x, z) { return onPath(x, z) || (x > -92 && Math.abs(z - 32) < 14); };
+    var jt = scat(110, B.jungle.land, keepOut, 5);
+    inst(cylG, mat(0x7a5a3a), jt.map(function (p) { return { x: p.x, y: 3.5 * p.s, z: p.z, sx: 0.6 * p.s, sy: 7 * p.s, sz: 0.6 * p.s }; }), g);
+    seeThru(inst(sphG, tintL, jt.map(function (p) { return { x: p.x, y: 7.6 * p.s, z: p.z, sx: 4.4 * p.s, sy: 2.6 * p.s, sz: 4.4 * p.s, c: pick([0x2f8a3a, 0x3a9a44, 0x237a34, 0x48a850]) }; }), g));
+    seeThru(inst(sphG, tintL, jt.map(function (p) { return { x: p.x + 1.5, y: 8.8 * p.s, z: p.z - 1, sx: 2.6 * p.s, sy: 1.8 * p.s, sz: 2.6 * p.s, c: pick([0x3a9a44, 0x58b85a]) }; }), g));
+    jt.forEach(function (p) { solids.push({ x: p.x, z: p.z, r: 1 }); });
+    palms(g, scat(16, B.jungle.land, keepOut, 6));
+    inst(sphG, tintL, scat(80, B.jungle.land, keepOut).map(function (p) { return { x: p.x, y: 0.5, z: p.z, sx: rand(1.2, 2.2), sy: rand(0.8, 1.4), sz: rand(1.2, 2.2), c: pick([0x2f8a3a, 0x4aa84a, 0x5cbf5a]) }; }), g);
+    inst(coneG, tintL, scat(60, B.jungle.land, keepOut).map(function (p) { return { x: p.x, y: 0.8, z: p.z, sx: 0.9, sy: 1.6, sz: 0.12, ry: rand(0, 3), c: pick([0x3fa84a, 0x2f9a3a]) }; }), g);
+    flowers(g, scat(100, B.jungle.land, keepOut), [0xff4a6a, 0xff8c1a, 0xffd23a, 0xff6ad5, 0xb04aff], 0.35);
+    water(g, -170, -30, 10);
+
+    // SAVANNA
+    g = B.savanna.group; plane(g, 70, 210, -70, 70, 0xdcc874);
+    keepOut = function (x, z) { return onPath(x, z) || Math.hypot(x - 160, z + 25) < 17 || (x < 92 && Math.abs(z - 32) < 14); };
+    var ac = scat(30, B.savanna.land, keepOut, 10);
+    inst(cylG, mat(0x7a5a3a), ac.map(function (p) { return { x: p.x, y: 2 * p.s, z: p.z, sx: 0.35 * p.s, sy: 4 * p.s, sz: 0.35 * p.s, rz: 0.06 }; }), g);
+    seeThru(inst(cylG, tintL, ac.map(function (p) { return { x: p.x + 0.2, y: 4.4 * p.s, z: p.z, sx: 4.6 * p.s, sy: 0.7 * p.s, sz: 3.8 * p.s, c: pick([0x7aa64a, 0x6a9a3a, 0x8ab65a]) }; }), g));
+    seeThru(inst(cylG, tintL, ac.map(function (p) { return { x: p.x - 0.8, y: 5.0 * p.s, z: p.z + 0.4, sx: 2.8 * p.s, sy: 0.55 * p.s, sz: 2.4 * p.s, c: 0x8ab65a }; }), g));
+    ac.forEach(function (p) { solids.push({ x: p.x, z: p.z, r: 0.7 }); });
+    inst(coneG, tintL, scat(200, B.savanna.land, keepOut).map(function (p) { return { x: p.x, y: 0.5 * p.s, z: p.z, sx: 0.3 * p.s, sy: 1.0 * p.s, sz: 0.3 * p.s, c: pick([0xc8b85a, 0xb8b04a, 0xd8c86a, 0xa8a84a]) }; }), g);
+    inst(rockG, mat(0xb08a66), scat(14, B.savanna.land, keepOut).map(function (p) { return { x: p.x, y: 0.4, z: p.z, s: rand(0.8, 1.8), ry: rand(0, 3) }; }), g);
+    water(g, 160, -25, 14);
+
+    // OCEAN (beach in front, water behind)
+    g = B.ocean.group; plane(g, -210, -70, 70, 210, 0xf2e0aa);
+    plane(g, -210, -100, 102, 210, 0x8fd6ea, 0.014);
+    plane(g, -210, -100, 102, 108, 0xc8ead8, 0.016);
+    var sea = plane(g, -210, -100, 102, 210, 0x2aa6f2, 1.4, 0.45);
+    inst(boxG, tm(0xffffff, 0.55), scat(70, { x1: -205, x2: -104, z1: 108, z2: 206 }, null).map(function (p) { return { x: p.x, y: 1.42, z: p.z, sx: rand(1.2, 2.6), sy: 0.02, sz: 0.12, ry: rand(-0.2, 0.2) }; }), g);
+    plane(g, -210, -100, 101, 103, 0xffffff, 0.03, 0.7);
+    keepOut = function (x, z) { return onPath(x, z) || (Math.abs(x + 140) < 14 && z < 90); };
+    palms(g, scat(10, B.ocean.land, keepOut, 9).concat(scat(6, { x1: -96, x2: -76, z1: 104, z2: 200 }, null, 12)));
+    inst(cylG, tintL, scat(45, BIOME.ocean.water, null).map(function (p) { var h = rand(1.0, 1.8); return { x: p.x, y: h / 2, z: p.z, sx: 0.1, sy: h, sz: 0.1, c: pick([0x3f9b54, 0x5fbf6e, 0x2f8a6a]) }; }), g);
+    inst(rockG, mat(0x9a9aa2), scat(22, { x1: -205, x2: -76, z1: 76, z2: 205 }, keepOut).map(function (p) { return { x: p.x, y: 0.3, z: p.z, s: rand(0.5, 1.4), ry: rand(0, 3) }; }), g);
+    inst(sphG, tintL, scat(35, B.ocean.land, keepOut).map(function (p) { return { x: p.x, y: 0.08, z: p.z, sx: 0.25, sy: 0.12, sz: 0.3, c: pick([0xffc8d8, 0xffffff, 0xffe0b8]) }; }), g);
+    [[-120, 86, 0xff7a8a], [-175, 84, 0x7ac8ff], [-90, 90, 0xffd23a]].forEach(function (u) {
+      var pole = new THREE.Mesh(cylG, mat(0xffffff)); pole.scale.set(0.08, 3.2, 0.08); pole.position.set(u[0], 1.6, u[1]); g.add(pole);
+      var top = new THREE.Mesh(coneG, mat(u[2])); top.scale.set(2.2, 0.8, 2.2); top.position.set(u[0], 3.3, u[1]); g.add(top);
+      var towel = new THREE.Mesh(boxG, mat(u[2])); towel.scale.set(1.2, 0.04, 2.2); towel.position.set(u[0] + 1.6, 0.03, u[1] + 0.4); g.add(towel);
+    });
+    [[-150, 88], [-153, 88]].forEach(function (c, i) { var b1 = new THREE.Mesh(boxG, mat(0xe6cf98)); b1.scale.set(1.6, 1.2, 1.6); b1.position.set(c[0], 0.6, c[1]); g.add(b1); var t1 = new THREE.Mesh(CONE, mat(0xe6cf98)); t1.scale.set(0.6, 0.9, 0.6); t1.position.set(c[0], 1.65, c[1]); g.add(t1); });
+
+    // PARK
+    g = B.park.group; plane(g, -70, 70, 70, 210, 0x9fda82);
+    keepOut = function (x, z) { return onPath(x, z) || Math.hypot(x - 30, z - 140) < 19 || (z < 90 && Math.abs(x) < 14); };
+    water(g, 30, 140, 16);
+    inst(cylG, tintL, scat(12, { x1: 20, x2: 40, z1: 130, z2: 150 }, function (x, z) { return Math.hypot(x - 30, z - 140) > 13; }).map(function (p) { return { x: p.x, y: 0.07, z: p.z, sx: 0.9, sy: 0.04, sz: 0.9, c: 0x5fbf6e }; }), g);
+    roundTrees(g, scat(32, B.park.land, keepOut, 7), [0x6cc47a, 0x7ad08a, 0x5cb86a], 2.8, 2.6);
+    inst(boxG, mat(0x4f9e4f), scat(16, B.park.land, keepOut, 8).map(function (p) { var rot = Math.random() < 0.5; return { x: p.x, y: 0.6, z: p.z, sx: rot ? 1.3 : 6, sy: 1.2, sz: rot ? 6 : 1.3 }; }), g);
+    var beds = scat(14, B.park.land, keepOut, 10), bedFlowers = [];
+    beds.forEach(function (b) { disc(g, b.x, b.z, 2.6, 0x8a6a4a, 0.03); for (var k = 0; k < 16; k++) { var a = Math.random() * 6.28, r = Math.random() * 2.2; bedFlowers.push({ x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r, s: 1 }); } });
+    flowers(g, bedFlowers, [0xff7a9a, 0xffd23a, 0xb48cf2, 0xff9a4a, 0xffffff, 0xff5a7a], 0.33);
+    inst(boxG, mat(0xc39b6e), [[-8, 100], [8, 100], [-8, 160], [8, 160], [12, 136], [48, 140], [30, 122], [30, 158]].map(function (b) { var side = Math.abs(b[0]) === 8; return { x: b[0], y: 0.6, z: b[1], sx: side ? 1 : 3, sy: 0.4, sz: side ? 3 : 1 }; }), g);
+
+    // DESERT
+    g = B.desert.group; plane(g, 70, 210, 70, 210, 0xeed08f);
+    keepOut = function (x, z) { return onPath(x, z) || Math.hypot(x - 178, z - 178) < 20 || Math.hypot(x - 108, z - 150) < 13 || (z < 90 && Math.abs(x - 140) < 14); };
+    inst(new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe9c985), scat(18, B.desert.land, keepOut, 14).map(function (p) { return { x: p.x, y: 0, z: p.z, sx: rand(7, 12), sy: rand(0.7, 1.3), sz: rand(5, 9), ry: rand(0, 3) }; }), g);
+    var cacti = scat(42, B.desert.land, keepOut, 5), cm = mat(0x5aa85a), arms = [];
+    inst(cylG, cm, cacti.map(function (p) { return { x: p.x, y: 1.7 * p.s, z: p.z, sx: 0.45 * p.s, sy: 3.4 * p.s, sz: 0.45 * p.s }; }), g);
+    inst(sphG, cm, cacti.map(function (p) { return { x: p.x, y: 3.4 * p.s, z: p.z, s: 0.45 * p.s }; }), g);
+    cacti.forEach(function (p) { [-1, 1].forEach(function (k) { if (Math.random() < 0.8) { arms.push({ x: p.x + k * 0.85 * p.s, y: 2.5 * p.s, z: p.z, sx: 0.3 * p.s, sy: 1.3 * p.s, sz: 0.3 * p.s }); arms.push({ x: p.x + k * 0.5 * p.s, y: 1.9 * p.s, z: p.z, sx: 0.28 * p.s, sy: 0.85 * p.s, sz: 0.28 * p.s, rz: Math.PI / 2 }); } }); solids.push({ x: p.x, z: p.z, r: 0.8 }); });
+    inst(cylG, cm, arms, g);
+    inst(sphG, tintL, cacti.filter(function () { return Math.random() < 0.45; }).map(function (p) { return { x: p.x, y: 3.85 * p.s, z: p.z, s: 0.2, c: pick([0xff7ac8, 0xffd23a]) }; }), g);
+    inst(rockG, mat(0xc98d5a), scat(26, B.desert.land, keepOut).map(function (p) { return { x: p.x, y: 0.4, z: p.z, s: rand(0.6, 1.8), ry: rand(0, 3) }; }), g);
+    var pyr = new THREE.Mesh(new THREE.ConeGeometry(16, 20, 4), mat(0xe3c27a)); pyr.rotation.y = Math.PI / 4; pyr.position.set(178, 10, 178); g.add(pyr);
+    solids.push({ x: 178, z: 178, r: 14 });
+    water(g, 108, 150, 9); palms(g, [{ x: 97, z: 147 }, { x: 118, z: 142 }, { x: 104, z: 162 }, { x: 116, z: 158 }]);
+  }
 
   /* ---------- Player ---------- */
   var player = new THREE.Group();
@@ -676,39 +976,505 @@ permalink: /games/pet-shop-3d/
     return root;
   }
 
+  /* ---------- Biome animals: shared building helpers ---------- */
+  var BLK = 0x2b2629, WHT = 0xf7f3ec;
+  var glowCache = {}, seeCache = {};
+  var DOME = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  function gm(c) { var k = new THREE.Color(c).getHex(); return glowCache[k] || (glowCache[k] = new THREE.MeshLambertMaterial({ color: k, emissive: new THREE.Color(k).multiplyScalar(0.5) })); }
+  function tm(c, o) { var k = new THREE.Color(c).getHex() + '_' + o; return seeCache[k] || (seeCache[k] = new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); }
+  function newRoot() { var r = new THREE.Group(), b = new THREE.Group(); r.add(b); return { root: r, body: b }; }
+  function done(R, ud, size) {
+    ud.body = R.body; ud.bodyY = R.body.position.y; ud.phase = Math.random() * 10; ud.look = 0;
+    if (!ud.ears) ud.ears = [];
+    if (ud.torso && ud.torsoY == null) ud.torsoY = ud.torso.scale.y;
+    if (ud.head && ud.headY == null) ud.headY = ud.head.position.y;
+    if (ud.bell) ud.bellS = ud.bell.scale.clone();
+    R.root.scale.setScalar(size || 1); R.root.userData = ud; return R.root;
+  }
+  function legPivot(parent, x, y, z, len, thick, m, pawM, dir) {
+    var g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+    var l = new THREE.Mesh(LEG, m); l.scale.set(thick, len, thick); l.position.y = -len / 2; g.add(l);
+    if (pawM) blob(g, pawM, thick * 1.2, thick * 0.75, thick * 1.4, 0, -len + thick * 0.7, thick * 0.3);
+    g.userData.dir = dir; return g;
+  }
+  function addEyes(parent, hs, x, y, z, eyeC, big) {
+    [-1, 1].forEach(function (s) {
+      var r = hs * (big || 0.12);
+      blob(parent, lm(eyeC != null ? eyeC : 0x2b2026), r, r * 1.08, r * 0.7, s * x, y, z);
+      blob(parent, highlightMat, r * 0.32, r * 0.32, r * 0.25, s * x + r * 0.28, y + r * 0.38, z + r * 0.6);
+    });
+  }
+  function chainIn(parent, n, seg, r0, r1, bends, m, tipM) {
+    var p = parent;
+    for (var k = 0; k < n; k++) {
+      var g = new THREE.Group(); g.position.z = k === 0 ? 0 : -seg; g.rotation.x = bends[k] || 0; p.add(g);
+      var r = r0 + (r1 - r0) * k / Math.max(1, n - 1);
+      blob(g, k === n - 1 && tipM ? tipM : m, r, r, seg * 0.85 + r * 0.4, 0, 0, -seg / 2);
+      p = g;
+    }
+    return p;
+  }
+
+  /* Four-legged animals (big cats, horses, bears, dinos, dragons...) */
+  function quad(o) {
+    var R = newRoot(), body = R.body, rnd = o.rnd;
+    var M = o.glow ? gm : lm, furM = M(o.fur), L = o.L, W = o.W, H = o.H, legH = o.legLen, hs = o.head;
+    var by = legH + H * 0.38;
+    var torso = blob(body, furM, W / 2, H / 2, L / 2, 0, by, 0);
+    var patM = lm(o.patC != null ? o.patC : BLK);
+    function fac(z) { return Math.sqrt(Math.max(0.05, 1 - Math.pow(2 * z / L, 2))); }
+    if (o.belly != null) blob(body, M(o.belly), W * 0.4, H * 0.3, L * 0.4, 0, by - H * 0.2, 0);
+    if (o.saddle != null) blob(body, lm(o.saddle), W / 2 * 1.03, H * 0.3, L * 0.3, 0, by + H * 0.18, -L * 0.08);
+    if (o.pattern === 'stripes') {
+      var n = o.stripes || 7;
+      for (var i = 0; i < n; i++) { var z = -L * 0.38 + i * (L * 0.76 / (n - 1)), f = fac(z); var st = blob(body, patM, W / 2 * f * 1.018, H / 2 * f * 1.018, 0.045 * (o.stripeW || 1), 0, by, z); st.rotation.x = (rnd() - 0.5) * 0.35; }
+    }
+    if (o.pattern === 'spots') {
+      for (var s = 0; s < (o.spotN || 18); s++) { var zz = (rnd() - 0.5) * 0.8 * L, aa = (rnd() - 0.5) * 2.8, ff = fac(zz), r = (o.spotR || 0.07) * (0.7 + rnd() * 0.6); var sp = blob(body, patM, r, r * 0.45, r * 1.1, Math.sin(aa) * W / 2 * ff * 0.97, by + Math.cos(aa) * H / 2 * ff * 0.97, zz); sp.rotation.z = -aa; }
+    }
+    if (o.hump) for (var h = 0; h < o.hump; h++) blob(body, furM, W * 0.3, H * 0.42, L * 0.2, 0, by + H * 0.42, o.hump === 2 ? (h ? -1 : 1) * L * 0.17 : -L * 0.02);
+    if (o.spikes) for (var k = 0; k < 6; k++) { var zk = L * 0.34 - k * L * 0.14, fk = fac(zk); var c = new THREE.Mesh(CONE, lm(o.spikeC)); c.scale.set(0.09, 0.3 * fk + 0.08, 0.14); c.position.set(0, by + H / 2 * fk + 0.08, zk); body.add(c); }
+    if (o.plates) for (var q = 0; q < 6; q++) { var zq = L * 0.3 - q * L * 0.13, fq = fac(zq); blob(body, lm(o.plateC), 0.05, 0.2 + 0.18 * fq, 0.2, 0, by + H / 2 * fq + 0.12, zq); }
+    if (o.mane) blob(body, lm(o.mane), W * 0.46, H * 0.46, L * 0.22, 0, by + H * 0.08, L * 0.36);
+    // Legs swing from the hips
+    var legs = [], fx = W * 0.3, fz = L * 0.32, hip = legH + 0.05, pawM = o.pawC != null ? lm(o.pawC) : furM, legM = o.legC != null ? lm(o.legC) : furM;
+    [[-1, 1, 1], [1, 1, -1], [-1, -1, -1], [1, -1, 1]].forEach(function (q) { legs.push(legPivot(body, q[0] * fx, hip, q[1] * fz, hip, o.legT, legM, pawM, q[2])); });
+    // Neck and head
+    var headParent = body, hy = by + H * 0.3, hz = L * 0.44 + hs * 0.6, neckG = null;
+    if (o.neck) {
+      neckG = new THREE.Group(); neckG.position.set(0, by + H * 0.22, L * 0.36); neckG.rotation.x = o.neck.angle; body.add(neckG);
+      var nw = o.neck.w || W * 0.28;
+      blob(neckG, furM, nw, o.neck.len / 2 + nw * 0.5, nw * 1.05, 0, o.neck.len / 2, 0);
+      if (o.neckSpots) for (var ns = 0; ns < o.neckSpots; ns++) { var yy = 0.15 + rnd() * o.neck.len * 0.9, a2 = (rnd() - 0.5) * 3.4; var nsp = blob(neckG, patM, 0.09, 0.11, 0.04, Math.sin(a2) * nw * 0.95, yy, Math.cos(a2) * nw * 0.95); nsp.rotation.y = a2; }
+      if (o.neckStripes) for (var nst = 0; nst < o.neckStripes; nst++) { var ny = 0.15 + nst * (o.neck.len / o.neckStripes); var b2 = blob(neckG, patM, nw * 1.05, 0.05, nw * 1.1, 0, ny, 0); b2.rotation.x = 0.25; }
+      if (o.neckMane != null) blob(neckG, lm(o.neckMane), nw * 0.3, o.neck.len / 2 + 0.1, nw * 0.55, 0, o.neck.len / 2 + 0.12, -nw * 0.8);
+      headParent = neckG; hy = o.neck.len + hs * 0.15; hz = hs * 0.25;
+    }
+    var head = new THREE.Group(); head.position.set(0, hy, hz); headParent.add(head);
+    if (neckG) head.rotation.x = -o.neck.angle + (o.neck.tilt || 0);
+    var headM = o.headC != null ? M(o.headC) : furM, front = hs * (o.headL || 1);
+    blob(head, headM, hs * (o.headW || 1), hs, front, 0, 0, 0);
+    if (o.maneHead != null) blob(head, lm(o.maneHead), hs * 1.55, hs * 1.55, hs * 0.8, 0, -hs * 0.05, -hs * 0.4);
+    if (o.faceC != null) blob(head, lm(o.faceC), hs * 0.72, hs * 0.66, hs * 0.5, 0, -hs * 0.08, front * 0.56);
+    var noseZ = front * 0.98, noseY = -hs * 0.18;
+    if (o.muzL) {
+      var mc = o.muzC != null ? lm(o.muzC) : lm(lighten(o.fur, 0.25));
+      blob(head, mc, o.muzW, o.muzW * 0.75, o.muzL, 0, -hs * 0.28, front * 0.72 + o.muzL * 0.45);
+      noseZ = front * 0.72 + o.muzL * 1.36; noseY = -hs * 0.28 + o.muzW * 0.5;
+    }
+    if (o.noseC !== null) { var nr = o.noseR || hs * 0.11; blob(head, lm(o.noseC != null ? o.noseC : BLK), nr, nr * 0.75, nr * 0.6, 0, noseY, noseZ); }
+    addEyes(head, hs, hs * (o.eyeX || 0.38), hs * 0.2, front * 0.84, o.eyeC, o.eyeR);
+    if (o.tears) [-1, 1].forEach(function (s) { var tr = blob(head, lm(BLK), hs * 0.035, hs * 0.2, hs * 0.04, s * hs * 0.26, -hs * 0.14, front * 0.93); tr.rotation.z = s * 0.25; });
+    if (o.eyeStripes != null) [-1, 1].forEach(function (s) { var es = blob(head, lm(o.eyeStripes), hs * 0.28, hs * 0.11, hs * 0.08, s * hs * 0.42, hs * 0.14, front * 0.8); es.rotation.z = s * -0.35; });
+    if (o.cheeks) [-1, 1].forEach(function (s) { blob(head, lm(0xf6b8c8), hs * 0.12, hs * 0.08, hs * 0.05, s * hs * 0.48, -hs * 0.12, front * 0.82); });
+    // Ears
+    var ears = [];
+    [-1, 1].forEach(function (s) {
+      var e = o.ears; if (!e || e === 'none') return;
+      var g = new THREE.Group(); head.add(g); ears.push(g); g.userData.side = s;
+      var earM = o.earC != null ? lm(o.earC) : headM;
+      if (e === 'round') { g.position.set(s * hs * 0.62, hs * 0.72, -hs * 0.08); blob(g, earM, hs * 0.26, hs * 0.26, hs * 0.12, 0, 0, 0); blob(g, lm(o.earIn != null ? o.earIn : lighten(o.fur, 0.45)), hs * 0.15, hs * 0.15, hs * 0.08, 0, 0, hs * 0.06); }
+      else if (e === 'up' || e === 'horse') { g.position.set(s * hs * 0.45, hs * 0.75, -hs * 0.08); g.rotation.z = -s * 0.25; var co = new THREE.Mesh(CONE, earM); co.scale.set(hs * (e === 'horse' ? 0.17 : 0.28), hs * 0.55, hs * 0.12); co.position.y = hs * 0.22; g.add(co); var ci = new THREE.Mesh(CONE, lm(lighten(o.fur, 0.5))); ci.scale.set(hs * (e === 'horse' ? 0.09 : 0.16), hs * 0.36, hs * 0.06); ci.position.set(0, hs * 0.18, hs * 0.06); g.add(ci); }
+      else if (e === 'elephant') { g.position.set(s * hs * 0.82, hs * 0.05, -hs * 0.2); blob(g, earM, hs * 0.1, hs * 0.9, hs * 0.8, s * hs * 0.12, -hs * 0.05, -hs * 0.25); blob(g, lm(0xe9b9c2), hs * 0.05, hs * 0.6, hs * 0.52, s * hs * 0.2, -hs * 0.05, -hs * 0.22); g.userData.flap = true; }
+      else if (e === 'bunny') { g.position.set(s * hs * 0.3, hs * 0.75, -hs * 0.05); g.rotation.z = -s * 0.15; blob(g, earM, hs * 0.2, hs * 0.85, hs * 0.1, 0, hs * 0.8, 0); blob(g, lm(0xf6b8c8), hs * 0.11, hs * 0.65, hs * 0.05, 0, hs * 0.8, hs * 0.06); }
+      else if (e === 'small') { g.position.set(s * hs * 0.62, hs * 0.5, -hs * 0.12); blob(g, earM, hs * 0.14, hs * 0.2, hs * 0.08, 0, 0, 0); }
+    });
+    // Horns, tusks, trunk
+    if (o.horns === 'ossicones') [-1, 1].forEach(function (s) { var c = new THREE.Mesh(LEG, furM); c.scale.set(hs * 0.09, hs * 0.5, hs * 0.09); c.position.set(s * hs * 0.25, hs * 1.08, -hs * 0.12); head.add(c); blob(head, lm(0x6b4a2f), hs * 0.13, hs * 0.13, hs * 0.13, s * hs * 0.25, hs * 1.36, -hs * 0.12); });
+    if (o.horns === 'dragon') [-1, 1].forEach(function (s) { var c = new THREE.Mesh(CONE, lm(o.hornC || 0xf3e6c4)); c.scale.set(hs * 0.14, hs * 0.75, hs * 0.14); c.position.set(s * hs * 0.38, hs * 0.95, -hs * 0.4); c.rotation.x = -0.65; c.rotation.z = -s * 0.2; head.add(c); });
+    if (o.horns === 'trike') {
+      var fr = blob(head, lm(o.frillC), hs * 1.35, hs * 1.15, hs * 0.12, 0, hs * 0.5, -hs * 0.5); fr.rotation.x = -0.45;
+      [[-1, 0.6, 0.25], [1, 0.6, 0.25], [0, -0.1, 0.95]].forEach(function (h) { var c = new THREE.Mesh(CONE, lm(0xf6ecd2)); c.scale.set(hs * 0.12, hs * (h[0] ? 0.65 : 0.4), hs * 0.12); c.position.set(h[0] * hs * 0.35, h[1] * hs, h[2] * front); c.rotation.x = 1.15; head.add(c); });
+    }
+    if (o.tusks) [-1, 1].forEach(function (s) { var c = new THREE.Mesh(CONE, lm(0xfaf5e8)); c.scale.set(hs * 0.09, hs * 0.5, hs * 0.09); c.position.set(s * hs * 0.32, -hs * 0.55, front * 0.72); c.rotation.x = 2.2; head.add(c); });
+    var trunk = null;
+    if (o.trunk) { trunk = new THREE.Group(); trunk.position.set(0, -hs * 0.2, front * 0.82); trunk.rotation.x = -1.95; head.add(trunk); chainIn(trunk, 5, hs * 0.3, hs * 0.22, hs * 0.11, [0, 0.12, 0.15, 0.2, 0.35], furM); }
+    // Tail
+    var tail = new THREE.Group(); tail.position.set(0, by + H * 0.2, -L * 0.47); body.add(tail);
+    var tt = o.tail === undefined ? 'thin' : o.tail, ts = o.tailS || 1;
+    if (tt === 'thin') chainIn(tail, 5, 0.17 * ts, 0.07, 0.05, [-0.7, 0.2, 0.3, 0.35, 0.3], furM, o.tailTip != null ? lm(o.tailTip) : null);
+    else if (tt === 'tuft') { var e2 = chainIn(tail, 3, 0.18 * ts, 0.05, 0.04, [-1.1, 0.1, 0.05], furM); blob(e2, lm(o.tuftC != null ? o.tuftC : shade(o.fur, 0.5)), 0.09, 0.09, 0.16, 0, 0, -0.18 * ts); }
+    else if (tt === 'bushy') chainIn(tail, 4, 0.18 * ts, 0.12, 0.1, [-0.6, 0.15, 0.1, 0.1], furM, o.tailTip != null ? lm(o.tailTip) : null);
+    else if (tt === 'stub') blob(tail, furM, 0.12, 0.11, 0.1, 0, 0, -0.03);
+    else if (tt === 'cotton') blob(tail, lm(WHT), 0.15, 0.15, 0.15, 0, 0.03, -0.04);
+    else if (tt === 'curly') chainIn(tail, 7, 0.16 * ts, 0.05, 0.04, [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], furM);
+    else if (tt === 'long') { var e3 = chainIn(tail, 6, L * 0.17 * ts, W * 0.3, 0.05, [-0.25, 0.05, 0.05, 0.05, 0.08, 0.1], furM); if (o.spade) { var sd = new THREE.Mesh(CONE, lm(o.spikeC || o.fur)); sd.scale.set(0.2, 0.3, 0.05); sd.rotation.x = -Math.PI / 2; sd.position.z = -L * 0.2; e3.add(sd); } }
+    // Wings
+    var wings = [];
+    if (o.wings) [-1, 1].forEach(function (s) {
+      var g = new THREE.Group(); g.position.set(s * W * 0.32, by + H * 0.4, L * 0.12); body.add(g); g.userData.side = s;
+      var wm = lm(o.wingC), ws = o.wingS || 1;
+      var arm = new THREE.Mesh(LEG, furM); arm.scale.set(0.05, 1.3 * ws, 0.05); arm.rotation.z = -s * Math.PI / 2 + s * 0.35; arm.position.set(s * 0.6 * ws, 0.2 * ws, 0); g.add(arm);
+      blob(g, wm, 0.95 * ws, 0.03, 0.5 * ws, s * 0.85 * ws, 0.05, -0.32 * ws);
+      blob(g, wm, 0.55 * ws, 0.03, 0.42 * ws, s * 1.35 * ws, 0.1, -0.5 * ws);
+      wings.push(g);
+    });
+    return done(R, { legs: legs, head: head, ears: ears, torso: torso, tail: tail, wings: wings, trunk: trunk, move: o.move || 'walk', hover: o.hover || 0, legSpeed: o.legSpeed, flapSpeed: o.flapSpeed || 2, flapAmp: o.flapAmp != null ? o.flapAmp : 0.25, wingBase: o.wingBase || 0.15 }, o.size);
+  }
+
+  /* Birds (parrots, ducks, swans, peacocks, penguins, the phoenix) */
+  function bird(o) {
+    var R = newRoot(), body = R.body, M = o.glow ? gm : lm;
+    var legH = o.legLen != null ? o.legLen : 0.3, W = o.W || 0.5, H = o.H || 0.5, L = o.L || 0.75, hs = o.head || 0.24;
+    var up = !!o.upright, by = up ? legH + L * 0.45 : legH + H * 0.45;
+    var torso = up ? blob(body, M(o.bodyC), W / 2, L / 2, H / 2, 0, by, 0) : blob(body, M(o.bodyC), W / 2, H / 2, L / 2, 0, by, 0);
+    if (o.bellyC != null) { if (up) blob(body, M(o.bellyC), W * 0.4, L * 0.42, H * 0.3, 0, by - L * 0.04, H * 0.2); else blob(body, M(o.bellyC), W * 0.38, H * 0.34, L * 0.36, 0, by - H * 0.12, L * 0.08); }
+    var head = new THREE.Group(), neck = null, hp = body;
+    if (up) head.position.set(0, by + L * 0.45 + hs * 0.35, 0.02);
+    else if (o.neckLen) {
+      neck = new THREE.Group(); neck.position.set(0, by + H * 0.2, L * 0.34); neck.rotation.x = o.neckAngle != null ? o.neckAngle : 0.25; body.add(neck);
+      blob(neck, M(o.neckC != null ? o.neckC : o.bodyC), hs * 0.45, o.neckLen / 2 + hs * 0.25, hs * 0.45, 0, o.neckLen / 2, 0);
+      hp = neck; head.position.set(0, o.neckLen + hs * 0.25, hs * 0.15); head.rotation.x = -(o.neckAngle != null ? o.neckAngle : 0.25);
+    } else head.position.set(0, by + H * 0.42, L * 0.4 + hs * 0.35);
+    hp.add(head);
+    blob(head, M(o.headC != null ? o.headC : o.bodyC), hs, hs, hs * 1.05, 0, 0, 0);
+    if (o.faceC != null) blob(head, M(o.faceC), hs * 0.72, hs * 0.62, hs * 0.45, 0, -hs * 0.05, hs * 0.62);
+    if (o.flatBeak) blob(head, lm(o.beakC), hs * 0.4, hs * 0.13, hs * 0.6, 0, -hs * 0.18, hs * 1.05);
+    else { var bl = o.beakLen || 0.6; var bk = new THREE.Mesh(CONE, lm(o.beakC)); bk.scale.set(hs * 0.3, hs * bl, hs * 0.3); bk.rotation.x = Math.PI / 2 + (o.beakDown || 0); bk.position.set(0, -hs * 0.12, hs * 0.95 + hs * bl * 0.4); head.add(bk); }
+    if (o.beakBase != null) blob(head, lm(o.beakBase), hs * 0.22, hs * 0.18, hs * 0.15, 0, -hs * 0.1, hs * 0.95);
+    addEyes(head, hs, hs * 0.48, hs * 0.2, hs * 0.78, o.eyeC, 0.17);
+    if (o.cheekC != null) [-1, 1].forEach(function (s) { blob(head, lm(o.cheekC), hs * 0.2, hs * 0.16, hs * 0.08, s * hs * 0.62, -hs * 0.05, hs * 0.55); });
+    if (o.crest) for (var k = 0; k < 3; k++) { var cg = new THREE.Group(); cg.position.set(0, hs * 0.85, -hs * 0.1); cg.rotation.z = (k - 1) * 0.35; cg.rotation.x = -0.2; head.add(cg); var cs = new THREE.Mesh(LEG, M(o.crestC)); cs.scale.set(hs * 0.05, hs * 0.6, hs * 0.05); cs.position.y = hs * 0.3; cg.add(cs); blob(cg, M(o.crestTip != null ? o.crestTip : o.crestC), hs * 0.11, hs * 0.13, hs * 0.08, 0, hs * 0.62, 0); }
+    // Wings
+    var wings = [];
+    [-1, 1].forEach(function (s) {
+      var g = new THREE.Group(); body.add(g); g.userData.side = s; var ws = o.wingS || 1;
+      if (o.bigWings) { g.position.set(s * W * 0.35, by + H * 0.2, 0.02); blob(g, M(o.wingC), 0.75 * ws, 0.04, 0.3 * ws, s * 0.65 * ws, 0, -0.04); if (o.wingTip != null) blob(g, M(o.wingTip), 0.35 * ws, 0.045, 0.24 * ws, s * 1.15 * ws, 0, -0.08); }
+      else if (up) { g.position.set(s * W * 0.48, by + L * 0.2, 0); blob(g, M(o.wingC), 0.07, L * 0.34, H * 0.25, s * 0.03, -L * 0.25, 0); }
+      else { g.position.set(s * W * 0.43, by + H * 0.18, 0.02); blob(g, M(o.wingC), 0.07, H * 0.35, L * 0.4, s * 0.02, -H * 0.12, -L * 0.06); }
+      wings.push(g);
+    });
+    // Legs
+    var legs = [];
+    if (legH > 0.05) [-1, 1].forEach(function (s) { var g = legPivot(body, s * W * 0.2, legH + 0.05, up ? 0.02 : -L * 0.05, legH + 0.05, 0.035, lm(o.legC), null, s); blob(g, lm(o.legC), 0.09, 0.025, 0.14, 0, -(legH + 0.05) + 0.03, 0.06); legs.push(g); });
+    else [-1, 1].forEach(function (s) { blob(body, lm(o.legC), 0.12, 0.04, 0.16, s * W * 0.22, 0.04, 0.12); });
+    // Tail
+    var tail = new THREE.Group(); tail.position.set(0, up ? legH + 0.15 : by + H * 0.1, up ? -H * 0.4 : -L * 0.45); body.add(tail);
+    if (o.tailType === 'fan') {
+      for (var f = 0; f < 11; f++) {
+        var g2 = new THREE.Group(); g2.rotation.z = -1.3 + f * 0.26; g2.rotation.x = -0.3; tail.add(g2);
+        blob(g2, lm(o.tailC), 0.17, 1.05, 0.04, 0, 1.0, 0);
+        [0.035, -0.035].forEach(function (zz) { blob(g2, lm(0x3fbf8a), 0.15, 0.16, 0.02, 0, 1.72, zz); blob(g2, lm(0x1f4fb0), 0.08, 0.09, 0.025, 0, 1.72, zz * 1.3); });
+      }
+    } else if (o.tailType === 'flame') {
+      [0xff4a2a, 0xff8c1a, 0xffd23a, 0xff8c1a, 0xff4a2a].forEach(function (col, fl) { var g3 = new THREE.Group(); g3.rotation.y = (fl - 2) * 0.2; g3.rotation.x = 0.2; tail.add(g3); blob(g3, gm(col), 0.1, 0.04, 0.95 - Math.abs(fl - 2) * 0.13, 0, 0, -0.8); });
+    } else if (o.tailType === 'long') {
+      [-1, 1].forEach(function (s) { var g4 = new THREE.Group(); g4.rotation.y = s * 0.08; g4.rotation.x = 0.3; tail.add(g4); blob(g4, lm(o.tailC), 0.07, 0.03, 0.6, 0, 0, -0.55); });
+    } else { var tb = blob(tail, M(o.tailC != null ? o.tailC : o.bodyC), W * 0.25, 0.06, L * 0.22, 0, 0.05, -L * 0.1); tb.rotation.x = up ? 0.5 : -0.35; }
+    return done(R, { legs: legs, head: head, torso: torso, tail: o.tailType === 'fan' ? null : tail, wings: wings, move: o.move || 'walk', hover: o.hover || 0, flapSpeed: o.flapSpeed || 3, flapAmp: o.flapAmp != null ? o.flapAmp : 0.15, wingBase: o.wingBase || 0, legSpeed: 12, legAmp: 0.5 }, o.size);
+  }
+
+  /* Ocean animals */
+  function fish(o) {
+    var R = newRoot(), body = R.body, s = 1, c = lm(o.c);
+    blob(body, c, 0.17, 0.27, 0.42, 0, 0, 0);
+    if (o.bellyC != null) blob(body, lm(o.bellyC), 0.13, 0.14, 0.32, 0, -0.12, 0.02);
+    if (o.stripeC != null) [0.17, -0.1].forEach(function (z) { var f = Math.sqrt(1 - Math.pow(z / 0.42, 2)); blob(body, lm(o.stripeC), 0.175 * f, 0.275 * f, 0.05, 0, 0, z); });
+    var tail = new THREE.Group(); tail.position.set(0, 0, -0.36); body.add(tail);
+    var fin = lm(o.finC != null ? o.finC : o.c);
+    [-1, 1].forEach(function (k) { var f = blob(tail, fin, 0.03, 0.2, 0.13, 0, k * 0.1, -0.12); f.rotation.x = k * 0.65; });
+    blob(body, fin, 0.025, 0.12, 0.15, 0, 0.26, -0.05).rotation.x = 0.4;
+    [-1, 1].forEach(function (k) { blob(body, fin, 0.1, 0.02, 0.07, k * 0.17, -0.06, 0.08).rotation.z = k * -0.5; });
+    [-1, 1].forEach(function (k) { blob(body, lm(WHT), 0.03, 0.055, 0.055, k * 0.14, 0.07, 0.25); blob(body, lm(BLK), 0.02, 0.035, 0.035, k * 0.16, 0.07, 0.265); blob(body, highlightMat, 0.01, 0.012, 0.012, k * 0.172, 0.085, 0.275); });
+    return done(R, { tail: tail, move: 'swim', hover: 0.5, fishWag: true }, o.size || 1.4);
+  }
+  function shark(o) {
+    var R = newRoot(), body = R.body, c = lm(o.c);
+    blob(body, c, 0.38, 0.4, 1.25, 0, 0, 0);
+    blob(body, lm(WHT), 0.3, 0.22, 1.05, 0, -0.18, 0.1);
+    var dor = new THREE.Mesh(CONE, c); dor.scale.set(0.08, 0.62, 0.4); dor.position.set(0, 0.52, -0.05); dor.rotation.x = -0.35; body.add(dor);
+    [-1, 1].forEach(function (k) { var f = blob(body, c, 0.42, 0.04, 0.18, k * 0.45, -0.15, 0.25); f.rotation.z = k * -0.4; f.rotation.y = k * 0.45; });
+    var tail = new THREE.Group(); tail.position.set(0, 0.05, -1.1); body.add(tail);
+    blob(tail, c, 0.15, 0.15, 0.32, 0, 0, -0.2);
+    var t1 = blob(tail, c, 0.05, 0.45, 0.18, 0, 0.3, -0.48); t1.rotation.x = 0.55;
+    var t2 = blob(tail, c, 0.05, 0.28, 0.14, 0, -0.18, -0.42); t2.rotation.x = -0.6;
+    [-1, 1].forEach(function (k) { blob(body, lm(BLK), 0.07, 0.085, 0.06, k * 0.27, 0.1, 0.92); blob(body, highlightMat, 0.025, 0.025, 0.02, k * 0.29, 0.13, 0.96); });
+    blob(body, lm(0x4a3a40), 0.16, 0.025, 0.04, 0, -0.1, 1.13);
+    blob(body, lm(0xf6b8c8), 0.07, 0.04, 0.03, -0.28, -0.03, 0.95); blob(body, lm(0xf6b8c8), 0.07, 0.04, 0.03, 0.28, -0.03, 0.95);
+    return done(R, { tail: tail, move: 'swim', hover: 0.75, fishWag: true }, o.size || 1);
+  }
+  function jelly(o) {
+    var R = newRoot(), body = R.body;
+    var bell = new THREE.Mesh(DOME, tm(o.c, 0.72)); bell.scale.set(0.5, 0.48, 0.5); bell.position.y = 0.12; body.add(bell);
+    blob(body, gm(lighten(o.c, 0.4)), 0.26, 0.2, 0.26, 0, 0.22, 0);
+    for (var fr = 0; fr < 10; fr++) { var fa = fr / 10 * Math.PI * 2; blob(body, tm(lighten(o.c, 0.2), 0.8), 0.09, 0.06, 0.09, Math.cos(fa) * 0.47, 0.12, Math.sin(fa) * 0.47); }
+    var tents = [];
+    for (var i = 0; i < 7; i++) {
+      var a = i / 7 * Math.PI * 2, g = new THREE.Group(); g.position.set(Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.3); body.add(g);
+      blob(g, tm(o.c, 0.7), 0.03, 0.14, 0.03, 0, -0.12, 0); blob(g, tm(lighten(o.c, 0.25), 0.65), 0.028, 0.14, 0.028, 0.04, -0.36, 0); blob(g, tm(lighten(o.c, 0.45), 0.6), 0.024, 0.13, 0.024, 0, -0.6, 0); tents.push(g);
+    }
+    addEyes(body, 0.4, 0.14, 0.32, 0.44, 0x2b2026, 0.14);
+    blob(body, lm(0x4a3a40), 0.06, 0.015, 0.02, 0, 0.22, 0.47);
+    return done(R, { move: 'jelly', hover: 0.72, tents: tents, bell: bell }, o.size || 0.95);
+  }
+  function crab(o) {
+    var R = newRoot(), body = R.body, c = lm(o.c), by = 0.38;
+    var torso = blob(body, c, 0.5, 0.22, 0.38, 0, by, 0);
+    blob(body, lm(lighten(o.c, 0.35)), 0.38, 0.12, 0.28, 0, by - 0.1, 0.02);
+    var legs = sideLegs(body, c, 3, by - 0.02, 0.12, 0.16, 0.42, 0.045, 0.75);
+    [-1, 1].forEach(function (s) {
+      var g = new THREE.Group(); g.position.set(s * 0.32, by + 0.02, 0.28); body.add(g);
+      blob(g, c, 0.07, 0.07, 0.2, s * 0.06, 0, 0.14);
+      blob(g, c, 0.15, 0.12, 0.17, s * 0.1, 0.04, 0.38);
+      blob(g, c, 0.06, 0.05, 0.12, s * 0.14, 0.14, 0.46);
+    });
+    [-1, 1].forEach(function (s) { var st = new THREE.Mesh(LEG, c); st.scale.set(0.03, 0.22, 0.03); st.position.set(s * 0.12, by + 0.28, 0.24); body.add(st); blob(body, lm(WHT), 0.07, 0.07, 0.07, s * 0.12, by + 0.42, 0.25); blob(body, lm(BLK), 0.04, 0.045, 0.03, s * 0.12, by + 0.43, 0.31); blob(body, highlightMat, 0.013, 0.013, 0.01, s * 0.12 + 0.012, by + 0.45, 0.335); });
+    blob(body, lm(0x6a2a2a), 0.1, 0.018, 0.03, 0, by - 0.02, 0.37);
+    return done(R, { legs: legs, torso: torso, move: 'side', legSpeed: 15, legAmp: 0.35 }, o.size || 1.15);
+  }
+
+  /* Critters: scorpion, spider, snake, caterpillar, frog, bee, butterfly */
+  function sideLegs(body, c, n, y, z0, dz, spread, thick, len) {
+    var legs = [];
+    [-1, 1].forEach(function (s) {
+      for (var i = 0; i < n; i++) {
+        var g = new THREE.Group(); g.position.set(s * 0.15, y, z0 - i * dz); body.add(g);
+        var base = -s * (((n - 1) / 2) - i) * spread; g.rotation.y = base; g.userData.base = base; g.userData.axis = 'y'; g.userData.dir = (i % 2 ? 1 : -1) * s;
+        var a = new THREE.Mesh(LEG, c); a.scale.set(thick, len * 0.45, thick); a.rotation.z = -s * 0.78; a.position.set(s * len * 0.16, len * 0.16, 0); g.add(a);
+        var b = new THREE.Mesh(LEG, c); b.scale.set(thick * 0.85, len * 0.85, thick * 0.85); b.rotation.z = s * 0.36; b.position.set(s * len * 0.46, -len * 0.09, 0); g.add(b);
+        legs.push(g);
+      }
+    });
+    return legs;
+  }
+  function scorpion(o) {
+    var R = newRoot(), body = R.body, c = lm(o.c), dk = lm(shade(o.c, 0.65)), by = 0.3;
+    var torso = blob(body, c, 0.3, 0.15, 0.42, 0, by, -0.02);
+    [-0.15, 0.05].forEach(function (z) { blob(body, dk, 0.305, 0.06, 0.04, 0, by + 0.09, z); });
+    blob(body, c, 0.24, 0.15, 0.2, 0, by + 0.02, 0.38);
+    addEyes(body, 0.25, 0.09, by + 0.12, 0.54, 0x2b2026, 0.17);
+    var legs = sideLegs(body, c, 4, by - 0.02, 0.18, 0.14, 0.35, 0.03, 0.55);
+    [-1, 1].forEach(function (s) { var g = new THREE.Group(); g.position.set(s * 0.2, by, 0.48); body.add(g); blob(g, c, 0.05, 0.05, 0.18, s * 0.08, 0, 0.12); blob(g, c, 0.11, 0.09, 0.14, s * 0.16, 0, 0.32); blob(g, c, 0.045, 0.04, 0.1, s * 0.2, 0.06, 0.42); });
+    var tail = new THREE.Group(); tail.position.set(0, by + 0.04, -0.4); body.add(tail);
+    var end = chainIn(tail, 5, 0.17, 0.09, 0.065, [0.95, 0.55, 0.55, 0.5, 0.45], c);
+    blob(end, dk, 0.09, 0.09, 0.1, 0, 0, -0.2);
+    return done(R, { legs: legs, torso: torso, tail: tail, move: 'walk', legSpeed: 14, legAmp: 0.3 }, o.size || 1.1);
+  }
+  function spider(o) {
+    var R = newRoot(), body = R.body, c = lm(o.c), by = 0.48;
+    var torso = blob(body, c, 0.36, 0.32, 0.4, 0, by + 0.08, -0.34);
+    if (o.markC != null) { blob(body, lm(o.markC), 0.16, 0.05, 0.18, 0, by + 0.38, -0.32); blob(body, lm(o.markC), 0.09, 0.04, 0.09, 0, by + 0.33, -0.08); }
+    var head = new THREE.Group(); head.position.set(0, by, 0.1); body.add(head);
+    blob(head, c, 0.26, 0.22, 0.26, 0, 0, 0);
+    [-1, 1].forEach(function (s) { blob(head, lm(WHT), 0.085, 0.095, 0.05, s * 0.1, 0.08, 0.21); blob(head, lm(BLK), 0.05, 0.06, 0.03, s * 0.1, 0.07, 0.25); blob(head, highlightMat, 0.016, 0.016, 0.01, s * 0.1 + 0.015, 0.1, 0.275); blob(head, lm(BLK), 0.03, 0.03, 0.02, s * 0.06, 0.17, 0.2); });
+    blob(head, lm(0xf6b8c8), 0.04, 0.025, 0.02, -0.17, -0.02, 0.19); blob(head, lm(0xf6b8c8), 0.04, 0.025, 0.02, 0.17, -0.02, 0.19);
+    var legs = sideLegs(body, c, 4, by, 0.18, 0.12, 0.38, 0.035, 0.95);
+    return done(R, { legs: legs, head: head, torso: torso, move: 'walk', legSpeed: 13, legAmp: 0.3 }, o.size || 1);
+  }
+  function segBody(o, n, rFn, spacing, eyesBig) {
+    var R = newRoot(), body = R.body, segs = [];
+    for (var i = 0; i < n; i++) {
+      var g = new THREE.Group(), r = rFn(i); g.position.set(0, r * 0.85, -i * spacing); body.add(g);
+      var mc = o.c2 != null && i % 2 ? lm(o.c2) : lm(o.c);
+      blob(g, mc, r, r * 0.85, Math.max(r, spacing * 0.75), 0, 0, 0);
+      g.userData.y0 = g.position.y; segs.push(g);
+    }
+    var h = segs[0], hr = rFn(0);
+    [-1, 1].forEach(function (s) { blob(h, lm(WHT), hr * 0.3, hr * 0.32, hr * 0.2, s * hr * 0.42, hr * 0.38, hr * 0.62); blob(h, lm(BLK), hr * 0.17, hr * 0.2, hr * 0.12, s * hr * 0.44, hr * 0.38, hr * 0.76); blob(h, highlightMat, hr * 0.06, hr * 0.06, hr * 0.04, s * hr * 0.44 + hr * 0.06, hr * 0.46, hr * 0.84); });
+    return { R: R, segs: segs };
+  }
+  function snake(o) {
+    var S = segBody(o, 13, function (i) { return i === 0 ? 0.19 : 0.15 * (1 - i / 17); }, 0.2);
+    var h = S.segs[0];
+    var tongue = new THREE.Group(); tongue.position.set(0, -0.02, 0.2); h.add(tongue);
+    blob(tongue, lm(0xe84a5f), 0.02, 0.01, 0.1, 0, 0, 0.08); blob(tongue, lm(0xe84a5f), 0.015, 0.01, 0.05, -0.03, 0, 0.17).rotation.y = 0.4; blob(tongue, lm(0xe84a5f), 0.015, 0.01, 0.05, 0.03, 0, 0.17).rotation.y = -0.4;
+    return done(S.R, { segs: S.segs, tongue: tongue, move: 'slither' }, o.size || 1.3);
+  }
+  function caterpillar(o) {
+    var S = segBody(o, 7, function (i) { return i === 0 ? 0.2 : 0.17; }, 0.22);
+    var h = S.segs[0];
+    [-1, 1].forEach(function (s) { var a = new THREE.Mesh(LEG, lm(BLK)); a.scale.set(0.015, 0.22, 0.015); a.position.set(s * 0.08, 0.24, 0.05); a.rotation.z = -s * 0.3; h.add(a); blob(h, lm(o.c2 != null ? o.c2 : 0xffd23a), 0.04, 0.04, 0.04, s * 0.115, 0.34, 0.05); });
+    blob(h, lm(0xf6b8c8), 0.05, 0.03, 0.02, -0.13, -0.02, 0.15); blob(h, lm(0xf6b8c8), 0.05, 0.03, 0.02, 0.13, -0.02, 0.15);
+    S.segs.slice(1).forEach(function (g) { [-1, 1].forEach(function (s) { blob(g, lm(BLK), 0.03, 0.05, 0.03, s * 0.1, -0.13, 0); }); });
+    return done(S.R, { segs: S.segs, move: 'inch' }, o.size || 1.2);
+  }
+  function frog(o) {
+    var R = newRoot(), body = R.body, c = lm(o.c), by = 0.32;
+    var torso = blob(body, c, 0.38, 0.27, 0.42, 0, by, 0); torso.rotation.x = -0.2;
+    blob(body, lm(o.bellyC != null ? o.bellyC : lighten(o.c, 0.5)), 0.3, 0.2, 0.3, 0, by - 0.08, 0.12);
+    if (o.spotC != null) [[0.12, 0.05], [-0.15, -0.08], [0.05, -0.18]].forEach(function (p) { blob(body, lm(o.spotC), 0.07, 0.03, 0.07, p[0], by + 0.24, p[1]); });
+    [-1, 1].forEach(function (s) { blob(body, c, 0.14, 0.14, 0.14, s * 0.18, by + 0.22, 0.18); blob(body, lm(WHT), 0.1, 0.1, 0.06, s * 0.18, by + 0.25, 0.28); blob(body, lm(BLK), 0.055, 0.06, 0.03, s * 0.18, by + 0.25, 0.33); blob(body, highlightMat, 0.02, 0.02, 0.015, s * 0.18 + 0.02, by + 0.28, 0.355); });
+    blob(body, lm(0x3a3036), 0.2, 0.018, 0.03, 0, by + 0.02, 0.4);
+    blob(body, lm(0xf6b8c8), 0.05, 0.03, 0.02, -0.25, by + 0.05, 0.33); blob(body, lm(0xf6b8c8), 0.05, 0.03, 0.02, 0.25, by + 0.05, 0.33);
+    [-1, 1].forEach(function (s) { blob(body, c, 0.12, 0.13, 0.22, s * 0.33, 0.15, -0.16); blob(body, c, 0.12, 0.03, 0.17, s * 0.4, 0.03, 0.02); });
+    var legs = [-1, 1].map(function (s) { return legPivot(body, s * 0.2, 0.25, 0.25, 0.25, 0.05, c, c, s); });
+    return done(R, { legs: legs, torso: torso, move: 'hop' }, o.size || 1.2);
+  }
+  function bee(o) {
+    var R = newRoot(), body = R.body;
+    var torso = blob(body, lm(o.c), 0.24, 0.22, 0.32, 0, 0, -0.05);
+    [-0.2, -0.05, 0.1].forEach(function (z) { var f = Math.sqrt(Math.max(0.05, 1 - Math.pow((z + 0.05) / 0.32, 2))); blob(body, lm(BLK), 0.245 * f, 0.225 * f, 0.04, 0, 0, z); });
+    var head = new THREE.Group(); head.position.set(0, 0.03, 0.3); body.add(head);
+    blob(head, lm(0x3a3036), 0.15, 0.15, 0.14, 0, 0, 0);
+    [-1, 1].forEach(function (s) { blob(head, lm(WHT), 0.05, 0.055, 0.03, s * 0.06, 0.03, 0.12); blob(head, lm(BLK), 0.028, 0.032, 0.02, s * 0.06, 0.03, 0.145); blob(head, highlightMat, 0.01, 0.01, 0.008, s * 0.06 + 0.01, 0.045, 0.155); var a = new THREE.Mesh(LEG, lm(BLK)); a.scale.set(0.012, 0.16, 0.012); a.position.set(s * 0.06, 0.17, 0.04); a.rotation.z = -s * 0.3; head.add(a); blob(head, lm(BLK), 0.025, 0.025, 0.025, s * 0.085, 0.25, 0.04); });
+    blob(head, lm(0xf6b8c8), 0.03, 0.02, 0.01, -0.1, -0.04, 0.11); blob(head, lm(0xf6b8c8), 0.03, 0.02, 0.01, 0.1, -0.04, 0.11);
+    var st = new THREE.Mesh(CONE, lm(BLK)); st.scale.set(0.04, 0.1, 0.04); st.rotation.x = -Math.PI / 2; st.position.set(0, 0, -0.4); body.add(st);
+    var wings = [-1, 1].map(function (s) { var g = new THREE.Group(); g.position.set(s * 0.08, 0.2, 0); body.add(g); g.userData.side = s; blob(g, tm(0xffffff, 0.75), 0.26, 0.02, 0.14, s * 0.25, 0.02, -0.05); return g; });
+    return done(R, { wings: wings, torso: torso, move: 'fly', hover: 1.3, flapSpeed: 40, flapAmp: 0.5, wingBase: 0.3 }, o.size || 1.2);
+  }
+  function butterfly(o) {
+    var R = newRoot(), body = R.body;
+    blob(body, lm(0x3a3036), 0.05, 0.05, 0.28, 0, 0, 0);
+    var head = new THREE.Group(); head.position.set(0, 0.01, 0.3); body.add(head);
+    blob(head, lm(0x3a3036), 0.07, 0.07, 0.07, 0, 0, 0);
+    [-1, 1].forEach(function (s) { var a = new THREE.Mesh(LEG, lm(BLK)); a.scale.set(0.01, 0.22, 0.01); a.position.set(s * 0.04, 0.1, 0.08); a.rotation.x = 0.5; a.rotation.z = -s * 0.3; head.add(a); blob(head, lm(BLK), 0.02, 0.02, 0.02, s * 0.07, 0.19, 0.17); });
+    var wings = [-1, 1].map(function (s) {
+      var g = new THREE.Group(); body.add(g); g.userData.side = s;
+      blob(g, lm(o.c), 0.38, 0.015, 0.28, s * 0.36, 0, 0.12); blob(g, lm(o.c2), 0.27, 0.015, 0.2, s * 0.27, 0, -0.2);
+      blob(g, lm(o.dotC), 0.08, 0.02, 0.08, s * 0.45, 0.005, 0.15); blob(g, lm(o.dotC), 0.05, 0.02, 0.05, s * 0.28, 0.005, -0.22);
+      blob(g, lm(BLK), 0.4, 0.012, 0.035, s * 0.38, 0.001, 0.36).rotation.y = s * 0.15;
+      return g;
+    });
+    return done(R, { wings: wings, move: 'fly', hover: 1.7, flapSpeed: 12, flapAmp: 0.75, wingBase: 0.35 }, o.size || 1.3);
+  }
+
+  /* ---------- Every animal in the game ---------- */
+  // looks: [name, colour, rare?]. home: where they live once adopted. hab: land, water or air.
+  var SPECIES = {
+    tiger: { name: 'Tiger', emoji: '🐯', home: 'safari', hab: 'land', v: 25, speed: 2.2, baby: 'tiger cub', looks: [['Orange', 0xf08a2c], ['White', 0xf1eee8, 1], ['Golden', 0xf2c25a, 1]],
+      build: function (c, p, r) { var w = p.color === 'White'; return quad({ rnd: r, fur: c, L: 1.7, W: 0.72, H: 0.7, legLen: 0.62, legT: 0.14, head: 0.42, muzL: 0.17, muzW: 0.3, muzC: WHT, noseC: 0xe08a9a, ears: 'round', earIn: WHT, tail: 'thin', tailTip: BLK, pattern: 'stripes', stripes: 9, patC: w ? 0x6b6870 : 0x2b2629, belly: WHT, eyeC: w ? 0x4fa3e8 : 0xc98a10, size: 1.15 }); } },
+    lion: { name: 'Lion', emoji: '🦁', home: 'safari', hab: 'land', v: 25, speed: 2, baby: 'lion cub', looks: [['Golden', 0xdcaa5e], ['Sandy', 0xe8c88e], ['White', 0xf1ebdf, 1]],
+      build: function (c, p, r) { var w = p.color === 'White'; return quad({ rnd: r, fur: c, L: 1.75, W: 0.74, H: 0.72, legLen: 0.65, legT: 0.15, head: 0.42, muzL: 0.17, muzW: 0.3, muzC: lighten(c, 0.5), noseC: 0x8a5a4a, ears: 'round', tail: 'tuft', tuftC: w ? 0xd9cbb5 : 0x7a4a22, maneHead: p.baby ? null : (w ? 0xe6dccb : 0xa8652a), mane: p.baby ? null : (w ? 0xe6dccb : 0xa8652a), belly: lighten(c, 0.3), eyeC: 0xc98a10, size: 1.15 }); } },
+    cheetah: { name: 'Cheetah', emoji: '🐆', home: 'safari', hab: 'land', v: 24, speed: 3.4, baby: 'cheetah cub', looks: [['Spotted', 0xe8b964], ['King', 0xdba552, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.6, W: 0.52, H: 0.55, legLen: 0.82, legT: 0.1, head: 0.33, muzL: 0.13, muzW: 0.24, muzC: WHT, noseC: BLK, ears: 'round', earIn: WHT, tail: 'thin', tailTip: BLK, tailS: 1.2, pattern: 'spots', spotN: p.color === 'King' ? 14 : 26, spotR: p.color === 'King' ? 0.11 : 0.06, belly: WHT, tears: true, eyeC: 0xc98a10, size: 1.1 }); } },
+    zebra: { name: 'Zebra', emoji: '🦓', home: 'safari', hab: 'land', v: 20, speed: 2.4, baby: 'zebra foal', looks: [['Black & white', 0xf5f2ea], ['Brown & white', 0xf3ece0, 1]],
+      build: function (c, p, r) { var pc = p.color === 'Brown & white' ? 0x6b4a2f : 0x2b2629; return quad({ rnd: r, fur: c, L: 1.7, W: 0.62, H: 0.75, legLen: 0.95, legT: 0.12, pawC: BLK, head: 0.3, headL: 1.1, muzL: 0.3, muzW: 0.25, muzC: 0x6a6470, noseC: 0x3a3036, noseR: 0.06, neck: { len: 0.95, angle: 0.55, tilt: 0.35 }, neckStripes: 5, neckMane: pc, ears: 'horse', tail: 'tuft', tuftC: pc, pattern: 'stripes', stripes: 11, stripeW: 1.3, patC: pc, size: 1.15 }); } },
+    elephant: { name: 'Elephant', emoji: '🐘', home: 'safari', hab: 'land', v: 30, speed: 1.4, baby: 'baby elephant', looks: [['Gray', 0x9aa0a8], ['Dusty', 0xb3a596], ['Pink', 0xf2b8c6, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 2.1, W: 1.35, H: 1.4, legLen: 0.9, legT: 0.3, pawC: lighten(c, 0.3), head: 0.62, muzL: 0, noseC: null, ears: 'elephant', trunk: true, tusks: !p.baby, tail: 'tuft', eyeR: 0.09, eyeX: 0.45, size: 1.3, legSpeed: 6 }); } },
+    giraffe: { name: 'Giraffe', emoji: '🦒', home: 'safari', hab: 'land', v: 28, speed: 1.8, baby: 'giraffe calf', looks: [['Spotted', 0xf1c27a], ['Golden', 0xf6d08a, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.5, W: 0.68, H: 0.8, legLen: 1.6, legT: 0.1, pawC: 0x6b4a2f, head: 0.3, headL: 1.1, muzL: 0.26, muzW: 0.18, muzC: lighten(c, 0.3), noseC: null, neck: { len: 2.2, angle: 0.28, tilt: 0.3, w: 0.16 }, neckSpots: 10, ears: 'up', horns: 'ossicones', pattern: 'spots', spotN: 22, spotR: 0.11, patC: 0x9a5a2a, tail: 'tuft', size: 1.15, legSpeed: 6 }); } },
+    camel: { name: 'Camel', emoji: '🐫', home: 'safari', hab: 'land', v: 22, speed: 1.6, baby: 'camel calf', looks: [['One-hump', 0xd8aa6e], ['Two-hump', 0xc89a5e]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.7, W: 0.72, H: 0.8, legLen: 1.25, legT: 0.12, head: 0.3, headL: 1.4, muzL: 0.28, muzW: 0.24, muzC: lighten(c, 0.2), noseC: 0x6b4a3a, noseR: 0.04, neck: { len: 1.0, angle: 0.95, tilt: 0.6, w: 0.17 }, ears: 'small', hump: p.color === 'Two-hump' ? 2 : 1, tail: 'tuft', eyeR: 0.13, size: 1.15, legSpeed: 6 }); } },
+    gorilla: { name: 'Gorilla', emoji: '🦍', home: 'safari', hab: 'land', v: 26, speed: 1.6, baby: 'baby gorilla', looks: [['Black', 0x2f2b2e], ['Silverback', 0x2f2b2e, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.1, W: 1.0, H: 1.05, legLen: 0.75, legT: 0.17, head: 0.42, headC: 0x2f2b2e, faceC: 0x5c5352, muzL: 0.15, muzW: 0.26, muzC: 0x5c5352, noseC: 0x1f1c1e, ears: 'small', earC: 0x5c5352, tail: null, belly: 0x4a4345, saddle: p.color === 'Silverback' ? 0xa9a9ad : null, eyeR: 0.11, size: 1.15, legSpeed: 7 }); } },
+    monkey: { name: 'Monkey', emoji: '🐒', home: 'safari', hab: 'land', v: 16, speed: 2.6, baby: 'baby monkey', looks: [['Brown', 0x8a5a3b], ['Golden', 0xd9a04a, 1], ['Gray', 0x8c8a8e]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 0.75, W: 0.45, H: 0.5, legLen: 0.48, legT: 0.08, head: 0.32, faceC: 0xf0d2b0, muzL: 0.1, muzW: 0.2, muzC: 0xf0d2b0, noseC: 0x6b4a3a, noseR: 0.03, ears: 'round', earIn: 0xf0d2b0, tail: 'curly', cheeks: true, size: 1.05 }); } },
+    sloth: { name: 'Sloth', emoji: '🦥', home: 'safari', hab: 'land', v: 20, speed: 0.45, baby: 'baby sloth', looks: [['Brown', 0x9c8266], ['Tan', 0xbca78a]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.0, W: 0.72, H: 0.6, legLen: 0.5, legT: 0.12, pawC: 0xeee2c8, head: 0.34, faceC: 0xf0e2c6, muzL: 0, noseC: 0x3a3036, noseR: 0.05, eyeStripes: 0x5a4636, ears: 'none', tail: 'stub', cheeks: true, size: 1.05, legSpeed: 3 }); } },
+    snake: { name: 'Snake', emoji: '🐍', home: 'garden', hab: 'land', v: 16, speed: 1.6, baby: 'baby snake', looks: [['Green', 0x5cbf5a], ['Yellow', 0xf2d04a], ['Red & black', 0xe0503a, 1], ['Blue', 0x5a8de0, 1]],
+      build: function (c, p) { return snake({ c: c, c2: p.color === 'Red & black' ? BLK : (p.color === 'Yellow' ? 0xf8e48a : lighten(c, 0.3)) }); } },
+    lizard: { name: 'Lizard', emoji: '🦎', home: 'garden', hab: 'land', v: 14, speed: 2.4, baby: 'baby lizard', looks: [['Green', 0x6ac25a], ['Blue', 0x4a9ad8], ['Orange', 0xf08a3a, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.0, W: 0.34, H: 0.24, legLen: 0.2, legT: 0.06, head: 0.2, headL: 1.4, headW: 1.1, muzL: 0, noseC: null, ears: 'none', tail: 'long', tailS: 1.1, pattern: 'spots', spotN: 10, spotR: 0.05, patC: lighten(c, 0.45), belly: lighten(c, 0.5), eyeC: 0x2b2026, eyeR: 0.2, size: 1.2, legSpeed: 14 }); } },
+    parrot: { name: 'Parrot', emoji: '🦜', home: 'garden', hab: 'air', v: 18, speed: 3, baby: 'parrot chick', looks: [['Scarlet', 0xe8382f], ['Green', 0x3fbf4a], ['Blue & gold', 0x2f8ae0, 1]],
+      build: function (c, p) { var sc = p.color === 'Scarlet', bg = p.color === 'Blue & gold'; return bird({ bodyC: c, bellyC: bg ? 0xf6c02a : null, headC: c, faceC: 0xf7f3ec, beakC: 0x3a3036, beakLen: 0.45, beakDown: 0.5, wingC: sc ? 0xf6c02a : (bg ? 0x2f8ae0 : 0x2f9a3a), wingTip: sc ? 0x2f6fd0 : 0x1f4fb0, bigWings: true, tailType: 'long', tailC: sc ? 0x2f6fd0 : c, legC: 0x6b6b6b, move: 'fly', hover: 1.8, flapSpeed: 9, flapAmp: 0.55, wingBase: 0.15, size: 1.1 }); } },
+    frog: { name: 'Frog', emoji: '🐸', home: 'garden', hab: 'land', v: 12, speed: 2, baby: 'froglet', looks: [['Green', 0x6cc84a], ['Blue', 0x3a8ae0, 1], ['Red', 0xe8503a, 1]],
+      build: function (c, p) { return frog({ c: c, spotC: p.color === 'Green' ? null : BLK }); } },
+    shark: { name: 'Shark', emoji: '🦈', home: 'aquarium', hab: 'water', v: 28, speed: 2, baby: 'shark pup', looks: [['Gray', 0x8a98a8], ['Blue', 0x6a8fc0], ['Tiger', 0x9aa27a, 1]],
+      build: function (c) { return shark({ c: c }); } },
+    fish: { name: 'Fish', emoji: '🐟', home: 'aquarium', hab: 'water', v: 10, speed: 2.4, baby: 'baby fish', looks: [['Orange', 0xf2882a], ['Blue', 0x3a8ae0], ['Yellow', 0xf6d02a], ['Pink', 0xf28ab0, 1]],
+      build: function (c, p) { return fish({ c: c, stripeC: p.color === 'Orange' ? WHT : null, finC: p.color === 'Blue' ? 0xf6d02a : null, bellyC: lighten(c, 0.4) }); } },
+    crab: { name: 'Crab', emoji: '🦀', home: 'aquarium', hab: 'land', v: 12, speed: 1.6, baby: 'baby crab', looks: [['Red', 0xe8503a], ['Orange', 0xf2882a], ['Blue', 0x4a8ad8, 1]],
+      build: function (c) { return crab({ c: c }); } },
+    jellyfish: { name: 'Jellyfish', emoji: '🪼', home: 'aquarium', hab: 'water', v: 18, speed: 0.6, baby: 'baby jellyfish', looks: [['Pink', 0xf28ab8], ['Purple', 0xb48cf2], ['Blue', 0x7ec8f5, 1]],
+      build: function (c) { return jelly({ c: c }); } },
+    scorpion: { name: 'Scorpion', emoji: '🦂', home: 'garden', hab: 'land', v: 16, speed: 1.8, baby: 'baby scorpion', looks: [['Sandy', 0xd9a85e], ['Brown', 0x8a5a3b], ['Black', 0x3a3438, 1]],
+      build: function (c) { return scorpion({ c: c }); } },
+    spider: { name: 'Spider', emoji: '🕷️', home: 'garden', hab: 'land', v: 14, speed: 2, baby: 'spiderling', looks: [['Black', 0x3a3438], ['Brown', 0x7a5a42], ['Purple', 0x8a5ad0, 1]],
+      build: function (c, p) { return spider({ c: c, markC: p.color === 'Black' ? 0xe8503a : (p.color === 'Purple' ? 0xf6c02a : 0xe6d0a8) }); } },
+    butterfly: { name: 'Butterfly', emoji: '🦋', home: 'garden', hab: 'air', v: 12, speed: 2.2, baby: 'baby butterfly', looks: [['Blue', 0x4a9ae8], ['Orange', 0xf28a2a], ['Pink', 0xf29ac8], ['Yellow', 0xf6d84a]],
+      build: function (c) { return butterfly({ c: c, c2: lighten(c, 0.25), dotC: WHT }); } },
+    caterpillar: { name: 'Caterpillar', emoji: '🐛', home: 'garden', hab: 'land', v: 8, speed: 0.5, baby: 'baby caterpillar', looks: [['Green', 0x7ad24a], ['Yellow', 0xf6d84a], ['Rainbow', 0xb48cf2, 1]],
+      build: function (c, p) { return caterpillar({ c: c, c2: p.color === 'Rainbow' ? 0x7ec8f5 : (p.color === 'Green' ? 0xb8ee8a : 0xf6a84a) }); } },
+    bee: { name: 'Bee', emoji: '🐝', home: 'garden', hab: 'air', v: 10, speed: 2.4, baby: 'baby bee', looks: [['Honey', 0xf6c02a], ['Bumble', 0xf2d86a]],
+      build: function (c) { return bee({ c: c }); } },
+    swan: { name: 'Swan', emoji: '🦢', home: 'garden', hab: 'water', v: 18, speed: 1.2, baby: 'cygnet', looks: [['White', 0xfbfaf6], ['Black', 0x3a3438, 1]],
+      build: function (c, p) { var b = p.color === 'Black'; return bird({ bodyC: c, wingC: b ? 0x2b2629 : 0xf0ede6, beakC: b ? 0xe8503a : 0xf2882a, beakBase: BLK, beakLen: 0.5, neckLen: 0.75, neckAngle: -0.05, head: 0.2, L: 0.95, W: 0.6, H: 0.5, legC: 0x3a3036, eyeC: b ? 0xe8503a : null, move: 'float', hover: -0.15, size: 1.15 }); } },
+    duck: { name: 'Duck', emoji: '🦆', home: 'garden', hab: 'water', v: 10, speed: 1.6, baby: 'duckling', looks: [['Mallard', 0x9a7a5a], ['White', 0xfbfaf6], ['Yellow', 0xf6d84a]],
+      build: function (c, p) { var m = p.color === 'Mallard'; return bird({ bodyC: c, headC: m ? 0x2f8a4a : c, bellyC: m ? 0xc8b8a0 : null, wingC: m ? 0x7a5a3a : shade(c, 0.93), flatBeak: true, beakC: 0xf2a02a, legC: 0xf2a02a, head: 0.24, move: 'float', hover: -0.15, size: 1.05 }); } },
+    goose: { name: 'Goose', emoji: '🪿', home: 'garden', hab: 'land', v: 12, speed: 1.6, baby: 'gosling', looks: [['White', 0xfbfaf6], ['Gray', 0xb8b4ae]],
+      build: function (c) { return bird({ bodyC: c, wingC: shade(c, 0.9), beakC: 0xf2882a, beakLen: 0.5, legC: 0xf2882a, neckLen: 0.5, neckAngle: 0.15, head: 0.22, L: 0.85, legLen: 0.35, move: 'waddle', size: 1.1 }); } },
+    peacock: { name: 'Peacock', emoji: '🦚', home: 'garden', hab: 'land', v: 22, speed: 1.4, baby: 'peachick', looks: [['Blue', 0x2f6fd0], ['White', 0xf6f4ee, 1]],
+      build: function (c, p) { var w = p.color === 'White'; return bird({ bodyC: c, headC: c, wingC: w ? 0xe8e4da : 0x2f9a7a, beakC: 0xb8a890, neckLen: 0.35, neckAngle: 0.1, crest: true, crestC: c, crestTip: w ? 0xf6f4ee : 0x3fbf8a, tailType: p.baby ? null : 'fan', tailC: w ? 0xf2efe6 : 0x3a9a5a, legC: 0x8a8a8a, legLen: 0.4, size: 1.15 }); } },
+    polarbear: { name: 'Polar Bear', emoji: '🐻‍❄️', home: 'safari', hab: 'land', v: 26, speed: 1.7, baby: 'polar bear cub', looks: [['Snowy', 0xf6f4ee], ['Cream', 0xf1e6cc]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.9, W: 1.0, H: 0.95, legLen: 0.62, legT: 0.22, head: 0.42, muzL: 0.3, muzW: 0.26, muzC: lighten(c, 0.3), noseC: BLK, ears: 'round', tail: 'stub', size: 1.15, legSpeed: 7 }); } },
+    wolf: { name: 'Wolf', emoji: '🐺', home: 'safari', hab: 'land', v: 20, speed: 2.6, baby: 'wolf pup', looks: [['Gray', 0x9a9ca4], ['White', 0xf1efea], ['Black', 0x3a3438, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.45, W: 0.58, H: 0.6, legLen: 0.75, legT: 0.11, head: 0.36, muzL: 0.4, muzW: 0.22, muzC: lighten(c, 0.45), noseC: BLK, ears: 'up', tail: 'bushy', tailTip: lighten(c, 0.4), belly: lighten(c, 0.5), eyeC: p.color === 'Black' ? 0xd9b030 : 0x4fa3e8, size: 1.1 }); } },
+    bunny: { name: 'Bunny', emoji: '🐰', home: 'yard', hab: 'land', v: 10, speed: 2.2, baby: 'baby bunny', looks: [['White', 0xfaf8f4], ['Brown', 0xb08060], ['Gray', 0xb4b2b4], ['Spotted', 0xf6f0e6, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 0.7, W: 0.56, H: 0.56, legLen: 0.16, legT: 0.08, head: 0.3, muzL: 0, noseC: 0xf2a7b8, noseR: 0.045, ears: 'bunny', tail: 'cotton', pattern: p.color === 'Spotted' ? 'spots' : null, spotN: 6, spotR: 0.11, patC: 0x8a6a52, cheeks: true, move: 'hop', size: 1.0 }); } },
+    penguin: { name: 'Penguin', emoji: '🐧', home: 'aquarium', hab: 'land', v: 16, speed: 1.3, baby: 'penguin chick', looks: [['Classic', 0x2b2a30], ['Fluffy gray', 0x8c8c94, 1]],
+      build: function (c) { return bird({ upright: true, bodyC: c, bellyC: WHT, headC: c, faceC: WHT, beakC: 0xf2882a, beakLen: 0.4, wingC: c, legC: 0xf2882a, legLen: 0.08, W: 0.58, H: 0.5, L: 0.95, head: 0.26, cheekC: 0xf6b8c8, move: 'waddle', size: 1.15 }); } },
+    dragon: { name: 'Dragon', emoji: '🐉', home: 'nest', hab: 'land', v: 55, speed: 2, baby: 'baby dragon', looks: [['Green', 0x5cbf6a], ['Red', 0xe0503a], ['Purple', 0x9a6ae0], ['Blue', 0x4a8ae0], ['Gold', 0xf2c23a, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.8, W: 0.8, H: 0.8, legLen: 0.65, legT: 0.16, pawC: shade(c, 0.7), head: 0.4, headL: 1.2, muzL: 0.32, muzW: 0.26, muzC: c, noseC: shade(c, 0.6), noseR: 0.05, neck: { len: 0.75, angle: 0.6, tilt: 0.45, w: 0.22 }, horns: 'dragon', belly: 0xf6e3a2, spikes: true, spikeC: 0xf6e3a2, tail: 'long', spade: true, wings: true, wingC: lighten(c, 0.35), wingS: 1.0, eyeC: 0xd9a020, eyeR: 0.14, flapSpeed: 2.2, flapAmp: 0.3, size: 1.2 }); } },
+    dinosaur: { name: 'Dinosaur', emoji: '🦕', home: 'nest', hab: 'land', v: 45, speed: 1.5, baby: 'baby dinosaur', looks: [['Long-neck', 0x7ac25a], ['Stego', 0x5aa8a0], ['Trike', 0xe0904a, 1]],
+      build: function (c, p, r) {
+        var base = { rnd: r, fur: c, L: 2.2, W: 1.1, H: 1.1, legLen: 0.85, legT: 0.24, head: 0.32, muzL: 0.2, muzW: 0.24, muzC: c, noseC: null, ears: 'none', tail: 'long', belly: lighten(c, 0.45), pattern: 'spots', spotN: 12, spotR: 0.12, patC: shade(c, 0.8), eyeR: 0.14, cheeks: true, size: 1.2, legSpeed: 6 };
+        if (p.color === 'Long-neck') base.neck = { len: 2.3, angle: 0.4, tilt: 0.35, w: 0.25 };
+        if (p.color === 'Stego') { base.plates = true; base.plateC = 0xf0904a; base.head = 0.3; }
+        if (p.color === 'Trike') { base.horns = 'trike'; base.frillC = 0xf6c25a; base.head = 0.48; base.muzL = 0.28; base.muzW = 0.3; }
+        return quad(base);
+      } },
+    phoenix: { name: 'Phoenix', emoji: '🔥', home: 'nest', hab: 'air', v: 60, speed: 2.6, baby: 'baby phoenix', looks: [['Fire', 0xff6a2a], ['Golden', 0xffc23a, 1]],
+      build: function (c, p) { return bird({ glow: true, bodyC: c, headC: c, bellyC: 0xffd23a, wingC: 0xff8c1a, wingTip: 0xff4a2a, beakC: 0xf6c02a, beakDown: 0.3, bigWings: true, wingS: 1.3, crest: true, crestC: 0xffd23a, tailType: 'flame', legC: 0x8a5a2a, eyeC: 0x3a1a10, move: 'fly', hover: 2.3, flapSpeed: 5, flapAmp: 0.5, wingBase: 0.2, size: 1.2 }); } }
+  };
+  function isPet(type) { return type === 'cat' || type === 'dog'; }
+  function lookOf(p) {
+    if (isPet(p.type)) return colorOf(p.color);
+    var sp = SPECIES[p.type], L0 = sp ? sp.looks : [['?', 0xcccccc]], lk = L0[0];
+    for (var i = 0; i < L0.length; i++) if (L0[i][0] === p.color) lk = L0[i];
+    var col = new THREE.Color(lk[1]);
+    return { name: lk[0], fur: lk[1], hex: '#' + col.clone().lerp(new THREE.Color(0xffffff), 0.35).getHexString(), rare: !!lk[2] };
+  }
+  function makeMesh(p) {
+    var sp = SPECIES[p.type];
+    if (!sp) return petMesh(p);
+    var m = sp.build(lookOf(p).fur, p, seeded(String(p.id || '') + p.name + p.type + p.color));
+    if (p.baby) m.scale.multiplyScalar(0.6);
+    return m;
+  }
+
+  buildWorld();
   var FOREST = { x1: -HALF + 6, x2: HALF - 6, z1: -HALF + 6, z2: -12 };
   var wild = [];
-  function spawnWild() {
-    var data = makeWildData(), mesh = petMesh(data);
-    mesh.position.set(rand(FOREST.x1, FOREST.x2), 0, rand(FOREST.z1, FOREST.z2)); scene.add(mesh);
-    wild.push({ data: data, mesh: mesh, area: FOREST, target: null, wait: rand(0, 2), speed: rand(1.6, 2.6), pause: 0 });
+  function spawnWild(bk) {
+    var b = bk ? BIOME[bk] : null, data = makeWildData(b), sp = SPECIES[data.type], mesh = makeMesh(data);
+    var area = b ? (sp && sp.hab === 'water' && b.water ? b.water : b.land) : FOREST;
+    mesh.position.set(rand(area.x1, area.x2), 0, rand(area.z1, area.z2)); mesh.rotation.y = rand(0, 6.28); scene.add(mesh);
+    wild.push({ data: data, mesh: mesh, area: area, biome: bk || 'forest', target: null, wait: rand(0, 2), speed: sp ? sp.speed * rand(0.85, 1.15) : rand(1.6, 2.6), pause: 0 });
   }
+  function wildCount(key) { var n = 0; for (var i = 0; i < wild.length; i++) if (wild[i].biome === key) n++; return n; }
   for (var w = 0; w < 9; w++) spawnWild();
-  setInterval(function () { if (wild.length < 9) spawnWild(); }, 6000);
+  BIOMES.forEach(function (b) { for (var k = 0; k < b.count; k++) spawnWild(b.key); });
+  setInterval(function () {
+    if (wildCount('forest') < 9) spawnWild();
+    BIOMES.forEach(function (b) { if (b.count && wildCount(b.key) < b.count) spawnWild(b.key); });
+  }, 4000);
 
   function inner(P) { return { x1: P.x1 + 1.2, x2: P.x2 - 1.2, z1: P.z1 + 1.2, z2: P.z2 - 1.2 }; }
+  var HOMES = {
+    yard: { area: PEN, label: '🏠 Yard' }, safari: { area: SAFARI, label: '🦁 Safari Yard' }, aquarium: { area: AQUA, label: '🐠 Aquarium' },
+    garden: { area: GARDEN, label: '🌷 Garden' }, nest: { area: NEST, label: '✨ Magic Nest' }, sale: { area: SALE_PEN, label: '📋 For Adoption pen' }
+  };
+  var GARDEN_POND = { x1: 53, x2: 59, z1: -3, z2: 3 };
+  function homeKey(p) { var sp = SPECIES[p.type], h = sp ? sp.home : 'yard'; if (p.forSale && h !== 'aquarium') return 'sale'; return h; }
+  function homeLabel(p) { var sp = SPECIES[p.type]; return HOMES[sp ? sp.home : 'yard'].label; }
+  function placeIn(entry) {
+    var p = entry.data, sp = SPECIES[p.type], key = homeKey(p), area = inner(HOMES[key].area), u = entry.mesh.userData;
+    if (sp && sp.hab === 'water' && key === 'garden') area = GARDEN_POND;
+    if (key === 'aquarium') area = { x1: AQUA.x1 + 1.3, x2: AQUA.x2 - 1.3, z1: AQUA.z1 + 1.3, z2: AQUA.z2 - 1.3 };
+    if (u.move === 'swim' || u.move === 'jelly') u.hover = (key === 'aquarium' ? rand(1.0, 2.6) : 0.6) / entry.mesh.scale.y;
+    if (key === 'aquarium' && (u.move === 'side' || u.move === 'waddle')) u.hover = 0.3 / entry.mesh.scale.y;
+    entry.area = area; entry.place = key; entry.target = null;
+    entry.mesh.position.set(rand(area.x1, area.x2), 0, rand(area.z1, area.z2));
+  }
   var penPets = {};
   function syncPens() {
     var ids = {};
     state.pets.forEach(function (p) {
       ids[p.id] = true;
-      var area = inner(p.forSale ? SALE_PEN : PEN), entry = penPets[p.id];
+      var entry = penPets[p.id];
       if (!entry) {
-        var mesh = petMesh(p); scene.add(mesh);
-        entry = penPets[p.id] = { data: p, mesh: mesh, target: null, wait: rand(0, 2), speed: rand(1, 1.8), pause: 0, forSale: null };
+        var mesh = makeMesh(p); scene.add(mesh); var sp = SPECIES[p.type];
+        entry = penPets[p.id] = { data: p, mesh: mesh, target: null, wait: rand(0, 2), speed: sp ? Math.min(sp.speed, 1.8) : rand(1, 1.8), pause: 0, place: null };
       }
       entry.data = p;
-      if (entry.forSale !== !!p.forSale) {
-        entry.forSale = !!p.forSale; entry.area = area; entry.target = null;
-        entry.mesh.position.set(rand(area.x1, area.x2), 0, rand(area.z1, area.z2));
-      }
+      if (entry.place !== homeKey(p)) placeIn(entry);
     });
     Object.keys(penPets).forEach(function (id) { if (!ids[id]) { scene.remove(penPets[id].mesh); delete penPets[id]; } });
     hud();
   }
 
   function wander(a, dt, t) {
-    var near = a.mesh.position.distanceTo(player.position) < 6;
+    var near = a.mesh.visible && a.mesh.position.distanceTo(player.position) < 6;
     if (a.pause > 0) { a.pause -= dt; animatePet(a.mesh, t, false, near); return; }
     if (!a.target) {
       a.wait -= dt;
@@ -720,25 +1486,64 @@ permalink: /games/pet-shop-3d/
     if (dist < 0.3) { a.target = null; a.wait = rand(1.5, 5); return; }
     d.normalize();
     a.mesh.position.addScaledVector(d, Math.min(dist, a.speed * dt));
-    var want = Math.atan2(d.x, d.z), diff = want - a.mesh.rotation.y;
+    var want = Math.atan2(d.x, d.z) + (a.mesh.userData.move === 'side' ? Math.PI / 2 : 0), diff = want - a.mesh.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
-    a.mesh.rotation.y += diff * Math.min(1, dt * 8);
+    a.mesh.rotation.y += diff * Math.min(1, dt * 6);
     animatePet(a.mesh, t, true, near);
   }
   function animatePet(mesh, t, moving, near) {
-    var u = mesh.userData, ph = u.phase;
-    var sw = moving ? Math.sin(t * 9 + ph) * 0.55 : 0;
-    u.legs[0].rotation.x = sw; u.legs[3].rotation.x = sw; u.legs[1].rotation.x = -sw; u.legs[2].rotation.x = -sw;
-    if (u.cat) { u.tail.rotation.y = Math.sin(t * 1.6 + ph) * 0.35; u.tail.rotation.x = Math.sin(t * 1.1 + ph) * 0.15; }
-    else { var sp = near ? 16 : moving ? 9 : 4, amp = near ? 0.75 : 0.35; u.tail.rotation.y = Math.sin(t * sp + ph) * amp; }
-    u.torso.scale.y = u.torsoY * (1 + Math.sin(t * 2.2 + ph) * 0.03);
-    u.head.position.y = u.headY + (moving ? Math.abs(Math.sin(t * 9 + ph)) * 0.035 : 0);
-    var look = moving ? 0 : (near ? Math.atan2(player.position.x - mesh.position.x, player.position.z - mesh.position.z) - mesh.rotation.y : Math.sin(t * 0.5 + ph) * 0.6);
-    while (look > Math.PI) look -= Math.PI * 2; while (look < -Math.PI) look += Math.PI * 2;
-    look = Math.max(-0.9, Math.min(0.9, look));
-    u.look += (look - u.look) * 0.08; u.head.rotation.y = u.look;
-    var tw = Math.sin(t * 0.8 + ph * 3) > 0.985 ? 0.35 : 0;
-    u.ears[0].rotation.x = tw; u.ears[1].rotation.x = -tw * 0.5;
+    if (!mesh.visible) return;
+    var u = mesh.userData, ph = u.phase, i;
+    if (u.legs && u.legs.length) {
+      var sw = moving ? Math.sin(t * (u.legSpeed || 9) + ph) * (u.legAmp || 0.55) : 0;
+      for (i = 0; i < u.legs.length; i++) {
+        var lg = u.legs[i], d = lg.userData.dir != null ? lg.userData.dir : (i === 0 || i === 3 ? 1 : -1);
+        if (lg.userData.axis === 'z') lg.rotation.z = sw * d; else if (lg.userData.axis === 'y') lg.rotation.y = (lg.userData.base || 0) + sw * d; else lg.rotation.x = sw * d;
+      }
+    }
+    if (u.tail) {
+      if (u.cat === true) { u.tail.rotation.y = Math.sin(t * 1.6 + ph) * 0.35; u.tail.rotation.x = Math.sin(t * 1.1 + ph) * 0.15; }
+      else if (u.cat === false) { var spd = near ? 16 : moving ? 9 : 4, amp = near ? 0.75 : 0.35; u.tail.rotation.y = Math.sin(t * spd + ph) * amp; }
+      else if (u.fishWag) u.tail.rotation.y = Math.sin(t * (moving ? 10 : 4) + ph) * 0.45;
+      else u.tail.rotation.y = Math.sin(t * (moving ? 4 : 1.6) + ph) * 0.3;
+    }
+    if (u.torso && u.torsoY) u.torso.scale.y = u.torsoY * (1 + Math.sin(t * 2.2 + ph) * 0.03);
+    if (u.head) {
+      u.head.position.y = u.headY + (moving ? Math.abs(Math.sin(t * 9 + ph)) * 0.035 : 0);
+      var look = moving ? 0 : (near ? Math.atan2(player.position.x - mesh.position.x, player.position.z - mesh.position.z) - mesh.rotation.y : Math.sin(t * 0.5 + ph) * 0.6);
+      while (look > Math.PI) look -= Math.PI * 2; while (look < -Math.PI) look += Math.PI * 2;
+      look = Math.max(-0.9, Math.min(0.9, look));
+      u.look += (look - u.look) * 0.08; u.head.rotation.y = u.look;
+    }
+    if (u.ears && u.ears.length > 1) {
+      if (u.ears[0].userData.flap) { var fl = Math.sin(t * 2 + ph) * 0.3; u.ears[0].rotation.y = -fl; u.ears[1].rotation.y = fl; }
+      else { var tw = Math.sin(t * 0.8 + ph * 3) > 0.985 ? 0.35 : 0; u.ears[0].rotation.x = tw; u.ears[1].rotation.x = -tw * 0.5; }
+    }
+    if (u.wings) for (i = 0; i < u.wings.length; i++) { var wg = u.wings[i]; wg.rotation.z = wg.userData.side * ((u.wingBase || 0) + Math.sin(t * (u.flapSpeed || 3) + ph) * (u.flapAmp != null ? u.flapAmp : 0.15)); }
+    if (u.trunk) { u.trunk.rotation.z = Math.sin(t * 1.3 + ph) * 0.2; u.trunk.rotation.x = -1.95 + Math.sin(t * 0.9 + ph) * 0.15; }
+    if (u.body) {
+      var y = u.bodyY + (u.hover || 0);
+      switch (u.move) {
+        case 'hop': y += moving ? Math.abs(Math.sin(t * 7 + ph)) * 0.45 : 0; break;
+        case 'fly': y += Math.sin(t * 2 + ph) * 0.25; u.body.rotation.x = moving ? 0.12 : 0; break;
+        case 'swim': y += Math.sin(t * 1.5 + ph) * 0.08; u.body.rotation.z = Math.sin(t * 1.5 + ph) * 0.06; break;
+        case 'jelly':
+          y += Math.sin(t * 1.2 + ph) * 0.25;
+          var pul = 1 + Math.sin(t * 3 + ph) * 0.08; u.bell.scale.set(u.bellS.x * pul, u.bellS.y / pul, u.bellS.z * pul);
+          for (i = 0; i < u.tents.length; i++) { u.tents[i].rotation.x = Math.sin(t * 2 + ph + i) * 0.25; u.tents[i].rotation.z = Math.cos(t * 1.7 + ph + i) * 0.2; }
+          break;
+        case 'float': y += Math.sin(t * 1.8 + ph) * 0.03; break;
+        case 'waddle': u.body.rotation.z = moving ? Math.sin(t * 8 + ph) * 0.14 : 0; break;
+        case 'slither':
+          var amp2 = moving ? 0.2 : 0.05, sp2 = moving ? 6 : 1.5;
+          for (i = 0; i < u.segs.length; i++) u.segs[i].position.x = Math.sin(t * sp2 - i * 0.6 + ph) * amp2 * Math.min(1, 0.3 + i * 0.25);
+          u.tongue.visible = Math.sin(t * 3 + ph) > 0.55; break;
+        case 'inch':
+          for (i = 0; i < u.segs.length; i++) u.segs[i].position.y = u.segs[i].userData.y0 + (moving ? Math.max(0, Math.sin(t * 6 - i * 0.9 + ph)) * 0.14 : 0);
+          break;
+      }
+      u.body.position.y = y;
+    }
   }
 
   /* ---------- Controls ---------- */
@@ -849,6 +1654,45 @@ permalink: /games/pet-shop-3d/
   $('pw-games-btn').addEventListener('click', function () { if (!anyModalOpen()) openGames(started ? 'game' : 'start'); });
   $('pw-prompt').addEventListener('click', function () { interact(); });
 
+  /* ---------- Travel + where am I ---------- */
+  var PLACES = [{ name: 'Pet Shop', emoji: '🏪', x: DOOR.x, z: DOOR.z + 3, sub: 'Your shop and animal homes', hello: '🏪 Back at your pet shop!' },
+    { name: 'Forest', emoji: '🌲', x: 0, z: -22, sub: '🐱 🐶', hello: '🌲 The forest: look for cats and dogs!' }];
+  BIOMES.forEach(function (b) {
+    var seen = {}, list = b.spawn.filter(function (t) { if (seen[t]) return false; seen[t] = 1; return true; }).map(function (t) { return SPECIES[t].emoji; }).join(' ');
+    PLACES.push({ name: b.name, emoji: b.emoji, x: b.entry.x, z: b.entry.z, sub: b.soon ? 'Coming soon!' : list, soon: b.soon, hello: b.hello });
+  });
+  function openTravel() {
+    paused = true; keys = {};
+    var grid = $('pw-travelgrid'); grid.innerHTML = '';
+    PLACES.forEach(function (pl) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-place'; b.disabled = !!pl.soon;
+      b.innerHTML = '<span class="pw-pbig"></span><span class="pw-pname"></span><small></small>';
+      b.querySelector('.pw-pbig').textContent = pl.emoji; b.querySelector('.pw-pname').textContent = pl.name; b.querySelector('small').textContent = pl.sub;
+      b.addEventListener('click', function () { travelTo(pl); });
+      grid.appendChild(b);
+    });
+    $('pw-travel').hidden = false;
+  }
+  function travelTo(pl) {
+    $('pw-travel').hidden = true; paused = false;
+    player.position.set(pl.x, 0, pl.z); collide(player.position);
+    camPos.set(player.position.x, 15, player.position.z + 17); lastCull = -1;
+    where = biomeAt(player.position.x, player.position.z); showWhere(); if (pl.hello) toast(pl.hello);
+  }
+  $('pw-travel-btn').addEventListener('click', function () { if (started && !anyModalOpen()) openTravel(); });
+  $('pw-travel-close').addEventListener('click', function () { $('pw-travel').hidden = true; if (started) paused = false; });
+  var where = TOWN, skyTarget = new THREE.Color(TOWN.sky);
+  function showWhere() {
+    var inForest = where === TOWN && player.position.z < -10;
+    $('pw-where').textContent = '📍 ' + (inForest ? 'Forest' : where.name);
+    skyTarget.set(where.sky);
+  }
+  function checkWhere() {
+    var b = biomeAt(player.position.x, player.position.z), wasForest = $('pw-where').textContent.indexOf('Forest') > -1, nowForest = b === TOWN && player.position.z < -10;
+    if (b !== where) { where = b; showWhere(); if (b.hello) toast(b.hello); }
+    else if (wasForest !== nowForest) showWhere();
+  }
+
   /* ---------- Full screen ---------- */
   function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement) || wrap.classList.contains('pw-full'); }
   function fullLabel() { $('pw-full-label').textContent = isFull() ? 'Exit full screen' : 'Full screen'; setTimeout(resize, 60); }
@@ -869,8 +1713,8 @@ permalink: /games/pet-shop-3d/
   /* ---------- Movement + collisions ---------- */
   var PR = 0.9;
   function collide(pos) {
-    pos.x = Math.max(-HALF + 3, Math.min(HALF - 3, pos.x));
-    pos.z = Math.max(-HALF + 3, Math.min(HALF - 3, pos.z));
+    pos.x = Math.max(-WORLD + 3, Math.min(WORLD - 3, pos.x));
+    pos.z = Math.max(-WORLD + 3, Math.min(WORLD - 3, pos.z));
     solids.forEach(function (s) {
       var dx = pos.x - s.x, dz = pos.z - s.z, d = Math.sqrt(dx * dx + dz * dz), min = s.r + PR;
       if (d < min && d > 0.0001) { pos.x = s.x + dx / d * min; pos.z = s.z + dz / d * min; }
@@ -901,7 +1745,7 @@ permalink: /games/pet-shop-3d/
     el.textContent = n.kind === 'pet' ? '💬 Say hi to ' + n.pet.data.name + ' (E)' : '🚪 Enter ' + (state.store.name === 'Pet Shop' ? 'your Pet Shop' : state.store.name) + ' (E)';
   }
   function interact() { if (!current) return; if (current.kind === 'pet') openFound(current.pet); else openShop(); }
-  var MODALS = ['pw-found', 'pw-shop', 'pw-rename', 'pw-custom', 'pw-games'];
+  var MODALS = ['pw-found', 'pw-shop', 'pw-rename', 'pw-custom', 'pw-games', 'pw-travel'];
   function anyModalOpen() { return MODALS.some(function (id) { return !$(id).hidden; }); }
   function closeModals() { MODALS.forEach(function (id) { $(id).hidden = true; }); meeting = null; renaming = null; if (started) paused = false; }
 
@@ -912,10 +1756,11 @@ permalink: /games/pet-shop-3d/
   var meeting = null;
   function openFound(wp) {
     meeting = wp; paused = true; keys = {};
-    var p = wp.data, c = colorOf(p.color);
+    var p = wp.data, c = lookOf(p);
     var face = $('pw-found-face'); face.style.background = c.hex; face.textContent = emoji(p);
-    $('pw-found-name').textContent = 'You found a ' + kind(p) + '!';
-    $('pw-found-info').textContent = 'A ' + p.color.toLowerCase() + ' ' + p.breed + ' looking for a home.';
+    $('pw-found-name').textContent = 'You found ' + an(kind(p)) + '!';
+    var desc = isPet(p.type) ? p.color.toLowerCase() + ' ' + p.breed : p.color.toLowerCase() + ' ' + kind(p);
+    $('pw-found-info').textContent = an(desc).replace(/^a/, 'A') + ' looking for a home.';
     $('pw-found-input').value = p.name; foundCount(); $('pw-found-err').textContent = '';
     $('pw-home').textContent = '📋 Put up for adoption';
     $('pw-found').hidden = false;
@@ -931,7 +1776,8 @@ permalink: /games/pet-shop-3d/
     var p = meeting.data; p.name = name; p.id = state.nextId++; if (forSale) p.forSale = true;
     state.pets.push(p); save();
     removeWild(meeting); syncPens(); closeModals();
-    toast(forSale ? '📋 ' + p.name + ' is waiting in the For Adoption pen for a loving family!' : '❤️ You adopted ' + p.name + '! They are playing in your yard.');
+    var inTank = SPECIES[p.type] && SPECIES[p.type].home === 'aquarium';
+    toast(forSale ? '📋 ' + p.name + ' is waiting in the ' + (inTank ? 'Aquarium' : 'For Adoption pen') + ' for a loving family!' : '❤️ You adopted ' + p.name + '! Visit them in the ' + homeLabel(p).replace(/^\S+ /, '') + ' by your shop.');
   }
   $('pw-adopt').addEventListener('click', function () { takeFound(false); });
   $('pw-home').addEventListener('click', function () { takeFound(true); });
@@ -1003,12 +1849,13 @@ permalink: /games/pet-shop-3d/
     var resting = p.restUntil && p.restUntil > Date.now();
     var el = document.createElement('div');
     el.className = 'pw-pet' + (sale ? ' forsale' : ' can-pick') + (picked.indexOf(p.id) > -1 ? ' picked' : '');
-    el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + colorOf(p.color).hex + '">' + emoji(p) + '</div>' +
+    el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + lookOf(p).hex + '">' + emoji(p) + '</div>' +
       '<div class="pw-name"></div><div class="pw-info"></div>' +
       (p.baby ? '<span class="pw-tag">Baby</span> ' : '') + (resting && !sale ? '<span class="pw-tag rest">Resting</span>' : '') +
       '<div class="pw-petbtns"></div>';
     el.querySelector('.pw-name').textContent = p.name;
-    el.querySelector('.pw-info').textContent = p.color + ' ' + p.breed + ' ' + kind(p);
+    el.querySelector('.pw-info').textContent = describe(p);
+    var homeTag = document.createElement('div'); homeTag.className = 'pw-home-tag'; homeTag.textContent = sale && SPECIES[p.type] && SPECIES[p.type].home === 'aquarium' ? '🐠 Waiting in the Aquarium' : (sale ? '' : homeLabel(p)); if (homeTag.textContent) el.querySelector('.pw-info').after(homeTag);
     var btns = el.querySelector('.pw-petbtns');
     function addBtn(label, fn, disabled) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn'; b.textContent = label; b.disabled = !!disabled; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); btns.appendChild(b); }
     addBtn('✏️ Rename', function () { openRename(p); });
@@ -1039,10 +1886,10 @@ permalink: /games/pet-shop-3d/
     var i = picked.indexOf(p.id);
     if (i > -1) { picked.splice(i, 1); renderShop(); return; }
     if (p.restUntil && p.restUntil > Date.now()) { shopMsg(p.name + ' is resting right now. Try again in a little while!'); return; }
-    if (picked.length === 1 && byId(picked[0]).type !== p.type) { shopMsg('Pick two pets of the same kind: two cats or two dogs.'); return; }
+    if (picked.length === 1 && byId(picked[0]).type !== p.type) { shopMsg('Pick two of the same animal, like two cats or two lions.'); return; }
     if (picked.length === 2) picked.shift();
     picked.push(p.id);
-    shopMsg(picked.length === 2 ? 'Ready! Press Breed to welcome a baby.' : 'Now pick another ' + p.type + '.');
+    shopMsg(picked.length === 2 ? 'Ready! Press Breed to welcome a baby.' : 'Now pick another ' + animalWord(p) + '.');
     renderShop();
   }
   $('pw-breed').addEventListener('click', function () {
@@ -1051,9 +1898,10 @@ permalink: /games/pet-shop-3d/
     if (!a || !b || a.type !== b.type) return;
     if (homePets().length >= state.capacity) { shopMsg('Your shop is full! Put a pet up for adoption or make your shop bigger.'); return; }
     var breedName;
-    if (a.breed === b.breed) breedName = a.breed;
+    if (!isPet(a.type)) breedName = a.breed;
+    else if (a.breed === b.breed) breedName = a.breed;
     else { var r = Math.random(); breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix'; }
-    var color = Math.random() < 0.15 ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
+    var color = Math.random() < 0.15 ? (isPet(a.type) ? pick(COLORS).name : pick(SPECIES[a.type].looks)[0]) : (Math.random() < 0.5 ? a.color : b.color);
     var baby = { id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true };
     state.pets.push(baby); a.restUntil = b.restUntil = Date.now() + REST_MS; picked = []; save();
     shopMsg('💞 ' + a.name + ' and ' + b.name + ' welcomed a baby ' + kind(baby) + ' named ' + baby.name + '! Tap ✏️ Rename to pick a new name.');
@@ -1063,7 +1911,7 @@ permalink: /games/pet-shop-3d/
     var p = byId(id); if (!p) return;
     if (salePets().length >= SALE_CAP) { shopMsg('The For Adoption pen is full!'); return; }
     p.forSale = true; save(); syncPens();
-    shopMsg('📋 ' + p.name + ' moved to the For Adoption pen. Families will send requests!');
+    shopMsg('📋 ' + p.name + (SPECIES[p.type] && SPECIES[p.type].home === 'aquarium' ? ' is now up for adoption in the Aquarium.' : ' moved to the For Adoption pen.') + ' Families will send requests!');
     renderShop();
   }
   function bringBack(id) {
@@ -1087,7 +1935,7 @@ permalink: /games/pet-shop-3d/
     var list = salePets(); if (!list.length) return;
     var p = pick(list), offer = value(p) + Math.floor(rand(0, 9)), fam = pick(FAMILIES);
     request = { petId: p.id, offer: offer, family: fam, expires: Date.now() + 30000 };
-    var face = $('pw-req-face'); face.style.background = colorOf(p.color).hex; face.textContent = emoji(p);
+    var face = $('pw-req-face'); face.style.background = lookOf(p).hex; face.textContent = emoji(p);
     $('pw-req-text').textContent = 'The ' + fam + ' family would love to adopt ' + p.name + ' the ' + p.breed + '!';
     $('pw-req-yes').textContent = '✅ Yes (🪙 ' + offer + ')';
     $('pw-req').hidden = false;
@@ -1129,10 +1977,12 @@ permalink: /games/pet-shop-3d/
     wild.forEach(function (wp) { if (wp !== meeting) wander(wp, dt, t); });
     Object.keys(penPets).forEach(function (id) { wander(penPets[id], dt, t); });
     f2.position.y = 0.85 + Math.sin(t * 2) * 0.03;
-    if (t - lastCull > 0.25) {   // hide things hidden in the fog so the game stays smooth
+    if (t - lastCull > 0.15) {   // hide things hidden in the fog so the game stays smooth
       lastCull = t; var cx = camera.position.x, cz = camera.position.z;
       for (var q = 0; q < trees.length; q++) { var o = trees[q]; o.visible = Math.abs(o.position.x - cx) < 100 && Math.abs(o.position.z - cz) < 100; }
       wild.forEach(function (wp) { wp.mesh.visible = wp.mesh.position.distanceTo(camera.position) < 100; });
+      BIOMES.forEach(function (b) { b.group.visible = rectDist(cx, cz, b) < 115; });
+      updateSeeThrough(player.position.x, player.position.z);
       Object.keys(penPets).forEach(function (id) { var m = penPets[id].mesh; m.visible = m.position.distanceTo(camera.position) < 100; });
     }
     if (started) {
@@ -1144,6 +1994,8 @@ permalink: /games/pet-shop-3d/
     camPos.lerp(tmp, camPos.lengthSq() ? Math.min(1, dt * 5) : 1);
     camera.position.copy(camPos); camera.lookAt(player.position.x, 1.5, player.position.z);
     updatePrompt();
+    if (started) checkWhere();
+    scene.background.lerp(skyTarget, 0.03); scene.fog.color.copy(scene.background);
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
