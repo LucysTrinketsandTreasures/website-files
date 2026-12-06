@@ -16,7 +16,7 @@ permalink: /games/pet-shop-3d/
       <span class="pw-stat pw-stat2" id="pw-count" title="Pets in your shop">🏠 0 / 6</span>
       <span class="pw-stat pw-stat3" id="pw-sale" title="Pets up for adoption">📋 0 / 6</span>
       <button class="pw-hbtn" id="pw-custom-btn" type="button" title="Customize">🎨 <span class="pw-hide-sm">Customize</span></button>
-      <button class="pw-hbtn" id="pw-newgame-btn" type="button" title="New game">✨ <span class="pw-hide-sm">New game</span></button>
+      <button class="pw-hbtn" id="pw-games-btn" type="button" title="Saved games">📂 <span class="pw-hide-sm">Games</span></button>
       <button class="pw-hbtn" id="pw-full-btn" type="button" title="Full screen">⛶ <span class="pw-hide-sm" id="pw-full-label">Full screen</span></button>
       <span class="pw-help">Move: <b>WASD</b> / <b>arrows</b> · Talk/enter: <b>E</b></span>
     </div>
@@ -98,7 +98,7 @@ permalink: /games/pet-shop-3d/
         <h3 class="pw-h3" id="pw-sale-h"></h3>
         <p class="pw-small">These pets wait in the For Adoption pen. Families will send you requests to adopt them!</p>
         <div class="pw-grid" id="pw-salepets"></div>
-        <button class="pw-btn pw-small-btn" id="pw-reset" type="button">Start over</button>
+        <button class="pw-btn pw-small-btn" id="pw-reset" type="button">📂 Saved games</button>
       </div>
     </div>
 
@@ -117,14 +117,22 @@ permalink: /games/pet-shop-3d/
       </div>
     </div>
 
-    <div class="pw-modal" id="pw-confirm" hidden>
-      <div class="pw-card">
-        <div class="pw-big">✨</div>
-        <h2>Start a new game?</h2>
-        <p>Your pets, coins and customizing will be erased. This can't be undone.</p>
+    <div class="pw-modal" id="pw-games" hidden>
+      <div class="pw-card pw-gamescard">
+        <h2>Your games</h2>
+        <p class="pw-small">Every game is saved on this device. Load one, or start a new one. Your other games stay safe!</p>
+        <div id="pw-slotlist"></div>
+        <div class="pw-delbox" id="pw-del-confirm" hidden>
+          <p id="pw-del-text"></p>
+          <div class="pw-actions">
+            <button class="pw-btn pw-small-btn" id="pw-del-yes" type="button">🗑 Yes, delete it</button>
+            <button class="pw-btn pw-main pw-small-btn" id="pw-del-no" type="button">Keep it</button>
+          </div>
+        </div>
+        <p class="pw-small" id="pw-games-max" hidden>You have the most games allowed. Delete one to start another.</p>
         <div class="pw-actions">
-          <button class="pw-btn" id="pw-confirm-yes" type="button">Yes, start new</button>
-          <button class="pw-btn pw-main" id="pw-confirm-no" type="button">Keep my game</button>
+          <button class="pw-btn pw-main" id="pw-games-new" type="button">✨ New game</button>
+          <button class="pw-btn" id="pw-games-close" type="button">Close</button>
         </div>
       </div>
     </div>
@@ -227,7 +235,16 @@ permalink: /games/pet-shop-3d/
   .pw-petbtns .pw-btn { font-size: .75rem; padding: 4px 8px; }
   .pw-nogl { padding: 40px 20px; }
   .pw-savebox { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #fff4f9; font-weight: 600; }
-  #pw-confirm { z-index: 6; }
+  .pw-gamescard { max-width: 480px; }
+  .pw-slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(74,63,79,.08); text-align: left; }
+  .pw-slot.here { background: #f0fff4; }
+  .pw-slot-info { display: flex; flex-direction: column; min-width: 0; }
+  .pw-slot-info b { overflow-wrap: anywhere; }
+  .pw-slot-info span { font-size: .88rem; }
+  .pw-slot-info small { color: var(--ink-soft); font-size: .75rem; }
+  .pw-slot-btns { display: flex; gap: 6px; align-items: center; flex: none; }
+  .pw-delbox { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: #fff0f4; }
+  .pw-delbox p { margin: 0; font-weight: 600; }
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -257,7 +274,9 @@ permalink: /games/pet-shop-3d/
   var REST_MS = 20000, SALE_CAP = 6, NAME_MAX = 12;
   var KEY = 'petShopAdventure.v1';
 
-  var state = load() || fresh();
+  var SAVES_KEY = 'petShopWorld.saves.v1', MAX_SLOTS = 6;
+  var saves = loadSaves();
+  var state = saves.active ? saves.slots[saves.active].state : fresh();
   fillDefaults();
   var picked = [];
   function fresh() { return { coins: 20, capacity: 6, nextId: 1, pets: [] }; }
@@ -268,7 +287,24 @@ permalink: /games/pet-shop-3d/
     var st = state.store; st.name = st.name || 'Pet Shop'; st.wall = st.wall || SWATCHES.wall[0]; st.roof = st.roof || SWATCHES.roof[0];
   }
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); return s && s.pets ? s : null; } catch (e) { return null; } }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  // All games live in SAVES_KEY. The game being played is also kept in KEY, so Pet Shop Adventure (2D) shares it.
+  function loadSaves() {
+    var s = null; try { s = JSON.parse(localStorage.getItem(SAVES_KEY)); } catch (e) {}
+    if (!s || !s.slots) s = { active: null, next: 1, slots: {} };
+    var cur = load();
+    if (cur) {
+      if (!s.active || !s.slots[s.active]) { s.active = String(s.next++); }
+      s.slots[s.active] = { state: cur, savedAt: (s.slots[s.active] && s.slots[s.active].savedAt) || Date.now() };
+    }
+    return s;
+  }
+  function writeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); } catch (e) {} }
+  function save() {
+    if (!saves.active) saves.active = String(saves.next++);
+    saves.slots[saves.active] = { state: state, savedAt: Date.now() };
+    writeSaves();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
   function rand(a, b) { return a + Math.random() * (b - a); }
   function $(id) { return document.getElementById(id); }
@@ -724,35 +760,84 @@ permalink: /games/pet-shop-3d/
     nextReqAt = Date.now() + rand(12000, 20000);
     toast(msg || 'Head north (up) into the forest to find pets!');
   }
-  function hasProgress() { return state.pets.length > 0 || state.coins !== 20 || state.capacity !== 6 || !!state.profile.name || state.store.name !== 'Pet Shop'; }
+  function hasProgress(s) { s = s || state; return s.pets.length > 0 || s.coins !== 20 || s.capacity !== 6 || !!(s.profile && s.profile.name) || !!(s.store && s.store.name && s.store.name !== 'Pet Shop'); }
+  function slotIds() { return Object.keys(saves.slots).sort(function (a, b) { return saves.slots[b].savedAt - saves.slots[a].savedAt; }); }
+  function slotSummary(s) { var n = s.pets.length; return '🪙 ' + s.coins + ' · 🐾 ' + n + (n === 1 ? ' pet' : ' pets'); }
+  function slotTitle(s, id) { var shop = s.store && s.store.name ? s.store.name : 'Pet Shop'; return '🎮 Game ' + id + ': ' + shop + (s.profile && s.profile.name ? ' · ' + s.profile.name : ''); }
   function setupStart() {
-    var saved = hasProgress();
+    var saved = slotIds().length > 0 && (slotIds().length > 1 || hasProgress());
     $('pw-start-fresh').hidden = saved; $('pw-start-saved').hidden = !saved;
     if (saved) {
-      var n = state.pets.length;
-      $('pw-save-sum').textContent = 'Welcome back' + (state.profile.name ? ', ' + state.profile.name : '') + '! Saved game: 🪙 ' + state.coins + ' · 🐾 ' + n + (n === 1 ? ' pet' : ' pets');
+      var n = slotIds().length;
+      $('pw-save-sum').textContent = 'Welcome back' + (state.profile.name ? ', ' + state.profile.name : '') + '! You have ' + n + ' saved ' + (n === 1 ? 'game' : 'games') + '.';
     }
   }
-  $('pw-play').addEventListener('click', function () { startGame(); });
-  $('pw-load').addEventListener('click', function () { startGame('📂 Welcome back! Your pets missed you.'); });
-  var confirmFrom = null;
-  function askNewGame(from) { confirmFrom = from; paused = true; keys = {}; $('pw-shop').hidden = true; $('pw-confirm').hidden = false; $('pw-confirm-no').focus(); }
-  function newGame() {
-    state = fresh(); fillDefaults(); picked = []; clearRequest(); save(); syncPens(); applyLook(); hud();
+  function resetWorld() {
+    picked = []; clearRequest(); syncPens(); applyLook(); hud();
     wild.forEach(function (w) { w.data.name = newName(); });
     player.position.set(0, 0, 14);
   }
-  $('pw-new').addEventListener('click', function () { askNewGame('start'); });
-  $('pw-newgame-btn').addEventListener('click', function () { if (!anyModalOpen()) askNewGame(started ? 'game' : 'start'); });
-  $('pw-confirm-yes').addEventListener('click', function () {
-    $('pw-confirm').hidden = true; newGame();
-    if (started) { paused = false; toast('✨ A brand new pet shop! Head north to find pets.'); }
-    else startGame('✨ A brand new pet shop! Head north to find pets.');
+  function newGame() {   // the current game stays saved in its own slot
+    if (saves.active) save();
+    state = fresh(); fillDefaults(); saves.active = String(saves.next++); save(); resetWorld();
+  }
+  function loadSlot(id) {
+    if (!saves.slots[id]) return;
+    if (saves.active && saves.active !== id) save();
+    saves.active = id; state = saves.slots[id].state; fillDefaults(); save(); resetWorld();
+  }
+  var gamesFrom = null, deleting = null;
+  function openGames(from) {
+    gamesFrom = from; paused = true; keys = {}; deleting = null;
+    $('pw-shop').hidden = true; $('pw-del-confirm').hidden = true; renderGames(); $('pw-games').hidden = false;
+  }
+  function renderGames() {
+    var list = $('pw-slotlist'); list.innerHTML = '';
+    var ids = slotIds();
+    $('pw-games-new').disabled = ids.length >= MAX_SLOTS;
+    $('pw-games-max').hidden = ids.length < MAX_SLOTS;
+    ids.forEach(function (id) {
+      var slot = saves.slots[id], s = slot.state, here = id === saves.active && started;
+      var row = document.createElement('div'); row.className = 'pw-slot' + (here ? ' here' : '');
+      row.innerHTML = '<div class="pw-slot-info"><b></b><span></span><small></small></div><div class="pw-slot-btns"></div>';
+      row.querySelector('b').textContent = slotTitle(s, id);
+      row.querySelector('span').textContent = slotSummary(s);
+      row.querySelector('small').textContent = 'Last played ' + new Date(slot.savedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      var btns = row.querySelector('.pw-slot-btns');
+      if (here) { var tag = document.createElement('span'); tag.className = 'pw-tag'; tag.textContent = 'Playing now'; btns.appendChild(tag); }
+      else {
+        var lb = document.createElement('button'); lb.type = 'button'; lb.className = 'pw-btn pw-main pw-small-btn'; lb.textContent = '📂 Load';
+        lb.addEventListener('click', function () { loadSlot(id); $('pw-games').hidden = true; if (started) { paused = false; toast('📂 Loaded ' + state.store.name + '!'); } else startGame('📂 Welcome back! Your pets missed you.'); });
+        btns.appendChild(lb);
+        if (id !== saves.active) {
+          var db = document.createElement('button'); db.type = 'button'; db.className = 'pw-btn pw-small-btn'; db.textContent = '🗑'; db.title = 'Delete this game'; db.setAttribute('aria-label', 'Delete this game');
+          db.addEventListener('click', function () { deleting = id; $('pw-del-text').textContent = 'Delete "' + slotTitle(s, id) + '"? Its pets and coins will be gone for good.'; $('pw-del-confirm').hidden = false; });
+          btns.appendChild(db);
+        }
+      }
+      list.appendChild(row);
+    });
+  }
+  $('pw-del-yes').addEventListener('click', function () { if (deleting && deleting !== saves.active) { delete saves.slots[deleting]; writeSaves(); } deleting = null; $('pw-del-confirm').hidden = true; renderGames(); setupStart(); });
+  $('pw-del-no').addEventListener('click', function () { deleting = null; $('pw-del-confirm').hidden = true; });
+  $('pw-games-new').addEventListener('click', function () {
+    newGame(); $('pw-games').hidden = true;
+    var msg = '✨ New game started! Your other games are saved in 📂 Games.';
+    if (started) { paused = false; toast(msg); } else startGame(msg);
   });
-  $('pw-confirm-no').addEventListener('click', function () {
-    $('pw-confirm').hidden = true;
-    if (confirmFrom === 'shop') $('pw-shop').hidden = false; else if (started) paused = false;
+  $('pw-games-close').addEventListener('click', function () {
+    $('pw-games').hidden = true;
+    if (gamesFrom === 'shop') { $('pw-shop').hidden = false; renderShop(); } else if (started) paused = false;
   });
+  $('pw-play').addEventListener('click', function () { startGame(); });
+  $('pw-load').addEventListener('click', function () {
+    if (slotIds().length > 1) openGames('start'); else startGame('📂 Welcome back! Your pets missed you.');
+  });
+  $('pw-new').addEventListener('click', function () {
+    if (slotIds().length >= MAX_SLOTS) { openGames('start'); return; }
+    newGame(); startGame('✨ New game started! Your other games are saved in 📂 Games.');
+  });
+  $('pw-games-btn').addEventListener('click', function () { if (!anyModalOpen()) openGames(started ? 'game' : 'start'); });
   $('pw-prompt').addEventListener('click', function () { interact(); });
 
   /* ---------- Full screen ---------- */
@@ -807,7 +892,7 @@ permalink: /games/pet-shop-3d/
     el.textContent = n.kind === 'pet' ? '💬 Say hi to ' + n.pet.data.name + ' (E)' : '🚪 Enter ' + (state.store.name === 'Pet Shop' ? 'your Pet Shop' : state.store.name) + ' (E)';
   }
   function interact() { if (!current) return; if (current.kind === 'pet') openFound(current.pet); else openShop(); }
-  var MODALS = ['pw-found', 'pw-shop', 'pw-rename', 'pw-custom', 'pw-confirm'];
+  var MODALS = ['pw-found', 'pw-shop', 'pw-rename', 'pw-custom', 'pw-games'];
   function anyModalOpen() { return MODALS.some(function (id) { return !$(id).hidden; }); }
   function closeModals() { MODALS.forEach(function (id) { $(id).hidden = true; }); meeting = null; renaming = null; if (started) paused = false; }
 
@@ -985,7 +1070,7 @@ permalink: /games/pet-shop-3d/
     shopMsg('🔨 Your shop got bigger! It now has room for ' + state.capacity + ' pets.'); renderShop();
   });
   $('pw-leave').addEventListener('click', closeModals);
-  $('pw-reset').addEventListener('click', function () { askNewGame('shop'); });
+  $('pw-reset').addEventListener('click', function () { openGames('shop'); });
 
   /* ---------- Adoption requests (arrive anywhere, even in the forest) ---------- */
   var request = null, nextReqAt = Infinity;
