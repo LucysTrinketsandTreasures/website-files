@@ -91,7 +91,7 @@ permalink: /games/pet-shop-3d/
     <div class="pw-modal" id="pw-shop" hidden>
       <div class="pw-card pw-shopcard">
         <h2 id="pw-shop-title">Your Pet Shop</h2>
-        <p class="pw-small">Tap two animals of the same kind (like two cats or two tigers), then press <b>Breed</b> to welcome a baby!</p>
+        <p class="pw-small">Tap a <b>boy</b> and a <b>girl</b> of the same kind (like two cats or two tigers), then press <b>Breed</b> to welcome a baby!</p>
         <div class="pw-actions">
           <button class="pw-btn pw-main" id="pw-breed" type="button" disabled>💞 Breed</button>
           <button class="pw-btn" id="pw-upgrade" type="button"></button>
@@ -315,8 +315,15 @@ permalink: /games/pet-shop-3d/
   function ensureGender(p) { if (p.gender !== 'boy' && p.gender !== 'girl') p.gender = Math.random() < 0.5 ? 'boy' : 'girl'; return p; }
   function genderBg(p) { ensureGender(p); return p.gender === 'girl' ? '#ffcfe4' : '#c7e4ff'; }
   function genderTag(p) { ensureGender(p); return '<span class="pw-gtag ' + p.gender + '">' + (p.gender === 'girl' ? '♀ Girl' : '♂ Boy') + '</span>'; }
+  // Babies grow into adults after a while (and then stay adults)
+  var GROW_MS = 5 * 60 * 1000;
+  function startClocks(p) { if (p.baby && !p.bornAt) p.bornAt = Date.now(); }
+  function growLeft(p) { return Math.max(1, Math.ceil((p.bornAt + GROW_MS - Date.now()) / 60000)); }
+  function babyTag(cls, p) { return '<span class="' + cls + '">Baby · grows up in ' + growLeft(p) + ' min</span> '; }
+  function growUp() { var grew = []; state.pets.forEach(function (p) { startClocks(p); if (p.baby && Date.now() - p.bornAt >= GROW_MS) { p.baby = false; delete p.bornAt; grew.push(p); } }); return grew; }
   function fillDefaults() {
     state.pets.forEach(ensureGender);
+    state.pets.forEach(startClocks);
     state.profile = state.profile || {};
     var pr = state.profile; pr.name = pr.name || ''; pr.shirt = pr.shirt || SWATCHES.shirt[0]; pr.hair = pr.hair || SWATCHES.hair[0]; pr.skin = pr.skin || SWATCHES.skin[1];
     state.store = state.store || {};
@@ -1473,6 +1480,15 @@ permalink: /games/pet-shop-3d/
     entry.mesh.position.set(rand(area.x1, area.x2), 0, rand(area.z1, area.z2));
   }
   var penPets = {};
+  setInterval(function () {
+    var grew = growUp(); if (!grew.length) return;
+    save();
+    grew.forEach(function (p) { var e = penPets[p.id]; if (e) { scene.remove(e.mesh); delete penPets[p.id]; } });
+    syncPens();
+    if (!$('pw-shop').hidden) renderShop();
+    toast('🎉 ' + grew.map(function (p) { return p.name; }).join(' and ') + (grew.length > 1 ? ' grew up!' : ' grew up into ' + an(kind(grew[0])) + '!'));
+  }, 3000);
+
   /* ---------- Riding ---------- */
   // speed: how fast you go while riding. fly: lifts off the ground a little.
   // big: how much bigger the animal grows while you ride it, so you fit on its back
@@ -1926,7 +1942,7 @@ permalink: /games/pet-shop-3d/
     el.className = 'pw-pet' + (sale ? ' forsale' : ' can-pick') + (picked.indexOf(p.id) > -1 ? ' picked' : '');
     el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + genderBg(p) + '">' + emoji(p) + '</div>' + genderTag(p) +
       '<div class="pw-name"></div><div class="pw-info"></div>' +
-      (p.baby ? '<span class="pw-tag">Baby</span> ' : '') + (resting && !sale ? '<span class="pw-tag rest">Resting</span>' : '') +
+      (p.baby ? babyTag('pw-tag', p) : '') + (resting && !sale ? '<span class="pw-tag rest">Resting</span>' : '') +
       '<div class="pw-petbtns"></div>';
     el.querySelector('.pw-name').textContent = p.name;
     el.querySelector('.pw-info').textContent = describe(p);
@@ -1964,6 +1980,7 @@ permalink: /games/pet-shop-3d/
     if (p.baby) { shopMsg(p.name + ' is still a baby! Only grown-ups can breed.'); return; }
     if (p.restUntil && p.restUntil > Date.now()) { shopMsg(p.name + ' is resting right now. Try again in a little while!'); return; }
     if (picked.length === 1 && byId(picked[0]).type !== p.type) { shopMsg('Pick two of the same animal, like two cats or two lions.'); return; }
+    if (picked.length === 1 && ensureGender(byId(picked[0])).gender === ensureGender(p).gender) { shopMsg('Pick a boy and a girl to welcome a baby!'); return; }
     if (picked.length === 2) picked.shift();
     picked.push(p.id);
     shopMsg(picked.length === 2 ? 'Ready! Press Breed to welcome a baby.' : 'Now pick another ' + animalWord(p) + '.');
@@ -1972,14 +1989,14 @@ permalink: /games/pet-shop-3d/
   $('pw-breed').addEventListener('click', function () {
     if (picked.length !== 2) return;
     var a = byId(picked[0]), b = byId(picked[1]);
-    if (!a || !b || a.type !== b.type || a.baby || b.baby) return;
+    if (!a || !b || a.type !== b.type || a.baby || b.baby || a.gender === b.gender) return;
     if (homePets().length >= state.capacity) { shopMsg('Your shop is full! Put a pet up for adoption or make your shop bigger.'); return; }
     var breedName;
     if (!isPet(a.type)) breedName = a.breed;
     else if (a.breed === b.breed) breedName = a.breed;
     else { var r = Math.random(); breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix'; }
     var color = Math.random() < 0.15 ? (isPet(a.type) ? pick(COLORS).name : pick(SPECIES[a.type].looks)[0]) : (Math.random() < 0.5 ? a.color : b.color);
-    var baby = ensureGender({ id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true });
+    var baby = ensureGender({ id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true, bornAt: Date.now() });
     state.pets.push(baby); a.restUntil = b.restUntil = Date.now() + REST_MS; picked = []; save();
     shopMsg('💞 ' + a.name + ' and ' + b.name + ' welcomed a baby ' + kind(baby) + ' named ' + baby.name + '! Tap ✏️ Rename to pick a new name.');
     syncPens(); renderShop();

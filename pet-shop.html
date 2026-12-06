@@ -28,7 +28,7 @@ permalink: /games/pet-shop/
     </div>
 
     <h2 class="ps-h2">Your Pets</h2>
-    <p class="ps-hint">Tap two pets of the same kind (two cats or two dogs), then press <b>Breed</b> to welcome a baby!</p>
+    <p class="ps-hint">Tap a <b>boy</b> and a <b>girl</b> of the same kind (like two cats), then press <b>Breed</b> to welcome a baby!</p>
     <div class="ps-actions">
       <button class="ps-btn ps-main" id="ps-breed" type="button" disabled>💞 Breed</button>
       <button class="ps-btn" id="ps-upgrade" type="button">🔨 Make shop bigger</button>
@@ -132,7 +132,14 @@ permalink: /games/pet-shop/
   function ensureGender(p) { if (p.gender !== 'boy' && p.gender !== 'girl') p.gender = Math.random() < 0.5 ? 'boy' : 'girl'; return p; }
   function genderBg(p) { ensureGender(p); return p.gender === 'girl' ? '#ffcfe4' : '#c7e4ff'; }
   function genderTag(p) { ensureGender(p); return '<span class="ps-gtag ' + p.gender + '">' + (p.gender === 'girl' ? '♀ Girl' : '♂ Boy') + '</span>'; }
+  // Babies grow into adults after a while (and then stay adults)
+  var GROW_MS = 5 * 60 * 1000;
+  function startClocks(p) { if (p.baby && !p.bornAt) p.bornAt = Date.now(); }
+  function growLeft(p) { return Math.max(1, Math.ceil((p.bornAt + GROW_MS - Date.now()) / 60000)); }
+  function babyTag(cls, p) { return '<span class="' + cls + '">Baby · grows up in ' + growLeft(p) + ' min</span> '; }
+  function growUp() { var grew = []; state.pets.forEach(function (p) { startClocks(p); if (p.baby && Date.now() - p.bornAt >= GROW_MS) { p.baby = false; delete p.bornAt; grew.push(p); } }); return grew; }
   state.pets.forEach(ensureGender);
+  state.pets.forEach(startClocks);
   var found = null;
   var picked = [];
 
@@ -197,7 +204,7 @@ permalink: /games/pet-shop/
       '<div class="ps-face' + (p.baby ? ' baby' : '') + '" style="background:' + genderBg(p) + '">' + emoji(p) + '</div>' + genderTag(p) +
       '<div class="ps-name"></div>' +
       '<div class="ps-info"></div>' +
-      (p.baby ? '<span class="ps-tag">Baby</span> ' : '') +
+      (p.baby ? babyTag('ps-tag', p) : '') +
       (resting ? '<span class="ps-tag rest">Resting</span>' : '') +
       '<div><button class="ps-btn ps-sell" type="button">🏡 Find a home (🪙 ' + value(p) + ')</button></div>';
     el.querySelector('.ps-name').textContent = p.name;
@@ -225,6 +232,7 @@ permalink: /games/pet-shop/
     if (picked.length === 1) {
       var first = byId(picked[0]);
       if (first.type !== p.type) { say('Pick two of the same animal, like two cats or two lions.'); return; }
+      if (ensureGender(first).gender === ensureGender(p).gender) { say('Pick a boy and a girl to welcome a baby!'); return; }
     }
     if (picked.length === 2) picked.shift();
     picked.push(p.id);
@@ -237,7 +245,7 @@ permalink: /games/pet-shop/
   function breed() {
     if (picked.length !== 2) return;
     var a = byId(picked[0]), b = byId(picked[1]);
-    if (!a || !b || a.type !== b.type || a.baby || b.baby) return;
+    if (!a || !b || a.type !== b.type || a.baby || b.baby || a.gender === b.gender) return;
     if (state.pets.length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
     var breedName;
     if (isWorldAnimal(a) || a.breed === b.breed) breedName = a.breed;
@@ -246,7 +254,7 @@ permalink: /games/pet-shop/
       breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix';
     }
     var color = Math.random() < 0.15 && !isWorldAnimal(a) ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
-    var baby = ensureGender({ id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true });
+    var baby = ensureGender({ id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true, bornAt: Date.now() });
     state.pets.push(baby);
     a.restUntil = b.restUntil = Date.now() + REST_MS;
     picked = [];
@@ -345,6 +353,7 @@ permalink: /games/pet-shop/
     say('A brand new pet shop! Head to the forest to find pets.');
     show('city');
   });
+  setInterval(function () { var grew = growUp(); if (grew.length) { save(); renderPets(); say('🎉 ' + grew.map(function (p) { return p.name; }).join(' and ') + ' grew up!'); } }, 3000);
   setInterval(function () { if (!$('ps-city').hidden && !document.querySelector('.ps-pet:focus')) renderPets(); }, 5000);
 
   show('city');
