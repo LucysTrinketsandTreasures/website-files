@@ -17,6 +17,7 @@ permalink: /games/pet-shop-3d/
       <span class="pw-stat pw-stat3" id="pw-sale" title="Pets up for adoption">📋 0 / 6</span>
       <span class="pw-stat pw-stat4" id="pw-where">📍 Town</span>
       <button class="pw-hbtn pw-ridebtn" id="pw-dismount-btn" type="button" title="Get off (R)" hidden>🛑 <span id="pw-dismount-label">Get off</span></button>
+      <button class="pw-hbtn" id="pw-mypets-btn" type="button" title="See your pets (P)">🐾 <span class="pw-hide-sm">My Pets</span></button>
       <button class="pw-hbtn" id="pw-shopjump-btn" type="button" title="Back to the pet shop (H)">🏪 <span class="pw-hide-sm">Shop</span></button>
       <button class="pw-hbtn" id="pw-biomejump-btn" type="button" title="Back to the start of this place (B)">↩️ <span class="pw-hide-sm">Start of area</span></button>
       <button class="pw-hbtn" id="pw-travel-btn" type="button" title="Travel">🗺️ <span class="pw-hide-sm">Travel</span></button>
@@ -1972,7 +1973,14 @@ permalink: /games/pet-shop-3d/
   function byId(id) { for (var i = 0; i < state.pets.length; i++) if (state.pets[i].id === id) return state.pets[i]; return null; }
   function shopMsg(t) { $('pw-shopmsg').textContent = t; }
   function upgradeCost() { return 40 + (state.capacity - 6) * 20; }
-  function openShop() { paused = true; keys = {}; picked = []; shopMsg('Welcome to ' + (state.store.name === 'Pet Shop' ? 'your pet shop' : state.store.name) + '!'); renderShop(); $('pw-shop').hidden = false; $('pw-leave').focus(); }
+  function openShop(away) {
+    paused = true; keys = {}; picked = [];
+    shopMsg(away ? '🐾 Here are all your animals!' : 'Welcome to ' + (state.store.name === 'Pet Shop' ? 'your pet shop' : state.store.name) + '!');
+    $('pw-leave').textContent = away ? '✖ Close' : '🚪 Leave shop';
+    renderShop(); $('pw-shop').hidden = false; $('pw-leave').focus();
+  }
+  $('pw-mypets-btn').addEventListener('click', function () { if (started && !anyModalOpen()) openShop(true); });
+  window.addEventListener('keydown', function (e) { if (e.code === 'KeyP' && started && !paused && !typing(e) && !anyModalOpen()) openShop(true); });
   function petCard(p, sale) {
     var resting = p.restUntil && p.restUntil > Date.now();
     var el = document.createElement('div');
