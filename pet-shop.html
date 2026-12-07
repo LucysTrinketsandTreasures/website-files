@@ -156,7 +156,7 @@ permalink: /games/pet-shop/
   function say(text) { $('ps-msg').textContent = text; }
   function colorHex(name) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i].name === name) return COLORS[i].hex; return '#eee'; }
   // Animals from Pet Shop World 3D share this save, so show them properly here too
-  var WORLD_ANIMALS = { tiger: '🐯', lion: '🦁', cheetah: '🐆', zebra: '🦓', elephant: '🐘', giraffe: '🦒', rhino: '🦏', camel: '🐫', gorilla: '🦍', monkey: '🐒', sloth: '🦥', snake: '🐍', lizard: '🦎', parrot: '🦜', frog: '🐸', shark: '🦈', fish: '🐟', crab: '🦀', jellyfish: '🪼', scorpion: '🦂', spider: '🕷️', butterfly: '🦋', caterpillar: '🐛', bee: '🐝', swan: '🦢', duck: '🦆', goose: '🪿', peacock: '🦚', polarbear: '🐻‍❄️', wolf: '🐺', bunny: '🐰', penguin: '🐧', dragon: '🐉', dinosaur: '🦕', phoenix: '🔥' };
+  var WORLD_ANIMALS = { tiger: '🐯', lion: '🦁', cheetah: '🐆', zebra: '🦓', elephant: '🐘', giraffe: '🦒', rhino: '🦏', fox: '🦊', deer: '🦌', turtle: '🐢', camel: '🐫', gorilla: '🦍', monkey: '🐒', sloth: '🦥', snake: '🐍', lizard: '🦎', parrot: '🦜', frog: '🐸', shark: '🦈', fish: '🐟', crab: '🦀', jellyfish: '🪼', scorpion: '🦂', spider: '🕷️', butterfly: '🦋', caterpillar: '🐛', bee: '🐝', swan: '🦢', duck: '🦆', goose: '🪿', peacock: '🦚', polarbear: '🐻‍❄️', wolf: '🐺', bunny: '🐰', penguin: '🐧', dragon: '🐉', dinosaur: '🦕', phoenix: '🔥' };
   // Shop lists are sorted A to Z by kind of animal, then by name
   function kindName(p) { return p.type === 'cat' ? 'Cat' : p.type === 'dog' ? 'Dog' : String(p.breed); }
   function sortPets(list) { return list.slice().sort(function (a, b) { return kindName(a).localeCompare(kindName(b)) || String(a.name).localeCompare(String(b.name)); }); }

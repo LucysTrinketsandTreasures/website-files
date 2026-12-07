@@ -575,16 +575,16 @@ permalink: /games/pet-shop-3d/
   var BIOMES = [
     { key: 'arctic', name: 'Arctic', emoji: '❄️', x1: -70, x2: 70, z1: -210, z2: -70, sky: 0xe2eff8, entry: { x: 0, z: -80 }, count: 7, spawn: ['polarbear', 'wolf', 'bunny', 'penguin'], hello: '❄️ Brrr! Welcome to the Arctic!' },
     { key: 'mystical', name: 'Mystical Land', emoji: '✨', x1: -210, x2: -70, z1: -210, z2: -70, sky: 0xdac8f4, entry: { x: -140, z: -80 }, count: 6, spawn: ['dragon', 'dragon', 'dinosaur', 'dinosaur', 'phoenix'], hello: '✨ Welcome to the Mystical Land!' },
-    { key: 'meadow', name: 'Wild Meadow', emoji: '🚧', x1: 70, x2: 210, z1: -210, z2: -70, sky: 0xc9ecff, entry: { x: 140, z: -80 }, count: 0, spawn: [], soon: true, hello: '🚧 The Wild Meadow is coming soon!' },
     { key: 'jungle', name: 'Jungle', emoji: '🌴', x1: -210, x2: -70, z1: -70, z2: 70, sky: 0xc2e8cc, entry: { x: -80, z: 32 }, count: 9, spawn: ['tiger', 'snake', 'lizard', 'parrot', 'gorilla', 'monkey', 'frog', 'sloth'], hello: '🌴 Welcome to the Jungle!' },
     { key: 'savanna', name: 'Savanna', emoji: '🦁', x1: 70, x2: 210, z1: -70, z2: 70, sky: 0xf8e4b8, entry: { x: 80, z: 32 }, count: 9, spawn: ['zebra', 'elephant', 'lion', 'cheetah', 'giraffe', 'rhino'], hello: '🦁 Welcome to the Savanna!' },
-    { key: 'ocean', name: 'Ocean', emoji: '🌊', x1: -210, x2: -70, z1: 70, z2: 210, sky: 0xb2e0f7, entry: { x: -140, z: 80 }, count: 10, spawn: ['shark', 'fish', 'fish', 'fish', 'crab', 'crab', 'jellyfish', 'jellyfish'], hello: '🌊 Welcome to the Ocean! Wade in to meet the sea animals.',
+    { key: 'ocean', name: 'Ocean', emoji: '🌊', x1: -210, x2: -70, z1: 70, z2: 210, sky: 0xb2e0f7, entry: { x: -140, z: 80 }, count: 12, spawn: ['shark', 'fish', 'fish', 'fish', 'crab', 'crab', 'jellyfish', 'jellyfish', 'turtle', 'turtle'], hello: '🌊 Welcome to the Ocean! Wade in to meet the sea animals.',
       land: { x1: -202, x2: -76, z1: 76, z2: 98 }, water: { x1: -200, x2: -108, z1: 112, z2: 202 } },
-    { key: 'park', name: 'Park', emoji: '🌷', x1: -70, x2: 70, z1: 70, z2: 210, sky: 0xc8ebff, entry: { x: 0, z: 80 }, count: 10, spawn: ['butterfly', 'butterfly', 'caterpillar', 'bee', 'bee', 'swan', 'duck', 'duck', 'goose', 'peacock'], hello: '🌷 Welcome to the Park!',
+    { key: 'park', name: 'Park', emoji: '🌷', x1: -70, x2: 70, z1: 70, z2: 210, sky: 0xc8ebff, entry: { x: 0, z: 80 }, count: 13, spawn: ['butterfly', 'butterfly', 'caterpillar', 'bee', 'bee', 'swan', 'duck', 'duck', 'goose', 'peacock', 'fox', 'fox', 'deer', 'deer'], hello: '🌷 Welcome to the Park!',
       water: { x1: 22, x2: 38, z1: 132, z2: 148 } },
     { key: 'desert', name: 'Desert', emoji: '🏜️', x1: 70, x2: 210, z1: 70, z2: 210, sky: 0xf9e9c2, entry: { x: 140, z: 80 }, count: 8, spawn: ['snake', 'scorpion', 'scorpion', 'spider', 'spider', 'camel', 'camel'], hello: '🏜️ Welcome to the Desert!' }
   ];
   var TOWN = { key: 'town', name: 'Town', emoji: '🏘️', x1: -70, x2: 70, z1: -70, z2: 70, sky: 0xbfe4ff };
+  var NE_WOODS = { x1: 70, x2: 210, z1: -210, z2: -70, group: new THREE.Group() }; scene.add(NE_WOODS.group);
   var BIOME = {};
   BIOMES.forEach(function (b) { BIOME[b.key] = b; if (!b.land) b.land = { x1: b.x1 + 8, x2: b.x2 - 8, z1: b.z1 + 8, z2: b.z2 - 8 }; b.group = new THREE.Group(); scene.add(b.group); });
   function biomeAt(x, z) { for (var i = 0; i < BIOMES.length; i++) { var b = BIOMES[i]; if (x >= b.x1 && x < b.x2 && z >= b.z1 && z < b.z2) return b; } return TOWN; }
@@ -693,7 +693,7 @@ permalink: /games/pet-shop-3d/
     plane(scene, -3, 3, -70, -28, 0xc9bfb4, 0.02); plane(scene, -3, 3, -210, -70, 0xd3dee8, 0.022);
     plane(scene, -3, 3, 36, 210, 0xe6d8bf, 0.022);
     plane(scene, -210, -60, 29, 35, 0xa98a62, 0.022); plane(scene, 60, 210, 29, 35, 0xcfb27a, 0.022);
-    plane(scene, -143, -137, -210, 100, 0xb89c78, 0.023); plane(scene, 137, 143, -210, 210, 0xcfb27a, 0.023);
+    plane(scene, -143, -137, -210, 100, 0xb89c78, 0.023); plane(scene, 137, 143, -70, 210, 0xcfb27a, 0.023);
 
     // Signs
     textSign(scene, ['⬆ Forest · Arctic', '⬅ Jungle · Ocean', '➡ Savanna · Desert', '⬇ Park'], 9, 21, { w: 6, h: 4, y: 3 });
@@ -727,11 +727,11 @@ permalink: /games/pet-shop-3d/
     solids.push({ x: -180, z: -180, r: 17 });
     [0xff5a5a, 0xffa84a, 0xffe45a, 0x6ad86a, 0x5aa8ff, 0xb07aff].forEach(function (col, i) { var t = new THREE.Mesh(new THREE.TorusGeometry(13 - i * 0.85, 0.45, 8, 56, Math.PI), new THREE.MeshBasicMaterial({ color: col })); t.position.set(-115, 0, -150); g.add(t); });
 
-    // WILD MEADOW (coming soon)
-    g = B.meadow.group; plane(g, 70, 210, -210, -70, 0xb2e29e);
-    flowers(g, scat(120, B.meadow.land, onPath), [0xffb3ba, 0xffffba, 0xd7baff, 0xffdfba, 0xffffff], 0.32);
-    roundTrees(g, scat(18, B.meadow.land, function (x, z) { return onPath(x, z) || Math.hypot(x - 140, z + 140) < 14; }, 5), [0x6cc47a, 0x7ad08a], 2.6, 2.4);
-    textSign(g, ['🚧 Coming soon!', 'More animals will', 'live here one day.'], 140, -136, { w: 6, h: 3.2, y: 2.6 });
+    // Woods in the top-right corner (part of the forest)
+    g = NE_WOODS.group; plane(g, 70, 210, -210, -70, 0x8fcf7a);
+    var neArea = { x1: 74, x2: 206, z1: -206, z2: -74 };
+    pineTrees(g, scat(150, neArea, null, 4), [0x3f9b54, 0x4caf63, 0x5fbf6e, 0x2f8a4a]);
+    flowers(g, scat(90, neArea, null), [0xffb3ba, 0xffffba, 0xd7baff, 0xffdfba, 0xffffff], 0.28);
 
     // JUNGLE
     g = B.jungle.group; plane(g, -210, -70, -70, 70, 0x5f9e4c);
@@ -1107,6 +1107,12 @@ permalink: /games/pet-shop-3d/
       [[-1, 0.6, 0.25], [1, 0.6, 0.25], [0, -0.1, 0.95]].forEach(function (h) { var c = new THREE.Mesh(CONE, lm(0xf6ecd2)); c.scale.set(hs * 0.12, hs * (h[0] ? 0.65 : 0.4), hs * 0.12); c.position.set(h[0] * hs * 0.35, h[1] * hs, h[2] * front); c.rotation.x = 1.15; head.add(c); });
     }
     if (o.horns === 'rhino') [[0.95, 0.68, 0.22, 0.75], [0.6, 0.36, 0.16, 0.62]].forEach(function (h) { var c = new THREE.Mesh(CONE, lm(0xe8dcc4)); c.scale.set(hs * h[2], hs * h[1] * 1.6, hs * h[2]); c.position.set(0, hs * 0.1 + (o.muzW || 0.3) * h[3], front * 0.72 + o.muzL * h[0]); c.rotation.x = -0.35; head.add(c); });
+    if (o.horns === 'antlers') [-1, 1].forEach(function (s) {
+      var ag = new THREE.Group(); ag.position.set(s * hs * 0.3, hs * 0.85, -hs * 0.15); ag.rotation.z = -s * 0.45; ag.rotation.x = -0.25; head.add(ag);
+      var am = lm(0xc8a878);
+      var main = new THREE.Mesh(LEG, am); main.scale.set(hs * 0.08, hs * 1.7, hs * 0.08); main.position.y = hs * 0.85; ag.add(main);
+      [[0.6, 0.7], [1.05, -0.6], [1.45, 0.6]].forEach(function (t) { var tg = new THREE.Group(); tg.position.y = hs * t[0]; tg.rotation.z = -s * t[1] * 0.9; tg.rotation.x = 0.3; ag.add(tg); var tine = new THREE.Mesh(LEG, am); tine.scale.set(hs * 0.06, hs * 0.65, hs * 0.06); tine.position.y = hs * 0.32; tg.add(tine); });
+    });
     if (o.tusks) [-1, 1].forEach(function (s) { var c = new THREE.Mesh(CONE, lm(0xfaf5e8)); c.scale.set(hs * 0.09, hs * 0.5, hs * 0.09); c.position.set(s * hs * 0.32, -hs * 0.55, front * 0.72); c.rotation.x = 2.2; head.add(c); });
     var trunk = null;
     if (o.trunk) { trunk = new THREE.Group(); trunk.position.set(0, -hs * 0.2, front * 0.82); trunk.rotation.x = -1.95; head.add(trunk); chainIn(trunk, 5, hs * 0.3, hs * 0.22, hs * 0.11, [0, 0.12, 0.15, 0.2, 0.35], furM); }
@@ -1213,6 +1219,28 @@ permalink: /games/pet-shop-3d/
     blob(body, lm(0x4a3a40), 0.16, 0.025, 0.04, 0, -0.1, 1.13);
     blob(body, lm(0xf6b8c8), 0.07, 0.04, 0.03, -0.28, -0.03, 0.95); blob(body, lm(0xf6b8c8), 0.07, 0.04, 0.03, 0.28, -0.03, 0.95);
     return done(R, { seatY: 0.36, tail: tail, move: 'swim', hover: 0.75, fishWag: true }, o.size || 1);
+  }
+  function turtle(o) {
+    var R = newRoot(), body = R.body, c = lm(o.c), skin = lm(o.skin);
+    var shell = new THREE.Mesh(DOME, c); shell.scale.set(0.55, 0.42, 0.66); body.add(shell);
+    blob(body, lm(0xe9d79a), 0.5, 0.08, 0.6, 0, 0.02, 0);
+    [[0, 0.3, 0.05, 0.16], [0, 0.27, -0.3, 0.14], [0, 0.27, 0.36, 0.13], [-0.27, 0.24, 0.08, 0.12], [0.27, 0.24, 0.08, 0.12], [-0.25, 0.22, -0.25, 0.11], [0.25, 0.22, -0.25, 0.11]].forEach(function (q) {
+      var sy = 0.42 * Math.sqrt(Math.max(0.02, 1 - Math.pow(q[0] / 0.55, 2) - Math.pow(q[2] / 0.66, 2)));
+      var pl = blob(body, lm(o.plate), q[3], 0.025, q[3] * 1.1, q[0], sy - 0.005, q[2]); pl.rotation.z = -q[0] * 1.3; pl.rotation.x = q[2] * 1.0;
+    });
+    blob(body, c, 0.57, 0.05, 0.68, 0, 0.03, 0);
+    var head = new THREE.Group(); head.position.set(0, 0.1, 0.72); body.add(head);
+    blob(head, skin, 0.17, 0.15, 0.2, 0, 0, 0.05);
+    addEyes(head, 0.17, 0.09, 0.05, 0.17, 0x2b2026, 0.2);
+    blob(head, lm(0x4a3a40), 0.06, 0.012, 0.02, 0, -0.04, 0.24);
+    var legs = [];
+    [[-1, 1, 0.6, 1], [1, 1, 0.6, -1], [-1, -1, 0.4, -1], [1, -1, 0.4, 1]].forEach(function (q) {
+      var g = new THREE.Group(); g.position.set(q[0] * 0.45, 0.02, q[1] * 0.38); body.add(g);
+      var f = blob(g, skin, q[2] * 0.55, 0.04, q[2] * 0.3, q[0] * q[2] * 0.45, 0, q[1] * 0.04); f.rotation.y = q[0] * q[1] * -0.5;
+      g.userData.axis = 'z'; g.userData.dir = q[3]; legs.push(g);
+    });
+    var tail = new THREE.Group(); tail.position.set(0, 0.02, -0.66); body.add(tail); blob(tail, skin, 0.06, 0.04, 0.12, 0, 0, -0.06);
+    return done(R, { seatY: 0.42, legs: legs, head: head, tail: tail, move: 'swim', hover: 0.6, legSpeed: 4, legAmp: 0.5 }, o.size || 1.15);
   }
   function jelly(o) {
     var R = newRoot(), body = R.body;
@@ -1362,6 +1390,12 @@ permalink: /games/pet-shop-3d/
       build: function (c, p, r) { var pc = p.color === 'Brown & white' ? 0x6b4a2f : 0x2b2629; return quad({ rnd: r, fur: c, L: 1.7, W: 0.62, H: 0.75, legLen: 0.95, legT: 0.12, pawC: BLK, head: 0.3, headL: 1.1, muzL: 0.3, muzW: 0.25, muzC: 0x6a6470, noseC: 0x3a3036, noseR: 0.06, neck: { len: 0.95, angle: 0.55, tilt: 0.35 }, neckStripes: 5, neckMane: pc, ears: 'horse', tail: 'tuft', tuftC: pc, pattern: 'stripes', stripes: 11, stripeW: 1.3, patC: pc, size: 1.15 }); } },
     elephant: { name: 'Elephant', emoji: '🐘', home: 'safari', hab: 'land', v: 30, speed: 1.4, baby: 'baby elephant', looks: [['Gray', 0x9aa0a8], ['Dusty', 0xb3a596], ['Pink', 0xf2b8c6, 1]],
       build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 2.1, W: 1.35, H: 1.4, legLen: 0.9, legT: 0.3, pawC: lighten(c, 0.3), head: 0.62, muzL: 0, noseC: null, ears: 'elephant', trunk: true, tusks: !p.baby, tail: 'tuft', eyeR: 0.09, eyeX: 0.45, size: 1.3, legSpeed: 6 }); } },
+    fox: { name: 'Fox', emoji: '🦊', home: 'safari', hab: 'land', v: 18, speed: 2.6, baby: 'fox kit', looks: [['Red', 0xe8782a], ['Golden', 0xe8a24a], ['Silver', 0x8a8a94, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.25, W: 0.48, H: 0.5, legLen: 0.5, legT: 0.08, legC: 0x3a3036, pawC: 0x2b2629, head: 0.32, headW: 1.08, muzL: 0.36, muzW: 0.17, muzC: WHT, noseC: BLK, noseR: 0.035, ears: 'up', earC: c, tail: 'bushy', tailS: 1.35, tailTip: WHT, belly: WHT, eyeC: 0xd9a020, size: 1.05 }); } },
+    deer: { name: 'Deer', emoji: '🦌', home: 'safari', hab: 'land', v: 20, speed: 2.4, baby: 'fawn', looks: [['Brown', 0xa8703e], ['Spotted', 0xb8804a], ['White', 0xf1ece2, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.5, W: 0.55, H: 0.62, legLen: 1.0, legT: 0.08, pawC: 0x3a3036, head: 0.3, headL: 1.25, muzL: 0.24, muzW: 0.16, muzC: lighten(c, 0.35), noseC: BLK, noseR: 0.035, neck: { len: 0.7, angle: 0.5, tilt: 0.4, w: 0.15 }, ears: 'up', earC: c, horns: !p.baby && p.gender === 'boy' ? 'antlers' : null, tail: 'cotton', belly: lighten(c, 0.55), pattern: p.baby || p.color === 'Spotted' ? 'spots' : null, spotN: 16, spotR: 0.05, patC: WHT, eyeR: 0.16, size: 1.1, legSpeed: 7 }); } },
+    turtle: { name: 'Turtle', emoji: '🐢', home: 'aquarium', hab: 'water', v: 20, speed: 1, baby: 'baby turtle', looks: [['Green', 0x4a8a4a], ['Brown', 0x8a6a3a], ['Golden', 0xc8a03a, 1]],
+      build: function (c) { return turtle({ c: c, plate: lighten(c, 0.3), skin: 0x8ab86a }); } },
     rhino: { name: 'Rhino', emoji: '🦏', home: 'safari', hab: 'land', v: 28, speed: 1.6, baby: 'rhino calf', looks: [['Gray', 0x9a9a9e], ['Dusty brown', 0xa89484], ['White', 0xd8d6d0, 1]],
       build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 2.0, W: 1.15, H: 1.05, legLen: 0.6, legT: 0.24, pawC: shade(c, 0.8), head: 0.5, headL: 1.25, muzL: 0.42, muzW: 0.36, muzC: shade(c, 0.95), noseC: null, horns: p.baby ? null : 'rhino', ears: 'up', earC: c, tail: 'tuft', tuftC: shade(c, 0.5), saddle: shade(c, 0.93), eyeR: 0.08, eyeX: 0.45, cheeks: true, size: 1.15, legSpeed: 6 }); } },
     giraffe: { name: 'Giraffe', emoji: '🦒', home: 'safari', hab: 'land', v: 28, speed: 1.8, baby: 'giraffe calf', looks: [['Spotted', 0xf1c27a], ['Golden', 0xf6d08a, 1]],
@@ -2081,6 +2115,7 @@ permalink: /games/pet-shop-3d/
       for (var q = 0; q < trees.length; q++) { var o = trees[q]; o.visible = Math.abs(o.position.x - cx) < 100 && Math.abs(o.position.z - cz) < 100; }
       wild.forEach(function (wp) { wp.mesh.visible = wp.mesh.position.distanceTo(camera.position) < 100; });
       BIOMES.forEach(function (b) { b.group.visible = rectDist(cx, cz, b) < 115; });
+      NE_WOODS.group.visible = rectDist(cx, cz, NE_WOODS) < 115;
       updateSeeThrough(player.position.x, player.position.z);
       Object.keys(penPets).forEach(function (id) { var m = penPets[id].mesh; m.visible = m.position.distanceTo(camera.position) < 100 && !(riding && String(riding.id) === id); });
     }
