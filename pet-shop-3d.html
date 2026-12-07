@@ -93,6 +93,7 @@ permalink: /games/pet-shop-3d/
       <div class="pw-card pw-shopcard">
         <h2 id="pw-shop-title">Your Pet Shop</h2>
         <p class="pw-small">Tap a <b>boy</b> and a <b>girl</b> of the same kind (like two cats or two tigers), then press <b>Breed</b> to welcome a baby!</p>
+        <div class="pw-shopbar">
         <div class="pw-actions">
           <button class="pw-btn pw-main" id="pw-breed" type="button" disabled>💞 Breed</button>
           <button class="pw-btn" id="pw-upgrade" type="button"></button>
@@ -100,6 +101,7 @@ permalink: /games/pet-shop-3d/
           <button class="pw-btn" id="pw-leave" type="button">🚪 Leave shop</button>
         </div>
         <p class="pw-shopmsg" id="pw-shopmsg"></p>
+        </div>
         <h3 class="pw-h3" id="pw-home-h"></h3>
         <div class="pw-grid" id="pw-pets"></div>
         <p class="pw-small" id="pw-empty">No pets yet. Go explore the forest!</p>
@@ -216,6 +218,8 @@ permalink: /games/pet-shop-3d/
   .pw-card h2 { font-family: var(--font-script); font-weight: 400; font-size: 2rem; margin: 4px 0; }
   .pw-h3 { font-size: 1.05rem; margin: 14px 0 4px; }
   .pw-shopcard { max-width: 760px; }
+  .pw-shopbar { position: sticky; top: -18px; z-index: 2; margin: 0 -18px; padding: 6px 18px 2px; background: #fffdf9; box-shadow: 0 6px 8px -6px rgba(74,63,79,.18); }
+  .pw-shopbar .pw-actions { margin: 6px 0; }
   .pw-customcard { max-width: 440px; }
   .pw-big { font-size: 2.6rem; }
   .pw-small { font-size: .9rem; color: var(--ink-soft); margin: 6px 0; }
