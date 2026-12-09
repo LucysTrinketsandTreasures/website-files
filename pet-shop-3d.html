@@ -175,6 +175,7 @@ permalink: /games/pet-shop-3d/
           <div class="pw-actions"><button class="pw-btn" id="pw-decor-close" type="button">✖ Close</button></div>
           <p class="pw-shopmsg" id="pw-decor-msg"></p>
         </div>
+        <div class="pw-map" id="pw-decor-map" role="button" aria-label="Map of the home: tap to place"></div>
         <div class="pw-bookgrid" id="pw-decorgrid"></div>
         <h3 class="pw-h3" id="pw-decor-placed-h">Already here (tap to take away and get half your coins back)</h3>
         <div class="pw-actions" id="pw-decor-placed"></div>
@@ -274,6 +275,14 @@ permalink: /games/pet-shop-3d/
   .pw-newsitem.out { opacity: 0; }
   .pw-tag.expect { background: #ffe0ec; }
   .pw-tag.happy { background: #ffe9f2; }
+  .pw-map { position: relative; width: 100%; max-width: 420px; margin: 10px auto 4px; border: 4px solid #c9b8e8; border-radius: 14px; box-shadow: inset 0 0 0 3px rgba(255,255,255,.6); cursor: default; }
+  .pw-map.placing { cursor: crosshair; border-color: #ff9cc9; animation: pw-pulse 1.2s ease-in-out infinite; }
+  @keyframes pw-pulse { 50% { box-shadow: inset 0 0 0 3px rgba(255,255,255,.6), 0 0 0 5px rgba(255,156,201,.35); } }
+  .pw-mapitem { position: absolute; transform: translate(-50%, -50%); font-size: 1.6rem; line-height: 1; background: none; border: none; padding: 2px; cursor: pointer; }
+  .pw-mapitem.sel { filter: drop-shadow(0 0 5px #ff6fae); transform: translate(-50%, -50%) scale(1.25); }
+  .pw-map-label { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); font-size: .7rem; font-weight: 700; color: rgba(74,63,79,.55); pointer-events: none; }
+  .pw-map-label.bottom { top: auto; bottom: 4px; }
+  .pw-entry.picked { border-color: #ff9cc9; background: #fff4f9; }
   .pw-heart { display: flex; align-items: center; gap: 6px; margin: 6px 4px 2px; font-size: .85rem; }
   .pw-bar { flex: 1; height: 10px; border-radius: 999px; background: #eee8f2; overflow: hidden; }
   .pw-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg,#b48cf2,#8fe0a3); }
@@ -2345,31 +2354,42 @@ permalink: /games/pet-shop-3d/
     while (decorGroup.children.length) decorGroup.remove(decorGroup.children[0]);
     (state.decor || []).forEach(function (d) { var m = decorMesh(d.k); m.position.set(d.x, d.home === 'aquarium' ? 0.3 : 0, d.z); m.rotation.y = d.ry || 0; decorGroup.add(m); });
   }
-  var decorHome = 'yard';
-  function openDecor(from) { decorFrom = from; paused = true; keys = {}; $('pw-shop').hidden = true; renderDecor(); $('pw-decor').hidden = false; $('pw-decor-close').focus(); }
-  var decorFrom = null;
+  var decorHome = 'yard', decorPick = null, decorFrom = null;
+  var DECOR_MAP_BG = { yard: '#d9f5c8', safari: '#f2e3b0', garden: '#d4f2c4', nest: '#e8ddfa', aquarium: '#bfe6f7', sale: '#fff4d6' };
+  function decorArea(home) { return home === 'aquarium' ? { x1: AQUA.x1 + 1.2, x2: AQUA.x2 - 1.2, z1: AQUA.z1 + 1.2, z2: AQUA.z2 - 1.2 } : inner(HOMES[home].area); }
+  function openDecor(from) { decorFrom = from; decorPick = null; paused = true; keys = {}; $('pw-shop').hidden = true; renderDecor(); $('pw-decor').hidden = false; $('pw-decor-close').focus(); }
+  function decorMsg(t) { $('pw-decor-msg').textContent = t; }
   function renderDecor() {
     var tabs = $('pw-decor-homes'); tabs.innerHTML = '';
     DECOR_HOMES.forEach(function (h) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn pw-small-btn' + (h === decorHome ? ' pw-main' : ''); b.textContent = HOMES[h].label;
-      b.addEventListener('click', function () { decorHome = h; renderDecor(); }); tabs.appendChild(b);
+      b.addEventListener('click', function () { decorHome = h; decorPick = null; decorMsg(''); renderDecor(); }); tabs.appendChild(b);
     });
     var here = (state.decor || []).filter(function (d) { return d.home === decorHome; });
     $('pw-decor-sub').textContent = 'You have 🪙 ' + state.coins + ' · ' + HOMES[decorHome].label + ' has ' + here.length + ' of ' + DECOR_MAX + ' decorations';
+    // The map: tap where the decoration should go
+    var A = decorArea(decorHome), map = $('pw-decor-map');
+    map.innerHTML = ''; map.style.background = DECOR_MAP_BG[decorHome] || '#eef'; map.style.aspectRatio = ((A.x2 - A.x1) / (A.z2 - A.z1)).toFixed(3);
+    map.classList.toggle('placing', !!decorPick);
+    var lbl = document.createElement('div'); lbl.className = 'pw-map-label'; lbl.textContent = '⬆ back'; map.appendChild(lbl);
+    var lbl2 = document.createElement('div'); lbl2.className = 'pw-map-label bottom'; lbl2.textContent = '⬇ front (near the path)'; map.appendChild(lbl2);
+    here.forEach(function (d) {
+      var info = decorInfo(d.k); if (!info) return;
+      var it = document.createElement('button'); it.type = 'button'; it.className = 'pw-mapitem' + (decorPick && decorPick.d === d ? ' sel' : '');
+      it.textContent = info.emoji; it.title = 'Move the ' + info.name.toLowerCase();
+      it.style.left = ((d.x - A.x1) / (A.x2 - A.x1) * 100) + '%'; it.style.top = ((d.z - A.z1) / (A.z2 - A.z1) * 100) + '%';
+      it.addEventListener('click', function (e) { e.stopPropagation(); decorPick = { mode: 'move', d: d, info: info }; decorMsg('👆 Now tap where you want to move the ' + info.name.toLowerCase() + '.'); renderDecor(); });
+      map.appendChild(it);
+    });
+    // Shop items
     var grid = $('pw-decorgrid'); grid.innerHTML = '';
     DECOR.filter(function (d) { return decorHome === 'aquarium' ? d.aqua : !d.aqua; }).forEach(function (d) {
-      var el = document.createElement('div'); el.className = 'pw-entry have';
+      var el = document.createElement('div'); el.className = 'pw-entry have' + (decorPick && decorPick.mode === 'new' && decorPick.info === d ? ' picked' : '');
       el.innerHTML = '<div class="pw-face" style="background:#fff1c7">' + d.emoji + '</div><div class="pw-name"></div><div class="pw-info">🪙 ' + d.price + '</div>';
       el.querySelector('.pw-name').textContent = d.name;
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn pw-small-btn pw-main'; b.textContent = 'Buy';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn pw-small-btn pw-main'; b.textContent = '📍 Place';
       b.disabled = state.coins < d.price || here.length >= DECOR_MAX;
-      b.addEventListener('click', function () {
-        var spot = decorSpot(decorHome);
-        state.decor = state.decor || []; state.decor.push({ k: d.k, home: decorHome, x: spot.x, z: spot.z, ry: rand(0, 6.28) });
-        state.coins -= d.price; save(); hud(); syncDecor();
-        $('pw-decor-msg').textContent = '🎀 You put a ' + d.name.toLowerCase() + ' in the ' + HOMES[decorHome].label.replace(/^\S+ /, '') + '!';
-        renderDecor();
-      });
+      b.addEventListener('click', function () { decorPick = { mode: 'new', info: d }; decorMsg('👆 Tap the map where you want the ' + d.name.toLowerCase() + '!'); renderDecor(); showDecorMap(); });
       el.appendChild(b); grid.appendChild(el);
     });
     var placed = $('pw-decor-placed'); placed.innerHTML = '';
@@ -2378,13 +2398,33 @@ permalink: /games/pet-shop-3d/
       var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn pw-small-btn'; b.textContent = info.emoji + ' ' + info.name + ' ✖';
       b.title = 'Take it away (get half the coins back)';
       b.addEventListener('click', function () {
-        state.decor.splice(state.decor.indexOf(d), 1); var back = Math.floor(info.price / 2); state.coins += back; save(); hud(); syncDecor();
-        $('pw-decor-msg').textContent = 'You took away the ' + info.name.toLowerCase() + ' and got 🪙 ' + back + ' back.'; renderDecor();
+        state.decor.splice(state.decor.indexOf(d), 1); var back = Math.floor(info.price / 2); state.coins += back; decorPick = null; save(); hud(); syncDecor();
+        decorMsg('You took away the ' + info.name.toLowerCase() + ' and got 🪙 ' + back + ' back.'); renderDecor();
       });
       placed.appendChild(b);
     });
     $('pw-decor-placed-h').hidden = !here.length;
   }
+  function showDecorMap() {   // scroll so the whole map sits just below the sticky button bar
+    var card = $('pw-decor').querySelector('.pw-card'), bar = card.querySelector('.pw-shopbar'), map = $('pw-decor-map');
+    card.scrollTop += map.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 10;
+  }
+  $('pw-decor-map').addEventListener('click', function (e) {
+    if (!decorPick) { decorMsg('Tap 📍 Place on a decoration first, or tap one on the map to move it.'); return; }
+    var r = this.getBoundingClientRect(), A = decorArea(decorHome);
+    var x = A.x1 + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (A.x2 - A.x1);
+    var z = A.z1 + Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * (A.z2 - A.z1);
+    if (decorPick.mode === 'move') {
+      decorPick.d.x = x; decorPick.d.z = z; decorMsg('✨ Moved the ' + decorPick.info.name.toLowerCase() + '!');
+    } else {
+      var d = decorPick.info, here = state.decor.filter(function (q) { return q.home === decorHome; }).length;
+      if (state.coins < d.price) { decorMsg('You need 🪙 ' + d.price + ' for that.'); decorPick = null; renderDecor(); return; }
+      if (here >= DECOR_MAX) { decorMsg('This home is full of decorations!'); decorPick = null; renderDecor(); return; }
+      state.decor.push({ k: d.k, home: decorHome, x: x, z: z, ry: 0 }); state.coins -= d.price;
+      decorMsg('🎀 You put a ' + d.name.toLowerCase() + ' in the ' + HOMES[decorHome].label.replace(/^\S+ /, '') + '!');
+    }
+    decorPick = null; save(); hud(); syncDecor(); renderDecor();
+  });
   $('pw-shop-decor').addEventListener('click', function () { openDecor('shop'); });
   $('pw-decor-close').addEventListener('click', function () { $('pw-decor').hidden = true; if (decorFrom === 'shop') { $('pw-shop').hidden = false; renderShop(); } else if (started) paused = false; });
 
