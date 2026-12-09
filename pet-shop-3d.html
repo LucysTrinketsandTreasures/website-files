@@ -338,7 +338,7 @@ permalink: /games/pet-shop-3d/
   function expectTag(cls, p) { var e = expecting(p); if (!e) return ''; var n = e.count || 1; return '<span class="' + cls + ' expect">🍼 ' + (n > 1 ? n + ' babies' : 'Baby') + ' in ' + Math.max(1, Math.ceil((e.due - Date.now()) / 60000)) + ' min</span> '; }
   function litterText(x) { var n = x.babies.length, names = x.babies.map(function (b) { return b.name; }); if (n === 1) return x.parents.join(' and ') + ' welcomed a baby ' + kind(x.baby) + ' named ' + x.baby.name + '!'; return x.parents.join(' and ') + ' welcomed a litter of ' + n + ' ' + plural(kind(x.baby), n) + ': ' + names.slice(0, -1).join(', ') + ' and ' + names[n - 1] + '!'; }
   function pendingSpots() { var n = 0; pendingList().forEach(function (e) { n += e.count || 1; }); return n; }
-  function rollLitter(room) { var r = Math.random(), n = r < 0.3 ? 1 : r < 0.6 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; return Math.max(1, Math.min(n, room)); }
+  function rollLitter(room) { var n = 1 + Math.floor(Math.random() * 5); return Math.max(1, Math.min(n, room)); }  // 1 to 5 babies, each equally likely
   function plural(word, n) { if (n === 1) return word; if (/fish$/.test(word)) return word; if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies'; return word + 's'; }
   function startBaby(a, b, breedName, color, room) {
     var mom = a.gender === 'girl' ? a : b, dad = mom === a ? b : a;
