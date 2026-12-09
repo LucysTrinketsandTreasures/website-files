@@ -154,6 +154,7 @@ permalink: /games/pet-shop/
     for (var i = l.length - 1; i >= 0; i--) {
       var e = l[i]; if (Date.now() < e.due) continue;
       var baby = ensureGender({ id: state.nextId++, type: e.type, breed: e.breed, color: e.color, name: newName(), baby: true, bornAt: e.due });
+      state.pets.forEach(function (q) { if (q.id === e.mom || q.id === e.dad) q.restUntil = e.due + BREED_MS; });
       state.pets.push(baby); born.push({ baby: baby, parents: e.parents }); l.splice(i, 1);
     }
     return born;
@@ -228,7 +229,7 @@ permalink: /games/pet-shop/
       '<div class="ps-name"></div>' +
       '<div class="ps-info"></div>' +
       (p.baby ? babyTag('ps-tag', p) : '') +
-      (expecting(p) ? expectTag('ps-tag', p) : (resting ? '<span class="ps-tag rest">Resting</span>' : '')) +
+      (expecting(p) ? expectTag('ps-tag', p) : (resting ? '<span class="ps-tag rest">😴 Resting · can breed in ' + Math.max(1, Math.ceil((p.restUntil - Date.now()) / 60000)) + ' min</span>' : '')) +
       '<div><button class="ps-btn ps-sell" type="button">🏡 Find a home (🪙 ' + value(p) + ')</button></div>';
     el.querySelector('.ps-name').textContent = p.name;
     el.querySelector('.ps-info').textContent = isWorldAnimal(p) ? p.color + ' ' + kind(p) : p.color + ' ' + p.breed + ' ' + kind(p);
@@ -252,7 +253,7 @@ permalink: /games/pet-shop/
     if (i > -1) { picked.splice(i, 1); renderPets(); return; }
     if (p.baby) { say(p.name + ' is still a baby! Only grown-ups can breed.'); return; }
     if (expecting(p)) { say(p.name + ' is waiting for a baby to arrive! Try again after it\'s born.'); return; }
-    if (p.restUntil && p.restUntil > Date.now()) { say(p.name + ' is resting right now. Try again in a little while!'); return; }
+    if (p.restUntil && p.restUntil > Date.now()) { say(p.name + ' is resting after having a baby. They can breed again in ' + Math.max(1, Math.ceil((p.restUntil - Date.now()) / 60000)) + ' min!'); return; }
     if (picked.length === 1) {
       var first = byId(picked[0]);
       if (first.type !== p.type) { say('Pick two of the same animal, like two cats or two lions.'); return; }
