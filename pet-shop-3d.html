@@ -17,7 +17,7 @@ permalink: /games/pet-shop-3d/
       <span class="pw-stat pw-stat3" id="pw-sale" title="Pets up for adoption">📋 0 / 10</span>
       <span class="pw-stat pw-stat4" id="pw-where">📍 Town</span>
       <button class="pw-hbtn pw-ridebtn" id="pw-dismount-btn" type="button" title="Get off (R)" hidden>🛑 <span id="pw-dismount-label">Get off</span></button>
-      <button class="pw-hbtn" id="pw-quests-btn" type="button" title="Daily quests">📜 <span class="pw-hide-sm" id="pw-quests-label">Quests</span></button>
+      <button class="pw-hbtn" id="pw-quests-btn" type="button" title="Quests (new every 10 minutes)">📜 <span class="pw-hide-sm" id="pw-quests-label">Quests</span></button>
       <button class="pw-hbtn" id="pw-book-btn" type="button" title="Animal Handbook">📖 <span class="pw-hide-sm">Handbook</span></button>
       <button class="pw-hbtn" id="pw-mypets-btn" type="button" title="See your pets (P)">🐾 <span class="pw-hide-sm">My Pets</span></button>
       <button class="pw-hbtn" id="pw-shopjump-btn" type="button" title="Back to the pet shop (H)">🏪 <span class="pw-hide-sm">Shop</span></button>
@@ -175,7 +175,7 @@ permalink: /games/pet-shop-3d/
 
     <div class="pw-modal" id="pw-quests" hidden>
       <div class="pw-card pw-gamescard">
-        <h2>📜 Today's Quests</h2>
+        <h2>📜 Quests</h2>
         <p class="pw-small" id="pw-quests-sub"></p>
         <div id="pw-questlist"></div>
         <div class="pw-actions"><button class="pw-btn" id="pw-quests-close" type="button">✖ Close</button></div>
@@ -2211,8 +2211,18 @@ permalink: /games/pet-shop-3d/
   ];
   var QUEST_BONUS = 50;
   function todayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  var QUEST_MS = 10 * 60 * 1000;
+  function questKey() { return 'q' + Math.floor(Date.now() / QUEST_MS); }
+  function questTimeLeft() { var m = Math.ceil((QUEST_MS - Date.now() % QUEST_MS) / 60000); return m + (m === 1 ? ' minute' : ' minutes'); }
+  var lastQuestKey = questKey();
+  setInterval(function () {
+    var k = questKey(); if (k === lastQuestKey) return; lastQuestKey = k;
+    if (!started) return;
+    questsToday(); save(); questBadge(); news('📜 New quests are here! Tap 📜 Quests to see them.');
+    if (!$('pw-quests').hidden) renderQuests();
+  }, 5000);
   function questsToday() {
-    var day = todayKey();
+    var day = questKey();
     if (!state.quests || state.quests.day !== day) {
       var rnd = seeded('quests' + day), pool = QUEST_TYPES.slice(), list = [];
       var biomeKeys = BIOMES.filter(function (b) { return b.count > 0; }).map(function (b) { return b.key; });
@@ -2261,7 +2271,7 @@ permalink: /games/pet-shop-3d/
       });
       row.appendChild(btn); box2.appendChild(row);
     });
-    $('pw-quests-sub').textContent = Q.bonus ? '⭐ You finished every quest today! New quests come tomorrow.' : 'Finish all 3 for a bonus of 🪙 ' + QUEST_BONUS + '! New quests every day.';
+    $('pw-quests-sub').textContent = Q.bonus ? '⭐ You finished all 3 quests! New quests come in ' + questTimeLeft() + '.' : 'Finish all 3 for a bonus of 🪙 ' + QUEST_BONUS + '! New quests in ' + questTimeLeft() + '.';
   }
   $('pw-quests-btn').addEventListener('click', function () { if (started && !anyModalOpen()) openQuests(); });
   $('pw-quests-close').addEventListener('click', closeModals);
@@ -2555,12 +2565,14 @@ permalink: /games/pet-shop-3d/
   var HELPER_JOBS = {
     care: { label: '💖 Caretaker', desc: 'Feeds, brushes and plays with your least happy animals.', every: 30 },
     train: { label: '📣 Trainer', desc: 'Teaches your animals new tricks.', every: 120 },
-    greet: { label: '🌟 Greeter', desc: 'Brings adoption families to your shop more often.', every: 0 }
+    greet: { label: '🌟 Greeter', desc: 'Brings adoption families to your shop more often.', every: 0 },
+    scout: { label: '🧭 Scout', desc: 'Explores the wild and brings back animals for the For Adoption pen.', every: 90 }
   };
   var HELPER_NAMES = ['Ava', 'Ben', 'Cleo', 'Dev', 'Ella', 'Finn', 'Gia', 'Hugo', 'Ivy', 'Jay', 'Kai', 'Lia', 'Max', 'Nia', 'Omar', 'Pia'];
   var HELPER_LOOKS = [[0x7ec8f5, 0x2f2622, 0xf6d2b4], [0x8fe0a3, 0xe8c36a, 0xffe0c7], [0xffd166, 0xc0623b, 0xe0ac85], [0xff8a7a, 0x6b4a2f, 0x8d5a3b], [0xb48cf2, 0x2f2622, 0xc68b5e], [0xff9cc9, 0x9a9a9a, 0xf6d2b4]];
   function helperArea(job) {
     if (job === 'train') return { x1: LOT.x1 + 2, x2: LOT.x2 - 2, z1: LOT.z1 + 2, z2: LOT.z2 - 2 };
+    if (job === 'scout') return { x1: -6, x2: 6, z1: 26, z2: 34 };
     if (job === 'greet') return { x1: SALE_PEN.x1, x2: SALE_PEN.x2, z1: SALE_PEN.z2 + 1.5, z2: SALE_PEN.z2 + 6 };
     return { x1: -42, x2: 40, z1: 18.5, z2: 24 };
   }
@@ -2612,6 +2624,13 @@ permalink: /games/pet-shop-3d/
         var p = list[0], act = pick(['feed', 'brush', 'play']), a = CARE_ACTS[act];
         addHappy(p, a.gain); h.lastDid = a.label.split(' ')[0] + ' ' + p.name + a.msg.replace('!', '') + ' (❤️ +' + a.gain + ')'; changed = true;
         if (now > helperNewsAt) { helperNewsAt = now + 60000; news('💖 ' + h.name + ' took care of ' + p.name + '. ❤️ +' + a.gain); }
+      } else if (h.job === 'scout') {
+        if (salePets().length >= SALE_CAP) { h.lastDid = 'The For Adoption pen is full, so I\'m resting.'; return; }
+        var places = BIOMES.filter(function (b) { return b.spawn && b.spawn.length; }), b = Math.random() < 1 / (places.length + 1) ? null : pick(places);
+        var d = ensureGender(makeWildData(b)); d.id = state.nextId++; d.forSale = true; state.pets.push(d);
+        var lk = lookOf(d), what = specialWord(d) + (lk.rare ? (d.special ? '' : 'rare ') + d.color.toLowerCase() + ' ' : '') + kind(d);
+        h.lastDid = emoji(d) + ' Found ' + d.name + ', ' + an(what) + ', in the ' + (b ? b.name : 'Forest'); changed = true;
+        news('🧭 ' + h.name + ' found ' + an(what) + ' named ' + d.name + ' in the ' + (b ? b.name : 'Forest') + ' Biome! ' + emoji(d) + ' It\'s waiting for a family.', d.special);
       } else if (h.job === 'train') {
         var pets = state.pets.filter(function (p) { return !p.forSale && (p.tricks || []).length < TRICKS.length; });
         if (!pets.length) { h.lastDid = 'Your animals already know every trick!'; return; }
@@ -2646,7 +2665,7 @@ permalink: /games/pet-shop-3d/
     });
     var hire = $('pw-hire'); hire.innerHTML = '';
     Object.keys(HELPER_JOBS).forEach(function (k) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn pw-main'; b.textContent = 'Hire a ' + HELPER_JOBS[k].label.split(' ')[1].toLowerCase() + ' ' + HELPER_JOBS[k].label.split(' ')[0] + ' (🪙 ' + HELPER_COST + ')';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn pw-main'; b.title = HELPER_JOBS[k].desc; b.textContent = 'Hire a ' + HELPER_JOBS[k].label.split(' ')[1].toLowerCase() + ' ' + HELPER_JOBS[k].label.split(' ')[0] + ' (🪙 ' + HELPER_COST + ')';
       b.disabled = state.coins < HELPER_COST || list.length >= MAX_HELPERS;
       b.addEventListener('click', function () {
         var used = list.map(function (x) { return x.name; }), free = HELPER_NAMES.filter(function (n) { return used.indexOf(n) === -1; });
