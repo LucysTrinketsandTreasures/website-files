@@ -101,6 +101,7 @@ permalink: /games/pet-shop-3d/
           <button class="pw-btn pw-main" id="pw-breed" type="button" disabled>💞 Breed</button>
           <button class="pw-btn" id="pw-upgrade" type="button"></button>
           <button class="pw-btn" id="pw-shop-decor" type="button">🎀 Decorate</button>
+          <button class="pw-btn" id="pw-shop-helpers" type="button">👥 Helpers</button>
           <button class="pw-btn" id="pw-shop-custom" type="button">🎨 Customize</button>
           <button class="pw-btn" id="pw-leave" type="button">🚪 Leave shop</button>
         </div>
@@ -154,6 +155,21 @@ permalink: /games/pet-shop-3d/
         </div>
         <div class="pw-grid" id="pw-traingrid"></div>
         <p class="pw-small" id="pw-train-empty">You don't have any animals yet. Go find some!</p>
+      </div>
+    </div>
+
+    <div class="pw-modal" id="pw-helpers" hidden>
+      <div class="pw-card pw-gamescard">
+        <div class="pw-shopbar">
+          <h2>👥 Your Helpers</h2>
+          <p class="pw-small" id="pw-helpers-sub"></p>
+          <p class="pw-msg" id="pw-helpers-msg" aria-live="polite"></p>
+          <div class="pw-actions"><button class="pw-btn" id="pw-helpers-close" type="button">✖ Close</button></div>
+        </div>
+        <div id="pw-helperlist"></div>
+        <h3>Hire a helper</h3>
+        <div class="pw-actions" id="pw-hire"></div>
+        <p class="pw-small" id="pw-hire-note"></p>
       </div>
     </div>
 
@@ -476,7 +492,7 @@ permalink: /games/pet-shop-3d/
   }
   function fillDefaults() {
     state.pending = state.pending || [];
-    state.decor = state.decor || []; state.tricksTaught = state.tricksTaught || 0;
+    state.decor = state.decor || []; state.tricksTaught = state.tricksTaught || 0; state.helpers = state.helpers || [];
     state.pets.forEach(ensureGender);
     state.pets.forEach(startClocks);
     state.profile = state.profile || {};
@@ -1916,6 +1932,7 @@ permalink: /games/pet-shop-3d/
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { keys[k] = false; }); });
   });
   function startGame(msg) {
+    pauseHappyClock(); save();
     started = true; paused = false; $('pw-start').hidden = true;
     nextReqAt = Date.now() + rand(12000, 20000);
     toast(msg || 'Head north (up) into the forest to find pets!');
@@ -1933,7 +1950,7 @@ permalink: /games/pet-shop-3d/
     }
   }
   function resetWorld() {
-    syncDecor(); updateLot(); questBadge();
+    syncHelpers(); syncDecor(); updateLot(); questBadge();
     picked = []; clearRequest(); syncPens(); applyLook(); hud();
     wild.forEach(function (w) { w.data.name = newName(); });
     player.position.set(0, 0, 14);
@@ -2171,6 +2188,7 @@ permalink: /games/pet-shop-3d/
   var CARE_ACTS = { feed: { label: '🍖 Feed', gain: 15, cd: 60, msg: ' gobbled up a tasty treat!' }, brush: { label: '🪮 Brush', gain: 10, cd: 60, msg: ' loves being brushed!' }, play: { label: '🎾 Play', gain: 20, cd: 90, msg: ' had so much fun playing!' } };
   function happyOf(p) {
     if (p.happy == null) { p.happy = 60; p.happyAt = Date.now(); }
+    if (!started || document.hidden) { p.happyAt = Date.now(); return p.happy; }
     var steps = Math.floor((Date.now() - (p.happyAt || Date.now())) / HAPPY_DECAY_MS);
     if (steps > 0) { p.happy = Math.max(0, p.happy - steps); p.happyAt = (p.happyAt || Date.now()) + steps * HAPPY_DECAY_MS; }
     return p.happy;
@@ -2528,6 +2546,122 @@ permalink: /games/pet-shop-3d/
 
   HOMES.lot = { area: LOT, label: '🎪 Training Lot' };
 
+  /* ---------- Happiness only goes down while you are playing ---------- */
+  function pauseHappyClock() { state.pets.forEach(function (p) { if (p.happy != null) { happyOf(p); p.happyAt = Date.now(); } }); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pauseHappyClock(); });
+
+  /* ---------- Helpers: up to 5, 300 coins each ---------- */
+  var HELPER_COST = 300, MAX_HELPERS = 5;
+  var HELPER_JOBS = {
+    care: { label: '💖 Caretaker', desc: 'Feeds, brushes and plays with your least happy animals.', every: 30 },
+    train: { label: '📣 Trainer', desc: 'Teaches your animals new tricks.', every: 120 },
+    greet: { label: '🌟 Greeter', desc: 'Brings adoption families to your shop more often.', every: 0 }
+  };
+  var HELPER_NAMES = ['Ava', 'Ben', 'Cleo', 'Dev', 'Ella', 'Finn', 'Gia', 'Hugo', 'Ivy', 'Jay', 'Kai', 'Lia', 'Max', 'Nia', 'Omar', 'Pia'];
+  var HELPER_LOOKS = [[0x7ec8f5, 0x2f2622, 0xf6d2b4], [0x8fe0a3, 0xe8c36a, 0xffe0c7], [0xffd166, 0xc0623b, 0xe0ac85], [0xff8a7a, 0x6b4a2f, 0x8d5a3b], [0xb48cf2, 0x2f2622, 0xc68b5e], [0xff9cc9, 0x9a9a9a, 0xf6d2b4]];
+  function helperArea(job) {
+    if (job === 'train') return { x1: LOT.x1 + 2, x2: LOT.x2 - 2, z1: LOT.z1 + 2, z2: LOT.z2 - 2 };
+    if (job === 'greet') return { x1: SALE_PEN.x1, x2: SALE_PEN.x2, z1: SALE_PEN.z2 + 1.5, z2: SALE_PEN.z2 + 6 };
+    return { x1: -42, x2: 40, z1: 18.5, z2: 24 };
+  }
+  var helperMeshes = [];
+  function makePerson(h) {
+    var g = new THREE.Group(), look = HELPER_LOOKS[h.look % HELPER_LOOKS.length];
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.72, 1.6, 12), mat(look[0])); body.position.y = 1.25; g.add(body);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 12), mat(look[2])); head.position.y = 2.45; g.add(head);
+    var hair = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(look[1])); hair.position.y = 2.52; g.add(hair);
+    var apron = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.08), mat(0xffffff)); apron.position.set(0, 1.25, 0.62); g.add(apron);
+    var legs = [-0.25, 0.25].map(function (x) { var l = box(0.3, 0.55, 0.3, 0x6f8fd8); l.position.set(x, 0.28, 0); g.add(l); return l; });
+    var c = document.createElement('canvas'); c.width = 256; c.height = 64; var x = c.getContext('2d');
+    x.fillStyle = 'rgba(255,255,255,0.92)'; x.fillRect(16, 8, 224, 48); x.fillStyle = '#4a3f4f'; x.font = 'bold 28px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(HELPER_JOBS[h.job].label.split(' ')[0] + ' ' + h.name, 128, 33);
+    var tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); tag.scale.set(3.6, 0.9, 1); tag.position.y = 3.6; g.add(tag);
+    var A = helperArea(h.job); g.position.set(rand(A.x1, A.x2), 0, rand(A.z1, A.z2));
+    return { h: h, mesh: g, legs: legs, target: null, wait: rand(0, 2) };
+  }
+  function syncHelpers() {
+    helperMeshes.forEach(function (m) { scene.remove(m.mesh); }); helperMeshes = [];
+    (state.helpers || []).forEach(function (h) { var m = makePerson(h); scene.add(m.mesh); helperMeshes.push(m); });
+  }
+  function moveHelpers(dt, t) {
+    helperMeshes.forEach(function (m) {
+      var A = helperArea(m.h.job), p = m.mesh.position, moving = false;
+      if (!m.target) { m.wait -= dt; if (m.wait <= 0) m.target = { x: rand(A.x1, A.x2), z: rand(A.z1, A.z2) }; }
+      else {
+        var dx = m.target.x - p.x, dz = m.target.z - p.z, d = Math.hypot(dx, dz);
+        if (d < 0.3) { m.target = null; m.wait = rand(1, 4); }
+        else { p.x += dx / d * Math.min(d, 2.6 * dt); p.z += dz / d * Math.min(d, 2.6 * dt); m.mesh.rotation.y = Math.atan2(dx, dz); moving = true; }
+      }
+      var sw = moving ? Math.sin(t * 9) * 0.5 : 0; m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw;
+      m.mesh.visible = p.distanceTo(camera.position) < 100;
+    });
+  }
+  function greeters() { return (state.helpers || []).filter(function (h) { return h.job === 'greet'; }).length; }
+  var helperNewsAt = 0;
+  function helperWork() {
+    if (!started || document.hidden) return;
+    var now = Date.now(), changed = false;
+    (state.helpers || []).forEach(function (h) {
+      var job = HELPER_JOBS[h.job]; if (!job.every) return;
+      if (!h.nextAt) h.nextAt = now + job.every * 1000;
+      if (now < h.nextAt) return;
+      h.nextAt = now + job.every * 1000;
+      if (h.job === 'care') {
+        var list = state.pets.filter(function (p) { return happyOf(p) < 100; }).sort(function (a, b) { return happyOf(a) - happyOf(b); });
+        if (!list.length) { h.lastDid = 'Everyone is already super happy!'; return; }
+        var p = list[0], act = pick(['feed', 'brush', 'play']), a = CARE_ACTS[act];
+        addHappy(p, a.gain); h.lastDid = a.label.split(' ')[0] + ' ' + p.name + a.msg.replace('!', '') + ' (❤️ +' + a.gain + ')'; changed = true;
+        if (now > helperNewsAt) { helperNewsAt = now + 60000; news('💖 ' + h.name + ' took care of ' + p.name + '. ❤️ +' + a.gain); }
+      } else if (h.job === 'train') {
+        var pets = state.pets.filter(function (p) { return !p.forSale && (p.tricks || []).length < TRICKS.length; });
+        if (!pets.length) { h.lastDid = 'Your animals already know every trick!'; return; }
+        var q = pick(pets), left = TRICKS.filter(function (t) { return (q.tricks || []).indexOf(t.k) === -1; }), t = pick(left);
+        var before = nextUnlock();
+        q.tricks = q.tricks || []; q.tricks.push(t.k); state.tricksTaught = (state.tricksTaught || 0) + 1; addHappy(q, 5);
+        h.lastDid = t.emoji + ' Taught ' + q.name + ' to ' + t.name.toLowerCase(); changed = true;
+        news('📣 ' + h.name + ' taught ' + q.name + ' to ' + t.name.toLowerCase() + '! ' + t.emoji);
+        if (before && state.tricksTaught >= before.need) news('🎪 New at the Training Lot: ' + before.name + '!', 'legendary');
+        updateLot();
+      }
+    });
+    if (changed) { save(); syncPens(); if (!$('pw-care').hidden) renderCare(); if (!$('pw-helpers').hidden) renderHelpers(); }
+  }
+  setInterval(helperWork, 5000);
+
+  function openHelpers(from) { helpersFrom = from; paused = true; keys = {}; $('pw-shop').hidden = true; renderHelpers(); $('pw-helpers').hidden = false; $('pw-helpers-close').focus(); }
+  var helpersFrom = null;
+  function renderHelpers() {
+    var list = state.helpers || [], box2 = $('pw-helperlist'); box2.innerHTML = '';
+    $('pw-helpers-sub').textContent = 'You have 🪙 ' + state.coins + ' · Helpers: ' + list.length + ' / ' + MAX_HELPERS + ' · Each helper costs 🪙 ' + HELPER_COST;
+    list.forEach(function (h) {
+      var row = document.createElement('div'); row.className = 'pw-quest';
+      row.innerHTML = '<div class="pw-quest-text"><b></b><small></small><small class="did"></small></div>';
+      row.querySelector('b').textContent = HELPER_JOBS[h.job].label.split(' ')[0] + ' ' + h.name + ' · ' + HELPER_JOBS[h.job].label.split(' ').slice(1).join(' ');
+      row.querySelector('small').textContent = HELPER_JOBS[h.job].desc;
+      row.querySelector('.did').textContent = h.lastDid ? 'Last: ' + h.lastDid : (h.job === 'greet' ? 'Families are coming to your shop more often!' : 'Getting started…');
+      var sel = document.createElement('select'); sel.className = 'pw-btn pw-small-btn'; sel.title = 'Change job';
+      Object.keys(HELPER_JOBS).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = HELPER_JOBS[k].label; if (k === h.job) o.selected = true; sel.appendChild(o); });
+      sel.addEventListener('change', function () { h.job = sel.value; h.nextAt = 0; h.lastDid = ''; save(); syncHelpers(); renderHelpers(); $('pw-helpers-msg').textContent = h.name + ' has a new job: ' + HELPER_JOBS[h.job].label + '!'; });
+      row.appendChild(sel); box2.appendChild(row);
+    });
+    var hire = $('pw-hire'); hire.innerHTML = '';
+    Object.keys(HELPER_JOBS).forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn pw-main'; b.textContent = 'Hire a ' + HELPER_JOBS[k].label.split(' ')[1].toLowerCase() + ' ' + HELPER_JOBS[k].label.split(' ')[0] + ' (🪙 ' + HELPER_COST + ')';
+      b.disabled = state.coins < HELPER_COST || list.length >= MAX_HELPERS;
+      b.addEventListener('click', function () {
+        var used = list.map(function (x) { return x.name; }), free = HELPER_NAMES.filter(function (n) { return used.indexOf(n) === -1; });
+        var h = { id: Date.now(), name: pick(free.length ? free : HELPER_NAMES), job: k, look: Math.floor(Math.random() * HELPER_LOOKS.length), lastDid: '' };
+        state.helpers = list.concat([h]); state.coins -= HELPER_COST; save(); hud(); syncHelpers();
+        $('pw-helpers-msg').textContent = '🎉 ' + h.name + ' joined your team as a ' + HELPER_JOBS[k].label.split(' ')[1].toLowerCase() + '!';
+        renderHelpers();
+      });
+      hire.appendChild(b);
+    });
+    $('pw-hire-note').textContent = list.length >= MAX_HELPERS ? 'Your team is full! (5 helpers)' : state.coins < HELPER_COST ? 'You need 🪙 ' + HELPER_COST + ' to hire a helper.' : 'Helpers work while you play.';
+  }
+  $('pw-shop-helpers').addEventListener('click', function () { openHelpers('shop'); });
+  $('pw-helpers-close').addEventListener('click', function () { $('pw-helpers').hidden = true; if (helpersFrom === 'shop') { $('pw-shop').hidden = false; renderShop(); } else if (started) paused = false; });
+
   /* ---------- Travel + where am I ---------- */
   var PLACES = [{ name: 'Pet Shop', emoji: '🏪', x: DOOR.x, z: DOOR.z + 3, sub: 'Your shop and animal homes', hello: '🏪 Back at your pet shop!' },
     { name: 'Pet Care', emoji: '💖', x: CARE_DOOR.x, z: CARE_DOOR.z + 2, sub: 'Feed, brush and play', hello: '💖 Welcome to the Pet Care Center!' },
@@ -2638,7 +2772,7 @@ permalink: /games/pet-shop-3d/
     el.textContent = n.kind === 'pet' ? '💬 Say hi to ' + n.pet.data.name + ' (E)' : n.kind === 'care' ? '💖 Enter Pet Care (E)' : n.kind === 'train' ? '📣 Train your animals (E)' : '🚪 Enter ' + (state.store.name === 'Pet Shop' ? 'your Pet Shop' : state.store.name) + ' (E)';
   }
   function interact() { if (!current) return; if (current.kind === 'pet') openFound(current.pet); else if (current.kind === 'care') openCare(); else if (current.kind === 'train') openTrain(); else openShop(); }
-  var MODALS = ['pw-found', 'pw-shop', 'pw-rename', 'pw-custom', 'pw-games', 'pw-travel', 'pw-book', 'pw-care', 'pw-train', 'pw-quests', 'pw-decor'];
+  var MODALS = ['pw-found', 'pw-shop', 'pw-rename', 'pw-custom', 'pw-games', 'pw-travel', 'pw-book', 'pw-care', 'pw-train', 'pw-quests', 'pw-decor', 'pw-helpers'];
   function anyModalOpen() { return MODALS.some(function (id) { return !$(id).hidden; }); }
   function closeModals() { MODALS.forEach(function (id) { $(id).hidden = true; }); meeting = null; renaming = null; if (started) paused = false; }
 
@@ -2848,7 +2982,7 @@ permalink: /games/pet-shop-3d/
     $('pw-req-yes').textContent = '✅ Yes (🪙 ' + offer + ')';
     $('pw-req').hidden = false;
   }
-  function clearRequest() { request = null; $('pw-req').hidden = true; nextReqAt = Date.now() + rand(15000, 30000); }
+  function clearRequest() { request = null; $('pw-req').hidden = true; nextReqAt = Date.now() + rand(15000, 30000) / (1 + greeters()); }
   $('pw-req-yes').addEventListener('click', function () {
     if (!request) return;
     var p = byId(request.petId), r = request;
@@ -2908,11 +3042,12 @@ permalink: /games/pet-shop-3d/
     updatePrompt();
     if (started) checkWhere();
     updateSkyAndWeather(dt);
+    moveHelpers(dt, Date.now() / 1000);
     lotEquip.forEach(function (e) { if (e.group.visible && e.group.userData.spin) e.group.userData.spin.rotation.y += dt * 0.8; });
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
-  applyLook(); syncPens(); hud(); setupStart(); syncDecor(); updateLot(); questBadge();
+  applyLook(); syncPens(); hud(); setupStart(); syncDecor(); syncHelpers(); updateLot(); questBadge();
   loop();
 })();
 </script>
