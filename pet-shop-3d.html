@@ -1586,7 +1586,8 @@ permalink: /games/pet-shop-3d/
   var rideShadow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
   rideShadow.rotation.x = -Math.PI / 2; rideShadow.visible = false; scene.add(rideShadow);
   var riding = null;
-  function canRide(p) { return !!RIDES[p.type] && !p.baby && !p.forSale; }
+  function isResting(p) { return !!(p.restUntil && p.restUntil > Date.now()); }
+  function canRide(p) { return !!RIDES[p.type] && !p.baby && !p.forSale && !isResting(p); }
   function seatOf(mesh) { var u = mesh.userData; return ((u.seatY || 1) + (u.hover || 0)) * mesh.scale.y; }
   function mount(p) {
     if (!canRide(p)) return;
@@ -2047,6 +2048,7 @@ permalink: /games/pet-shop-3d/
     function addBtn(label, fn, disabled) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn'; b.textContent = label; b.disabled = !!disabled; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); btns.appendChild(b); }
     addBtn('✏️ Rename', function () { openRename(p); });
     if (!sale && canRide(p)) addBtn(riding && riding.id === p.id ? '🏇 Riding now' : '🏇 Ride', function () { mount(p); }, riding && riding.id === p.id);
+    else if (!sale && RIDES[p.type] && !p.baby && isResting(p)) addBtn('😴 Too tired to ride', function () {}, true);
     if (sale) addBtn('↩ Bring back', function () { bringBack(p.id); }, homePets().length + pendingSpots() >= state.capacity);
     else addBtn('📋 Put up for adoption', function () { listPet(p.id); }, salePets().length >= SALE_CAP);
     if (!sale) {
@@ -2094,6 +2096,7 @@ permalink: /games/pet-shop-3d/
     else { var r = Math.random(); breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix'; }
     var color = Math.random() < 0.15 ? (isPet(a.type) ? pick(COLORS).name : pick(SPECIES[a.type].looks)[0]) : (Math.random() < 0.5 ? a.color : b.color);
     var e = startBaby(a, b, breedName, color, state.capacity - homePets().length - pendingSpots()); picked = []; save();
+    if (riding && !canRide(riding.pet)) { var tiredName = riding.pet.name; dismount(true); news('😴 You hopped off ' + tiredName + ' so they can rest.'); }
     shopMsg('💞 ' + a.name + ' and ' + b.name + ' are expecting ' + (e.count > 1 ? e.count + ' babies' : 'a baby') + '! ' + (e.count > 1 ? 'They' : 'It') + ' will arrive in 5 minutes, even if you go exploring.');
     renderShop();
   });
