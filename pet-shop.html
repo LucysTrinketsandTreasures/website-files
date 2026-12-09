@@ -178,7 +178,14 @@ permalink: /games/pet-shop/
 
   function fresh() { return { coins: 20, capacity: 6, nextId: 1, pets: [] }; }
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); return s && s.pets ? s : null; } catch (e) { return null; } }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  // The handbook log remembers every kind, colour/breed and special you have ever had
+  function logPet(p) {
+    if (!state.dex) state.dex = {};
+    var d = state.dex, k = p.type;
+    d[k] = 1; if (p.color) d[k + '|' + p.color] = 1; if (p.breed) d[k + '|' + p.breed] = 1; if (p.special) d[k + '|*' + p.special] = 1;
+  }
+  function logAll() { state.pets.forEach(logPet); }
+  function save() { logAll(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
   function newName() {
     var used = state.pets.map(function (x) { return x.name; });

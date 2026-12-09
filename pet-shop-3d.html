@@ -230,6 +230,7 @@ permalink: /games/pet-shop-3d/
   .pw-entry.missing .pw-face { border: 3px dashed #d8d2dc; color: #b8b0be; font-weight: 700; font-family: var(--font-body); }
   .pw-entry.missing .pw-name { color: var(--ink-soft); }
   .pw-entry .pw-name { font-size: .92rem; }
+  .pw-entry.have .pw-info { font-weight: 600; }
   .pw-entry .pw-where { font-size: .74rem; font-weight: 700; color: #4a7a4a; background: #e2f7dc; border-radius: 999px; padding: 1px 8px; }
   .pw-tag.sp-rainbow { background: linear-gradient(90deg,#ffb0b0,#fff3a0,#a8d8ff,#d4b8ff); }
   .pw-tag.sp-mystic { background: linear-gradient(90deg,#d4b8ff,#8ae0e8); }
@@ -419,6 +420,7 @@ permalink: /games/pet-shop-3d/
   }
   function writeSaves() { try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); } catch (e) {} }
   function save() {
+    logAll();
     if (!saves.active) saves.active = String(saves.next++);
     saves.slots[saves.active] = { state: state, savedAt: Date.now() };
     writeSaves();
@@ -1687,6 +1689,7 @@ permalink: /games/pet-shop-3d/
   window.addEventListener('keydown', function (e) { if (e.code === 'KeyR' && !typing(e) && !paused && riding) dismount(); });
 
   function syncPens() {
+    logAll();
     var ids = {};
     state.pets.forEach(function (p) {
       ids[p.id] = true;
@@ -1899,6 +1902,15 @@ permalink: /games/pet-shop-3d/
     });
     return list.sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
+  // The handbook log remembers every kind, colour/breed and special you have ever had
+  function logPet(p) {
+    if (!state.dex) state.dex = {};
+    var d = state.dex, k = p.type;
+    d[k] = 1; if (p.color) d[k + '|' + p.color] = 1; if (p.breed) d[k + '|' + p.breed] = 1; if (p.special) d[k + '|*' + p.special] = 1;
+  }
+  function logAll() { state.pets.forEach(logPet); }
+  function logged(key) { logAll(); return !!state.dex[key]; }
+  function haveText(n, isLogged) { return n ? 'You have ' + n : (isLogged ? '✔ Logged' : 'Not found yet'); }
   function owned(kindKey) { return state.pets.filter(function (p) { return p.type === kindKey; }); }
   function biomeLine(k) { return k.where.map(function (n) { var b = BIOMES.filter(function (x) { return x.name === n; })[0]; return (b ? b.emoji : '🌲') + ' ' + n; }).join(' · '); }
   function bookCard(face, bg, title, sub, have, onClick, rare, place) {
@@ -1915,25 +1927,25 @@ permalink: /games/pet-shop-3d/
   function showBookIndex() {
     var kinds = bookKinds(), grid = $('pw-bookgrid'), found = 0; grid.innerHTML = '';
     kinds.forEach(function (k) {
-      var n = owned(k.key).length; if (n) found++;
-      grid.appendChild(bookCard(k.emoji, k.bg, k.name, n ? 'You have ' + n : 'Not found yet', n > 0, function () { showBookKind(k); }, null, biomeLine(k)));
+      var n = owned(k.key).length, lg = logged(k.key); if (lg) found++;
+      grid.appendChild(bookCard(k.emoji, k.bg, k.name, haveText(n, lg), lg, function () { showBookKind(k); }, null, biomeLine(k)));
     });
     $('pw-book-title').textContent = '📖 Animal Handbook';
-    $('pw-book-sub').textContent = 'You have ' + found + ' of ' + kinds.length + ' kinds of animals. Tap one to see all its types!';
+    $('pw-book-sub').textContent = 'You have logged ' + found + ' of ' + kinds.length + ' kinds of animals. Tap one to see all its types!';
     $('pw-book-back').hidden = true; $('pw-bookcard').scrollTop = 0;
   }
   function showBookKind(k) {
     var mine = owned(k.key), grid = $('pw-bookgrid'); grid.innerHTML = '';
     k.types.forEach(function (t) {
-      var have = mine.some(function (p) { return k.by === 'breed' ? p.breed === t : p.color === t; });
+      var have = logged(k.key + '|' + t);
       var bg = k.by === 'breed' ? k.bg : lookOf({ type: k.key, color: t }).hex;
       var rare = k.by === 'breed' ? (RARE.indexOf(t) > -1 ? '⭐ Rare' : '') : (lookOf({ type: k.key, color: t }).rare ? '⭐ Rare' : '');
       var count = mine.filter(function (p) { return k.by === 'breed' ? p.breed === t : p.color === t; }).length;
-      grid.appendChild(bookCard(k.emoji, bg, t + (k.by === 'breed' ? '' : ' ' + k.name.toLowerCase()), have ? 'You have ' + count : 'Not found yet', have, null, rare, biomeLine(k)));
+      grid.appendChild(bookCard(k.emoji, bg, t + (k.by === 'breed' ? '' : ' ' + k.name.toLowerCase()), haveText(count, have), have, null, rare, biomeLine(k)));
     });
     SPECIAL_KEYS.forEach(function (sk) {
       var sp = SPECIALS[sk], count = mine.filter(function (p) { return p.special === sk; }).length;
-      grid.appendChild(bookCard(k.emoji, sp.bg, sp.word.replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + k.name.toLowerCase(), count ? 'You have ' + count : 'Not found yet', count > 0, null, sp.label, biomeLine(k)));
+      grid.appendChild(bookCard(k.emoji, sp.bg, sp.word.replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + k.name.toLowerCase(), haveText(count, logged(k.key + '|*' + sk)), logged(k.key + '|*' + sk), null, sp.label, biomeLine(k)));
     });
     $('pw-book-title').textContent = k.emoji + ' ' + plural(k.name, 2);
     $('pw-book-sub').textContent = 'Found in: ' + biomeLine(k) + (k.where.length > 1 ? ' Biomes' : ' Biome') + ' · Home: ' + k.home + (k.ride ? ' · 🏇 You can ride it!' : '');
