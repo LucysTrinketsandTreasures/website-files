@@ -335,19 +335,30 @@ permalink: /games/pet-shop-3d/
   var BREED_MS = 5 * 60 * 1000;
   function pendingList() { if (!state.pending) state.pending = []; return state.pending; }
   function expecting(p) { var l = pendingList(); for (var i = 0; i < l.length; i++) if (l[i].mom === p.id || l[i].dad === p.id) return l[i]; return null; }
-  function expectTag(cls, p) { var e = expecting(p); return e ? '<span class="' + cls + ' expect">🍼 Baby in ' + Math.max(1, Math.ceil((e.due - Date.now()) / 60000)) + ' min</span> ' : ''; }
-  function startBaby(a, b, breedName, color) {
+  function expectTag(cls, p) { var e = expecting(p); if (!e) return ''; var n = e.count || 1; return '<span class="' + cls + ' expect">🍼 ' + (n > 1 ? n + ' babies' : 'Baby') + ' in ' + Math.max(1, Math.ceil((e.due - Date.now()) / 60000)) + ' min</span> '; }
+  function litterText(x) { var n = x.babies.length, names = x.babies.map(function (b) { return b.name; }); if (n === 1) return x.parents.join(' and ') + ' welcomed a baby ' + kind(x.baby) + ' named ' + x.baby.name + '!'; return x.parents.join(' and ') + ' welcomed a litter of ' + n + ' ' + plural(kind(x.baby), n) + ': ' + names.slice(0, -1).join(', ') + ' and ' + names[n - 1] + '!'; }
+  function pendingSpots() { var n = 0; pendingList().forEach(function (e) { n += e.count || 1; }); return n; }
+  function rollLitter(room) { var r = Math.random(), n = r < 0.3 ? 1 : r < 0.6 ? 2 : r < 0.8 ? 3 : r < 0.92 ? 4 : 5; return Math.max(1, Math.min(n, room)); }
+  function plural(word, n) { if (n === 1) return word; if (/fish$/.test(word)) return word; if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies'; return word + 's'; }
+  function startBaby(a, b, breedName, color, room) {
     var mom = a.gender === 'girl' ? a : b, dad = mom === a ? b : a;
-    var e = { due: Date.now() + BREED_MS, mom: mom.id, dad: dad.id, parents: [a.name, b.name], type: a.type, breed: breedName, color: color };
+    var e = { due: Date.now() + BREED_MS, mom: mom.id, dad: dad.id, parents: [a.name, b.name], type: a.type, breed: breedName, color: color, colors: [a.color, b.color], count: rollLitter(room) };
     pendingList().push(e); a.restUntil = b.restUntil = e.due; return e;
   }
+  function babyColor(type, fallback) { return isPet(type) ? pick(COLORS).name : pick(SPECIES[type].looks)[0]; }
+
   function births() {
     var born = [], l = pendingList();
     for (var i = l.length - 1; i >= 0; i--) {
       var e = l[i]; if (Date.now() < e.due) continue;
-      var baby = ensureGender({ id: state.nextId++, type: e.type, breed: e.breed, color: e.color, name: newName(), baby: true, bornAt: e.due });
+      var litter = [];
+      for (var k = 0; k < (e.count || 1); k++) {
+        var col = k === 0 || !e.colors ? e.color : (Math.random() < 0.15 ? babyColor(e.type, e.color) : pick(e.colors));
+        var baby = ensureGender({ id: state.nextId++, type: e.type, breed: e.breed, color: col, name: newName(), baby: true, bornAt: e.due });
+        state.pets.push(baby); litter.push(baby);
+      }
       state.pets.forEach(function (q) { if (q.id === e.mom || q.id === e.dad) q.restUntil = e.due + BREED_MS; });
-      state.pets.push(baby); born.push({ baby: baby, parents: e.parents }); l.splice(i, 1);
+      born.push({ babies: litter, baby: litter[0], parents: e.parents }); l.splice(i, 1);
     }
     return born;
   }
@@ -1563,7 +1574,7 @@ permalink: /games/pet-shop-3d/
     grew.forEach(function (p) { var e = penPets[p.id]; if (e) { scene.remove(e.mesh); delete penPets[p.id]; } });
     syncPens();
     if (!$('pw-shop').hidden && $('pw-rename').hidden) renderShop();
-    born.forEach(function (x) { news('🍼 ' + x.parents.join(' and ') + ' welcomed a baby ' + kind(x.baby) + ' named ' + x.baby.name + '!'); });
+    born.forEach(function (x) { news('🍼 ' + litterText(x)); });
     grew.forEach(function (p) { news('🎉 ' + p.name + ' grew up into ' + an(kind(p)) + '!'); });
   }, 3000);
 
@@ -1940,7 +1951,7 @@ permalink: /games/pet-shop-3d/
     if (!meeting) return;
     var name = cleanName($('pw-found-input').value), problem = nameProblem(name);
     if (problem) { $('pw-found-err').textContent = problem; return; }
-    if (!forSale && homePets().length + pendingList().length >= state.capacity) { $('pw-found-err').textContent = 'Your shop is full! Put a pet up for adoption or make your shop bigger.'; return; }
+    if (!forSale && homePets().length + pendingSpots() >= state.capacity) { $('pw-found-err').textContent = 'Your shop is full! Put a pet up for adoption or make your shop bigger.'; return; }
     if (forSale && salePets().length >= SALE_CAP) { $('pw-found-err').textContent = 'The For Adoption pen is full! Wait for a family to adopt one first.'; return; }
     var p = meeting.data; p.name = name; p.id = state.nextId++; if (forSale) p.forSale = true;
     state.pets.push(p); save();
@@ -2036,7 +2047,7 @@ permalink: /games/pet-shop-3d/
     function addBtn(label, fn, disabled) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn'; b.textContent = label; b.disabled = !!disabled; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); btns.appendChild(b); }
     addBtn('✏️ Rename', function () { openRename(p); });
     if (!sale && canRide(p)) addBtn(riding && riding.id === p.id ? '🏇 Riding now' : '🏇 Ride', function () { mount(p); }, riding && riding.id === p.id);
-    if (sale) addBtn('↩ Bring back', function () { bringBack(p.id); }, homePets().length + pendingList().length >= state.capacity);
+    if (sale) addBtn('↩ Bring back', function () { bringBack(p.id); }, homePets().length + pendingSpots() >= state.capacity);
     else addBtn('📋 Put up for adoption', function () { listPet(p.id); }, salePets().length >= SALE_CAP);
     if (!sale) {
       el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-pressed', picked.indexOf(p.id) > -1 ? 'true' : 'false');
@@ -2076,14 +2087,14 @@ permalink: /games/pet-shop-3d/
     if (picked.length !== 2) return;
     var a = byId(picked[0]), b = byId(picked[1]);
     if (!a || !b || a.type !== b.type || a.baby || b.baby || a.gender === b.gender) return;
-    if (homePets().length + pendingList().length >= state.capacity) { shopMsg('Your shop needs room for the new baby! Put a pet up for adoption or make your shop bigger.'); return; }
+    if (homePets().length + pendingSpots() >= state.capacity) { shopMsg('Your shop needs room for the new baby! Put a pet up for adoption or make your shop bigger.'); return; }
     var breedName;
     if (!isPet(a.type)) breedName = a.breed;
     else if (a.breed === b.breed) breedName = a.breed;
     else { var r = Math.random(); breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix'; }
     var color = Math.random() < 0.15 ? (isPet(a.type) ? pick(COLORS).name : pick(SPECIES[a.type].looks)[0]) : (Math.random() < 0.5 ? a.color : b.color);
-    startBaby(a, b, breedName, color); picked = []; save();
-    shopMsg('💞 ' + a.name + ' and ' + b.name + ' are expecting a baby! It will arrive in 5 minutes, even if you go exploring.');
+    var e = startBaby(a, b, breedName, color, state.capacity - homePets().length - pendingSpots()); picked = []; save();
+    shopMsg('💞 ' + a.name + ' and ' + b.name + ' are expecting ' + (e.count > 1 ? e.count + ' babies' : 'a baby') + '! ' + (e.count > 1 ? 'They' : 'It') + ' will arrive in 5 minutes, even if you go exploring.');
     renderShop();
   });
   function listPet(id) {
@@ -2095,7 +2106,7 @@ permalink: /games/pet-shop-3d/
   }
   function bringBack(id) {
     var p = byId(id); if (!p) return;
-    if (homePets().length + pendingList().length >= state.capacity) { shopMsg('Your shop is full!'); return; }
+    if (homePets().length + pendingSpots() >= state.capacity) { shopMsg('Your shop is full!'); return; }
     delete p.forSale; save(); syncPens();
     if (request && request.petId === id) clearRequest();
     shopMsg('↩ ' + p.name + ' came back to your shop.'); renderShop();
