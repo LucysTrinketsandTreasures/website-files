@@ -54,6 +54,7 @@ permalink: /games/pet-shop/
 </section>
 
 <style>
+  .ps-tag.expect { background: #ffe0ec; }
   .ps-gtag { display: inline-block; margin: 2px 0; padding: 1px 9px; border-radius: 999px; font-size: .75rem; font-weight: 700; }
   .ps-gtag.boy { background: #c7e4ff; color: #2a5a8a; }
   .ps-gtag.girl { background: #ffcfe4; color: #9a2a5e; }
@@ -138,6 +139,25 @@ permalink: /games/pet-shop/
   function growLeft(p) { return Math.max(1, Math.ceil((p.bornAt + GROW_MS - Date.now()) / 60000)); }
   function babyTag(cls, p) { return '<span class="' + cls + '">Baby · grows up in ' + growLeft(p) + ' min</span> '; }
   function growUp() { var grew = []; state.pets.forEach(function (p) { startClocks(p); if (p.baby && Date.now() - p.bornAt >= GROW_MS) { p.baby = false; delete p.bornAt; grew.push(p); } }); return grew; }
+  // Breeding takes 5 minutes: the parents are "expecting" until the baby arrives
+  var BREED_MS = 5 * 60 * 1000;
+  function pendingList() { if (!state.pending) state.pending = []; return state.pending; }
+  function expecting(p) { var l = pendingList(); for (var i = 0; i < l.length; i++) if (l[i].mom === p.id || l[i].dad === p.id) return l[i]; return null; }
+  function expectTag(cls, p) { var e = expecting(p); return e ? '<span class="' + cls + ' expect">🍼 Baby in ' + Math.max(1, Math.ceil((e.due - Date.now()) / 60000)) + ' min</span> ' : ''; }
+  function startBaby(a, b, breedName, color) {
+    var mom = a.gender === 'girl' ? a : b, dad = mom === a ? b : a;
+    var e = { due: Date.now() + BREED_MS, mom: mom.id, dad: dad.id, parents: [a.name, b.name], type: a.type, breed: breedName, color: color };
+    pendingList().push(e); a.restUntil = b.restUntil = e.due; return e;
+  }
+  function births() {
+    var born = [], l = pendingList();
+    for (var i = l.length - 1; i >= 0; i--) {
+      var e = l[i]; if (Date.now() < e.due) continue;
+      var baby = ensureGender({ id: state.nextId++, type: e.type, breed: e.breed, color: e.color, name: newName(), baby: true, bornAt: e.due });
+      state.pets.push(baby); born.push({ baby: baby, parents: e.parents }); l.splice(i, 1);
+    }
+    return born;
+  }
   state.pets.forEach(ensureGender);
   state.pets.forEach(startClocks);
   var found = null;
@@ -208,7 +228,7 @@ permalink: /games/pet-shop/
       '<div class="ps-name"></div>' +
       '<div class="ps-info"></div>' +
       (p.baby ? babyTag('ps-tag', p) : '') +
-      (resting ? '<span class="ps-tag rest">Resting</span>' : '') +
+      (expecting(p) ? expectTag('ps-tag', p) : (resting ? '<span class="ps-tag rest">Resting</span>' : '')) +
       '<div><button class="ps-btn ps-sell" type="button">🏡 Find a home (🪙 ' + value(p) + ')</button></div>';
     el.querySelector('.ps-name').textContent = p.name;
     el.querySelector('.ps-info').textContent = isWorldAnimal(p) ? p.color + ' ' + kind(p) : p.color + ' ' + p.breed + ' ' + kind(p);
@@ -231,6 +251,7 @@ permalink: /games/pet-shop/
     var i = picked.indexOf(p.id);
     if (i > -1) { picked.splice(i, 1); renderPets(); return; }
     if (p.baby) { say(p.name + ' is still a baby! Only grown-ups can breed.'); return; }
+    if (expecting(p)) { say(p.name + ' is waiting for a baby to arrive! Try again after it\'s born.'); return; }
     if (p.restUntil && p.restUntil > Date.now()) { say(p.name + ' is resting right now. Try again in a little while!'); return; }
     if (picked.length === 1) {
       var first = byId(picked[0]);
@@ -249,7 +270,7 @@ permalink: /games/pet-shop/
     if (picked.length !== 2) return;
     var a = byId(picked[0]), b = byId(picked[1]);
     if (!a || !b || a.type !== b.type || a.baby || b.baby || a.gender === b.gender) return;
-    if (state.pets.length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
+    if (state.pets.length + pendingList().length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
     var breedName;
     if (isWorldAnimal(a) || a.breed === b.breed) breedName = a.breed;
     else {
@@ -257,12 +278,10 @@ permalink: /games/pet-shop/
       breedName = r < 0.35 ? a.breed : r < 0.7 ? b.breed : a.breed.replace(' mix', '') + ' & ' + b.breed.replace(' mix', '') + ' mix';
     }
     var color = Math.random() < 0.15 && !isWorldAnimal(a) ? pick(COLORS).name : (Math.random() < 0.5 ? a.color : b.color);
-    var baby = ensureGender({ id: state.nextId++, type: a.type, breed: breedName, color: color, name: newName(), baby: true, bornAt: Date.now() });
-    state.pets.push(baby);
-    a.restUntil = b.restUntil = Date.now() + REST_MS;
+    startBaby(a, b, breedName, color);
     picked = [];
     save();
-    say('💞 ' + a.name + ' and ' + b.name + ' welcomed a baby ' + kind(baby) + ' named ' + baby.name + '!');
+    say('💞 ' + a.name + ' and ' + b.name + ' are expecting a baby! It will arrive in 5 minutes.');
     renderPets();
   }
 
@@ -327,7 +346,7 @@ permalink: /games/pet-shop/
   }
 
   function adoptFound() {
-    if (state.pets.length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
+    if (state.pets.length + pendingList().length >= state.capacity) { say('Your shop is full! Find a home for a pet or make your shop bigger.'); return; }
     found.id = state.nextId++;
     state.pets.push(found);
     say('❤️ You adopted ' + found.name + '! They are waiting for you at your pet shop.');
@@ -356,7 +375,13 @@ permalink: /games/pet-shop/
     say('A brand new pet shop! Head to the forest to find pets.');
     show('city');
   });
-  setInterval(function () { var grew = growUp(); if (grew.length) { save(); renderPets(); say('🎉 ' + grew.map(function (p) { return p.name; }).join(' and ') + ' grew up!'); } }, 3000);
+  setInterval(function () {
+    var born = births(), grew = growUp(); if (!born.length && !grew.length) return;
+    save(); renderPets();
+    var msgs = born.map(function (x) { return '🍼 ' + x.parents.join(' and ') + ' welcomed a baby ' + kind(x.baby) + ' named ' + x.baby.name + '!'; });
+    if (grew.length) msgs.push('🎉 ' + grew.map(function (p) { return p.name; }).join(' and ') + ' grew up!');
+    say(msgs.join(' '));
+  }, 3000);
   setInterval(function () { if (!$('ps-city').hidden && !document.querySelector('.ps-pet:focus')) renderPets(); }, 5000);
 
   show('city');
