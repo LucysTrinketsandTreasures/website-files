@@ -1738,6 +1738,7 @@ permalink: /games/pet-shop-3d/
   function mount(p) {
     if (!canRide(p)) return;
     if (riding) dismount(true);
+    if (p.following) { delete p.following; save(); syncPens(); }
     var mesh = makeMesh(p); mesh.userData.hover = mesh.userData.hover || 0; mesh.scale.multiplyScalar(RIDES[p.type].big); scene.add(mesh);
     player.scale.setScalar(0.85); rideShadow.visible = !!RIDES[p.type].fly;
     riding = { id: p.id, pet: p, mesh: mesh, ride: RIDES[p.type], seat: seatOf(mesh) };
@@ -1779,14 +1780,49 @@ permalink: /games/pet-shop-3d/
         entry = penPets[p.id] = { data: p, mesh: mesh, target: null, wait: rand(0, 2), speed: sp ? Math.min(sp.speed, 1.8) : rand(1, 1.8), pause: 0, place: null };
       }
       entry.data = p; entry.mesh.userData.tricks = p.tricks || [];
-      if (entry.place !== homeKey(p)) placeIn(entry);
+      if (p.following) entry.place = 'follow';
+      else if (entry.place !== homeKey(p)) placeIn(entry);
     });
     Object.keys(penPets).forEach(function (id) { if (!ids[id]) { scene.remove(penPets[id].mesh); delete penPets[id]; } });
     if (riding) { var rp = null; state.pets.forEach(function (x) { if (x.id === riding.id) rp = x; }); if (!rp || !canRide(rp) || rp !== riding.pet) dismount(true); else $('pw-dismount-label').textContent = 'Get off ' + rp.name; }
     hud();
   }
 
+  /* ---------- Follow me: up to 3 animals walk behind you ---------- */
+  var MAX_FOLLOW = 3;
+  function followers() { return state.pets.filter(function (x) { return x.following; }); }
+  function canFollow(p) { var sp = SPECIES[p.type]; return !(sp && sp.hab === 'water') && !p.forSale; }
+  function toggleFollow(p) {
+    if (p.following) { delete p.following; toast('🏠 ' + p.name + ' went back home.'); }
+    else {
+      if (!canFollow(p)) return;
+      if (followers().length >= MAX_FOLLOW) { toast('Only ' + MAX_FOLLOW + ' animals can follow you at once!'); return; }
+      p.following = true; delete p.onBreak;
+      if (riding && riding.id === p.id) dismount(true);
+      toast('🐾 ' + p.name + ' is following you!');
+    }
+    save(); syncPens();
+  }
+  function followStep(a, dt, t) {
+    var list = followers(), idx = list.indexOf(a.data), m = a.mesh;
+    var back = 2.6 + idx * 2.3 + (riding ? 1.5 : 0), side = (idx % 2 ? 1 : -1) * (idx ? 1.1 : 0), ry = player.rotation.y;
+    var tx = player.position.x - Math.sin(ry) * back + Math.cos(ry) * side, tz = player.position.z - Math.cos(ry) * back - Math.sin(ry) * side;
+    var dx = tx - m.position.x, dz = tz - m.position.z, dist = Math.hypot(dx, dz);
+    if (dist > 30) { m.position.set(tx, 0, tz); m.visible = true; return; }
+    var moving = dist > 0.6;
+    if (moving) {
+      var spd = Math.min(28, Math.max(4, dist * 3.2));
+      m.position.x += dx / dist * Math.min(dist, spd * dt); m.position.z += dz / dist * Math.min(dist, spd * dt);
+      var want = Math.atan2(dx, dz) + (m.userData.move === 'side' ? Math.PI / 2 : 0), diff = want - m.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+      m.rotation.y += diff * Math.min(1, dt * 8);
+    }
+    m.visible = true;
+    animatePet(m, t, moving, !moving);
+  }
+
   function wander(a, dt, t) {
+    if (a.data && a.data.following) { followStep(a, dt, t); return; }
     var near = a.mesh.visible && a.mesh.position.distanceTo(player.position) < 6;
     if (a.pause > 0) { a.pause -= dt; animatePet(a.mesh, t, false, near); return; }
     if (!a.target) {
@@ -2271,7 +2307,7 @@ permalink: /games/pet-shop-3d/
       bb.textContent = water ? '🐟 Must stay in water' : p.onBreak ? '🏠 Back home' : '🎪 Take a break here';
       bb.disabled = water;
       bb.addEventListener('click', function () {
-        p.onBreak = !p.onBreak; save(); syncPens();
+        p.onBreak = !p.onBreak; if (p.onBreak) delete p.following; save(); syncPens();
         $('pw-train-msg').textContent = p.onBreak ? '🎪 ' + p.name + ' is playing in the Training Lot!' : '🏠 ' + p.name + ' went back home.';
         renderTrain();
       });
@@ -2717,7 +2753,7 @@ permalink: /games/pet-shop-3d/
     el.className = 'pw-pet' + (sale ? ' forsale' : ' can-pick') + (picked.indexOf(p.id) > -1 ? ' picked' : '');
     el.innerHTML = '<div class="pw-face' + (p.baby ? ' baby' : '') + '" style="background:' + genderBg(p) + '">' + emoji(p) + '</div>' + genderTag(p) +
       '<div class="pw-name"></div><div class="pw-info"></div>' +
-      happyTag(p) + (p.onBreak && !sale ? '<span class="pw-tag">🎪 On a break</span> ' : '') + (p.special && SPECIALS[p.special] ? '<span class="pw-tag sp-' + p.special + '">' + SPECIALS[p.special].label + '</span> ' : '') + (p.baby ? babyTag('pw-tag', p) : '') + (!sale ? (expecting(p) ? expectTag('pw-tag', p) : (resting ? '<span class="pw-tag rest">😴 Resting · can breed in ' + Math.max(1, Math.ceil((p.restUntil - Date.now()) / 60000)) + ' min</span>' : '')) : '') +
+      happyTag(p) + (p.following ? '<span class="pw-tag">🐾 Following you</span> ' : '') + (p.onBreak && !sale ? '<span class="pw-tag">🎪 On a break</span> ' : '') + (p.special && SPECIALS[p.special] ? '<span class="pw-tag sp-' + p.special + '">' + SPECIALS[p.special].label + '</span> ' : '') + (p.baby ? babyTag('pw-tag', p) : '') + (!sale ? (expecting(p) ? expectTag('pw-tag', p) : (resting ? '<span class="pw-tag rest">😴 Resting · can breed in ' + Math.max(1, Math.ceil((p.restUntil - Date.now()) / 60000)) + ' min</span>' : '')) : '') +
       '<div class="pw-petbtns"></div>';
     el.querySelector('.pw-name').textContent = p.name;
     el.querySelector('.pw-info').textContent = describe(p);
@@ -2725,6 +2761,7 @@ permalink: /games/pet-shop-3d/
     var btns = el.querySelector('.pw-petbtns');
     function addBtn(label, fn, disabled) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn'; b.textContent = label; b.disabled = !!disabled; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); btns.appendChild(b); }
     addBtn('✏️ Rename', function () { openRename(p); });
+    if (!sale) addBtn(p.following ? '🛑 Stop following' : (canFollow(p) ? '🐾 Follow me' : '🐟 Stays in water'), function () { toggleFollow(p); renderShop(); }, !canFollow(p) || (!p.following && followers().length >= MAX_FOLLOW));
     if (!sale && canRide(p)) addBtn(riding && riding.id === p.id ? '🏇 Riding now' : '🏇 Ride', function () { mount(p); }, riding && riding.id === p.id);
     else if (!sale && RIDES[p.type] && !p.baby && isResting(p)) addBtn('😴 Too tired to ride', function () {}, true);
     if (sale) addBtn('↩ Bring back', function () { bringBack(p.id); }, homePets().length + pendingSpots() >= state.capacity);
@@ -2781,7 +2818,7 @@ permalink: /games/pet-shop-3d/
   function listPet(id) {
     var p = byId(id); if (!p) return;
     if (salePets().length >= SALE_CAP) { shopMsg('The For Adoption pen is full!'); return; }
-    p.forSale = true; delete p.onBreak; save(); syncPens(); questEvent('list');
+    p.forSale = true; delete p.onBreak; delete p.following; save(); syncPens(); questEvent('list');
     shopMsg('📋 ' + p.name + (SPECIES[p.type] && SPECIES[p.type].home === 'aquarium' ? ' is now up for adoption in the Aquarium.' : ' moved to the For Adoption pen.') + ' Families will send requests!');
     renderShop();
   }
@@ -2857,7 +2894,7 @@ permalink: /games/pet-shop-3d/
       BIOMES.forEach(function (b) { b.group.visible = rectDist(cx, cz, b) < 115; });
       NE_WOODS.group.visible = rectDist(cx, cz, NE_WOODS) < 115;
       updateSeeThrough(player.position.x, player.position.z);
-      Object.keys(penPets).forEach(function (id) { var m = penPets[id].mesh; m.visible = m.position.distanceTo(camera.position) < 100 && !(riding && String(riding.id) === id); });
+      Object.keys(penPets).forEach(function (id) { var m = penPets[id].mesh; m.visible = (penPets[id].data.following || m.position.distanceTo(camera.position) < 100) && !(riding && String(riding.id) === id); });
     }
     if (started) {
       var now = Date.now();
