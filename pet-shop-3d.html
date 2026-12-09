@@ -230,6 +230,7 @@ permalink: /games/pet-shop-3d/
   .pw-entry.missing .pw-face { border: 3px dashed #d8d2dc; color: #b8b0be; font-weight: 700; font-family: var(--font-body); }
   .pw-entry.missing .pw-name { color: var(--ink-soft); }
   .pw-entry .pw-name { font-size: .92rem; }
+  .pw-entry .pw-where { font-size: .74rem; font-weight: 700; color: #4a7a4a; background: #e2f7dc; border-radius: 999px; padding: 1px 8px; }
   .pw-tag.sp-rainbow { background: linear-gradient(90deg,#ffb0b0,#fff3a0,#a8d8ff,#d4b8ff); }
   .pw-tag.sp-mystic { background: linear-gradient(90deg,#d4b8ff,#8ae0e8); }
   .pw-tag.sp-legendary { background: linear-gradient(90deg,#fff3b0,#ffc94a); }
@@ -1899,9 +1900,11 @@ permalink: /games/pet-shop-3d/
     return list.sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
   function owned(kindKey) { return state.pets.filter(function (p) { return p.type === kindKey; }); }
-  function bookCard(face, bg, title, sub, have, onClick, rare) {
+  function biomeLine(k) { return k.where.map(function (n) { var b = BIOMES.filter(function (x) { return x.name === n; })[0]; return (b ? b.emoji : '🌲') + ' ' + n; }).join(' · '); }
+  function bookCard(face, bg, title, sub, have, onClick, rare, place) {
     var b = document.createElement(onClick ? 'button' : 'div'); b.className = 'pw-entry' + (have ? ' have' : ' missing'); if (onClick) { b.type = 'button'; b.addEventListener('click', onClick); }
-    b.innerHTML = '<div class="pw-face"></div><div class="pw-name"></div><div class="pw-info"></div>';
+    b.innerHTML = '<div class="pw-face"></div><div class="pw-name"></div><div class="pw-where"></div><div class="pw-info"></div>';
+    b.querySelector('.pw-where').textContent = place || '';
     var f = b.querySelector('.pw-face'); f.textContent = have ? face : '?'; f.style.background = have ? bg : '#ffffff';
     b.querySelector('.pw-name').textContent = title;
     b.querySelector('.pw-info').textContent = sub;
@@ -1913,7 +1916,7 @@ permalink: /games/pet-shop-3d/
     var kinds = bookKinds(), grid = $('pw-bookgrid'), found = 0; grid.innerHTML = '';
     kinds.forEach(function (k) {
       var n = owned(k.key).length; if (n) found++;
-      grid.appendChild(bookCard(k.emoji, k.bg, k.name, n ? 'You have ' + n : 'Not found yet', n > 0, function () { showBookKind(k); }));
+      grid.appendChild(bookCard(k.emoji, k.bg, k.name, n ? 'You have ' + n : 'Not found yet', n > 0, function () { showBookKind(k); }, null, biomeLine(k)));
     });
     $('pw-book-title').textContent = '📖 Animal Handbook';
     $('pw-book-sub').textContent = 'You have ' + found + ' of ' + kinds.length + ' kinds of animals. Tap one to see all its types!';
@@ -1926,14 +1929,14 @@ permalink: /games/pet-shop-3d/
       var bg = k.by === 'breed' ? k.bg : lookOf({ type: k.key, color: t }).hex;
       var rare = k.by === 'breed' ? (RARE.indexOf(t) > -1 ? '⭐ Rare' : '') : (lookOf({ type: k.key, color: t }).rare ? '⭐ Rare' : '');
       var count = mine.filter(function (p) { return k.by === 'breed' ? p.breed === t : p.color === t; }).length;
-      grid.appendChild(bookCard(k.emoji, bg, t + (k.by === 'breed' ? '' : ' ' + k.name.toLowerCase()), have ? 'You have ' + count : 'Not found yet', have, null, rare));
+      grid.appendChild(bookCard(k.emoji, bg, t + (k.by === 'breed' ? '' : ' ' + k.name.toLowerCase()), have ? 'You have ' + count : 'Not found yet', have, null, rare, biomeLine(k)));
     });
     SPECIAL_KEYS.forEach(function (sk) {
       var sp = SPECIALS[sk], count = mine.filter(function (p) { return p.special === sk; }).length;
-      grid.appendChild(bookCard(k.emoji, sp.bg, sp.word.replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + k.name.toLowerCase(), count ? 'You have ' + count : 'Not found yet', count > 0, null, sp.label));
+      grid.appendChild(bookCard(k.emoji, sp.bg, sp.word.replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + k.name.toLowerCase(), count ? 'You have ' + count : 'Not found yet', count > 0, null, sp.label, biomeLine(k)));
     });
     $('pw-book-title').textContent = k.emoji + ' ' + plural(k.name, 2);
-    $('pw-book-sub').textContent = 'Lives in: ' + (k.where.length ? k.where.join(' and ') : '?') + ' · Home: ' + k.home + (k.ride ? ' · 🏇 You can ride it!' : '');
+    $('pw-book-sub').textContent = 'Found in: ' + biomeLine(k) + (k.where.length > 1 ? ' Biomes' : ' Biome') + ' · Home: ' + k.home + (k.ride ? ' · 🏇 You can ride it!' : '');
     $('pw-book-back').hidden = false; $('pw-bookcard').scrollTop = 0;
   }
   $('pw-book-btn').addEventListener('click', function () { if (started && !anyModalOpen()) openBook(); });
