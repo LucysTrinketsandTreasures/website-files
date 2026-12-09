@@ -336,7 +336,8 @@ permalink: /games/pet-shop-3d/
   function pendingList() { if (!state.pending) state.pending = []; return state.pending; }
   function expecting(p) { var l = pendingList(); for (var i = 0; i < l.length; i++) if (l[i].mom === p.id || l[i].dad === p.id) return l[i]; return null; }
   function expectTag(cls, p) { var e = expecting(p); if (!e) return ''; var n = e.count || 1; return '<span class="' + cls + ' expect">🍼 ' + (n > 1 ? n + ' babies' : 'Baby') + ' in ' + Math.max(1, Math.ceil((e.due - Date.now()) / 60000)) + ' min</span> '; }
-  function litterText(x) { var n = x.babies.length, names = x.babies.map(function (b) { return b.name; }); if (n === 1) return x.parents.join(' and ') + ' welcomed a baby ' + kind(x.baby) + ' named ' + x.baby.name + '!'; return x.parents.join(' and ') + ' welcomed a litter of ' + n + ' ' + plural(kind(x.baby), n) + ': ' + names.slice(0, -1).join(', ') + ' and ' + names[n - 1] + '!'; }
+  function babyLabel(b) { return b.name + ' (' + (b.gender === 'girl' ? '♀ girl' : '♂ boy') + ')'; }
+  function litterText(x) { var n = x.babies.length, names = x.babies.map(babyLabel); if (n === 1) return x.parents.join(' and ') + ' welcomed a baby ' + kind(x.baby) + ' named ' + names[0] + '!'; return x.parents.join(' and ') + ' welcomed a litter of ' + n + ' ' + plural(kind(x.baby), n) + ': ' + names.slice(0, -1).join(', ') + ' and ' + names[n - 1] + '!'; }
   function pendingSpots() { var n = 0; pendingList().forEach(function (e) { n += e.count || 1; }); return n; }
   function rollLitter(room) { var n = 1 + Math.floor(Math.random() * 5); return Math.max(1, Math.min(n, room)); }  // 1 to 5 babies, each equally likely
   function plural(word, n) { if (n === 1) return word; if (/fish$/.test(word)) return word; if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies'; return word + 's'; }
@@ -429,7 +430,7 @@ permalink: /games/pet-shop-3d/
   function news(text) {
     var box = $('pw-news'), d = document.createElement('div'); d.className = 'pw-newsitem'; d.textContent = text; box.appendChild(d);
     while (box.children.length > 4) box.removeChild(box.firstChild);
-    setTimeout(function () { d.classList.add('out'); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 600); }, 7000);
+    setTimeout(function () { d.classList.add('out'); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 600); }, Math.max(7000, text.length * 110));
   }
   function toast(text) { var m = $('pw-msg'); m.textContent = text; m.classList.add('on'); clearTimeout(msgTimer); msgTimer = setTimeout(function () { m.classList.remove('on'); }, 3400); }
   function hud() {
