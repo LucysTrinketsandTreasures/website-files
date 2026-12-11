@@ -119,7 +119,7 @@ function hills(off,col,amp,base,sc){
   ctx.lineTo(W,H);ctx.closePath();ctx.fill();
 }
 function emoji(e,x,y,size,rot){
-  ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
+  ctx.save();ctx.fillStyle='#000';ctx.translate(x,y);if(rot)ctx.rotate(rot);
   ctx.font=size+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(e,0,0);ctx.restore();
 }
