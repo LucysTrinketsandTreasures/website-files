@@ -89,7 +89,7 @@ function result(){
   let h='<div class="big">'+t.icon+'</div><div>You are a...</div><h2>'+t.name+'!</h2><p class="desc">'+t.desc+'</p>';
   h+='<div class="match">Your best friend trinket: <b>'+p.icon+' '+p.name+'</b></div>';
   h+='<div class="bars">';
-  keys.slice().sort((a,b)=>(sc[b]||0)-(sc[a]||0)).forEach(k=>{
+  keys.slice().sort((a,b)=>((b===res)-(a===res))||((sc[b]||0)-(sc[a]||0))).forEach(k=>{
     h+='<div><span>'+T[k].icon+' '+T[k].name+'</span><em><i style="width:'+((sc[k]||0)/top*100)+'%"></i></em></div>';
   });
   h+='</div><div class="note" id="note"></div><div class="row"><button class="pill fill" id="share">Share my result 💌</button><button class="pill" id="again">Take it again 🔁</button></div>';
