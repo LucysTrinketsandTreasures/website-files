@@ -1,0 +1,370 @@
+---
+permalink: /games/trinket-shop-tycoon/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trinket Shop Tycoon | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  h2{font-family:'Dancing Script',cursive;font-size:1.9rem;margin:0 0 6px}
+  p.sub{margin:4px 0 16px}
+  .card{background:#fff;max-width:620px;margin:0 auto 16px;padding:16px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  small{display:block;opacity:.7;font-weight:500}
+  button{font:inherit;color:inherit}
+  .pill{border:2px solid var(--purple);background:#fff;padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill:hover:not([disabled]){background:#efe3fa}
+  .pill[disabled]{opacity:.4;cursor:not-allowed}
+  .pill.big{background:var(--purple);font-size:1.15rem;padding:12px 26px}
+  .sm{width:32px;height:32px;border-radius:50%;border:2px solid var(--purple);background:#fff;font-weight:700;font-size:1.1rem;cursor:pointer;padding:0}
+  .sm[disabled]{opacity:.4;cursor:not-allowed}
+  details{text-align:left;max-width:620px;margin:0 auto 14px;background:#fff;border-radius:16px;padding:10px 16px;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+  summary{cursor:pointer;font-weight:700}
+  details ol{margin:8px 0 2px;padding-left:20px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stat{background:#f7f1fc;border-radius:14px;padding:8px 4px}
+  .stat b{font-size:1.2rem;display:block}
+  .stat small{font-size:.75rem}
+  .bar{height:14px;background:#efe8f7;border-radius:999px;overflow:hidden;margin:12px auto 4px}
+  .bar i{display:block;height:100%;background:var(--purple-d);border-radius:999px;transition:width .3s}
+  .banner{background:#fff8e1}
+  .banner p{margin:4px 0}
+  .prod,.upg{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;text-align:left;padding:12px;border:2px solid #f0e8f7;border-radius:16px;margin:10px 0}
+  .pname{display:flex;gap:10px;align-items:center}
+  .pi{font-size:2rem}
+  .ctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .pstock{text-align:right}
+  .price{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+  .price b{min-width:34px;text-align:center}
+  .tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:700}
+  .tag.good{background:#d8f5d0}.tag.fair{background:#fff3c4}.tag.pricey{background:#ffd9b3}.tag.bad{background:#ffc9d4}
+  .pips{letter-spacing:2px;color:var(--purple-d);font-size:.85rem}
+  .log{max-height:260px;overflow:auto;text-align:left;margin-top:8px}
+  .line{padding:6px 10px;border-radius:10px;margin:4px 0;animation:in .3s}
+  .line.good{background:#eefbea}.line.meh{background:#fff4e6}.line.bad{background:#fdebf0}.line.sum{background:#f1e8fb;font-weight:700}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}}
+  .hint{min-height:1.3em;font-size:.9rem;margin-top:8px}
+  .trophy{font-weight:700;color:var(--purple-d)}
+  @media(max-width:420px){.stat b{font-size:1rem}}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Trinket Shop Tycoon</h1>
+<p class="sub">Craft trinkets, set your prices and run your own shop!</p>
+
+<details>
+  <summary>How to play</summary>
+  <ol>
+    <li><b>Make</b> trinkets. Each one costs money and uses up craft hours.</li>
+    <li><b>Set your prices.</b> Out of stock? Raise them. Lots left over? Lower them.</li>
+    <li><b>Open the shop</b> and watch your customers shop.</li>
+    <li>Spend your earnings on <b>upgrades</b> and new crafts.</li>
+    <li>Sell $400 worth of trinkets to win the Golden Trinket! 🏆</li>
+  </ol>
+</details>
+
+<div class="card">
+  <div class="stats" id="stats"></div>
+  <div class="bar"><i id="goalfill"></i></div>
+  <div class="trophy" id="goaltext"></div>
+</div>
+
+<div class="card banner" id="banner"></div>
+<div class="card" id="craft"></div>
+<div class="card" id="openCard"></div>
+<div class="card" id="logCard" style="display:none"><h2>Shop Log</h2><div class="log" id="log" aria-live="polite"></div></div>
+<div class="card" id="upgrades"></div>
+<div class="card"><button class="pill" id="reset" data-act="reset">Start over</button></div>
+
+<script>
+const GOAL=400, KEY='trinketTycoon';
+const PRODUCTS=[
+  {id:'bookmark',name:'Bookmark',plural:'Bookmarks',icon:'🔖',cost:1,hours:1,market:4},
+  {id:'bracelet',name:'Friendship Bracelet',plural:'Friendship Bracelets',icon:'📿',cost:2,hours:1,market:6},
+  {id:'rock',name:'Rock Buddy',plural:'Rock Buddies',icon:'🪨',cost:1,hours:1,market:5},
+  {id:'ring',name:'Rubber Band Ring',plural:'Rubber Band Rings',icon:'💍',cost:1,hours:1,market:4},
+  {id:'crochet',name:'Crochet Heart',plural:'Crochet Hearts',icon:'💜',cost:3,hours:2,market:10,learn:'crochet'},
+  {id:'resin',name:'Resin Keychain',plural:'Resin Keychains',icon:'🔑',cost:5,hours:2,market:14,learn:'resin'}
+];
+const UPG=[
+  {id:'table',icon:'🪑',name:'Bigger Craft Table',desc:'+2 craft hours every day',costs:[30,60,100]},
+  {id:'shelf',icon:'🗄️',name:'More Shelves',desc:'Room for 6 more items',costs:[25,50,90]},
+  {id:'sign',icon:'🪧',name:'Cute Shop Sign',desc:'+2 customers every day',costs:[20,45,80]},
+  {id:'bag',icon:'🎁',name:'Gift Bags',desc:'Customers will pay about 10% more',costs:[35,70,110]}
+];
+const LEARN=[
+  {id:'crochet',icon:'💜',name:'Learn Crochet Hearts',desc:'A new, pricier trinket to sell',cost:40},
+  {id:'resin',icon:'🔑',name:'Learn Resin Keychains',desc:'Your priciest trinket yet',cost:80}
+];
+const NAMES=['Ava','Mia','Leo','Noah','Zoe','Emma','Ben','Lily','Max','Ruby','Sam','Ella','Owen','Nora','Jack','Ivy','Eli','Cora','Finn','Hazel'];
+const FACES=['👧','👦','🧒','👩','👨','🧑','👵','👴','🧓'];
+
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.random()*a.length|0];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function wpick(items,w){let t=w.reduce((a,b)=>a+b,0)*Math.random();for(let i=0;i<items.length;i++){t-=w[i];if(t<=0)return items[i]}return items[items.length-1]}
+
+function fresh(){
+  const s={day:1,money:20,earned:0,rep:1,stock:{},prices:{},hours:6,lvl:{table:0,shelf:0,sign:0,bag:0},learned:{crochet:false,resin:false},won:false,today:null,phase:'plan',lastLog:[],note:''};
+  PRODUCTS.forEach(p=>{s.stock[p.id]=0;s.prices[p.id]=p.market});
+  return s;
+}
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&s.day&&s.stock&&s.prices&&s.lvl&&s.learned){
+      const f=fresh();
+      const m={...f,...s,lvl:{...f.lvl,...s.lvl},learned:{...f.learned,...s.learned},stock:{...f.stock,...s.stock},prices:{...f.prices,...s.prices}};
+      if(m.phase==='running')m.phase='plan';
+      return m;
+    }
+  }catch(e){}
+  return fresh();
+}
+let S=load(), view={money:S.money,earned:S.earned}, timer=null, out=null, idx=0, confirmReset=false;
+function save(){if(S.phase==='running')return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const learned=()=>PRODUCTS.filter(p=>!p.learn||S.learned[p.learn]);
+const total=()=>Object.values(S.stock).reduce((a,b)=>a+b,0);
+const cap=()=>12+6*S.lvl.shelf;
+const hoursMax=()=>6+2*S.lvl.table;
+const stars=()=>{const f=Math.floor(S.rep);return '★'.repeat(f)+'☆'.repeat(5-f)};
+function custCount(){
+  let n=4+2*S.lvl.sign+(Math.floor(S.rep)-1);
+  if(S.today.event==='fair')n+=3;
+  if(S.today.event==='rain')n-=2;
+  return Math.max(2,n);
+}
+function rollToday(){
+  const r=Math.random();
+  S.today={trend:pick(learned()).id,event:r<.15?'fair':r<.25?'rain':null};
+}
+function helpIfBroke(){
+  if(S.money<1&&total()===0){S.money+=10;S.note='💜 Your family chipped in $10 to help you keep going!'}
+  else S.note='';
+}
+
+/* ---------- actions ---------- */
+function make(id,n){
+  const p=PRODUCTS.find(x=>x.id===id);let made=0;
+  for(let i=0;i<n;i++){
+    if(S.money<p.cost||S.hours<p.hours||total()>=cap())break;
+    S.money-=p.cost;S.hours-=p.hours;S.stock[id]++;made++;
+  }
+  if(made){save();render()}
+}
+function priceStep(id,d){
+  const p=PRODUCTS.find(x=>x.id===id);
+  S.prices[id]=clamp(S.prices[id]+d,1,p.market*3);
+  save();render();
+}
+function buyUpg(id){
+  const u=UPG.find(x=>x.id===id),l=S.lvl[id];
+  if(l>=u.costs.length||S.money<u.costs[l])return;
+  S.money-=u.costs[l];S.lvl[id]++;
+  if(id==='table'&&S.phase==='plan')S.hours+=2;
+  save();render();
+}
+function learnCraft(id){
+  const c=LEARN.find(x=>x.id===id);
+  if(S.learned[id]||S.money<c.cost)return;
+  S.money-=c.cost;S.learned[id]=true;save();render();
+}
+
+/* ---------- the shop day ---------- */
+function simulate(){
+  const avail=learned(),n=custCount(),events=[];
+  const names=[...NAMES].sort(()=>Math.random()-.5);
+  let earned=0,served=0,pricey=0,oos=0,rep=S.rep;
+  for(let i=0;i<n;i++){
+    const who=names[i%names.length],face=pick(FACES);
+    const want=wpick(avail,avail.map(p=>p.id===S.today.trend?3:1));
+    const tol=(.7+Math.random()*.8)*(1+.1*S.lvl.bag)*(1+(S.rep-1)*.03);
+    let target=want,switched=false;
+    if(S.stock[want.id]<=0){
+      const alts=avail.filter(p=>S.stock[p.id]>0);
+      if(alts.length&&Math.random()<.5){target=pick(alts);switched=true}
+      else{oos++;rep-=.05;events.push({cls:'bad',text:`${face} ${who} wanted a ${want.name}, but you were out. 😕`});continue}
+    }
+    const price=S.prices[target.id];
+    if(price<=target.market*tol){
+      S.stock[target.id]--;S.money+=price;earned+=price;served++;rep+=.06;
+      events.push({cls:'good',gain:price,text:`${face} ${who} ${switched?`picked a ${target.name} instead and bought it`:`bought a ${target.name}`} for $${price}! 😊`});
+    }else{
+      pricey++;events.push({cls:'meh',text:`${face} ${who} thought the ${target.name} was too pricey. 😬`});
+    }
+  }
+  S.rep=clamp(rep,1,5);S.earned+=earned;
+  return{events,n,earned,served,pricey,oos};
+}
+function startDay(){
+  if(S.phase!=='plan'||total()===0)return;
+  view={money:S.money,earned:S.earned};
+  out=simulate();idx=0;
+  S.phase='running';S.lastLog=[];
+  render();
+  timer=setInterval(tick,450);
+}
+function tick(){if(idx>=out.events.length)finishReplay();else step()}
+function step(){
+  const e=out.events[idx++];
+  S.lastLog.push({cls:e.cls,text:e.text});
+  if(e.gain){view.money+=e.gain;view.earned+=e.gain}
+  renderStats();renderLog();
+}
+function skip(){
+  if(!timer)return;
+  while(idx<out.events.length)step();
+  finishReplay();
+}
+function finishReplay(){
+  clearInterval(timer);timer=null;
+  S.phase='summary';
+  S.lastLog.push({cls:'sum',text:`☀️ Day ${S.day} is over! You earned $${out.earned} from ${out.served} of ${out.n} customers.`});
+  let tip='';
+  if(out.oos>=2)tip='Customers wanted things you ran out of. Make more of the popular ones!';
+  else if(out.pricey>=2)tip='A few customers thought prices were high. Try lowering them a little.';
+  else if(total()>cap()*.6)tip='You have lots left over. Try lower prices or a different mix.';
+  else if(out.served===out.n)tip='Everyone bought something! Try raising prices a bit to earn more.';
+  if(tip)S.lastLog.push({cls:'meh',text:'💡 '+tip});
+  if(!S.won&&S.earned>=GOAL){S.won=true;S.lastLog.push({cls:'sum',text:'🏆 You sold $'+GOAL+' of trinkets and earned the Golden Trinket! Keep playing as long as you like.'})}
+  save();render();
+}
+function nextDay(){
+  if(S.phase!=='summary')return;
+  S.day++;S.hours=hoursMax();S.phase='plan';S.lastLog=[];
+  rollToday();helpIfBroke();
+  view={money:S.money,earned:S.earned};
+  save();render();
+}
+function reset(){
+  if(!confirmReset){confirmReset=true;render();return}
+  confirmReset=false;S=fresh();rollToday();view={money:S.money,earned:S.earned};save();render();
+}
+
+/* ---------- drawing the page ---------- */
+function tagFor(p){
+  const r=S.prices[p.id]/p.market;
+  if(r<=.85)return['Bargain 😍','good'];
+  if(r<=1.15)return['Fair 🙂','fair'];
+  if(r<=1.5)return['Pricey 😬','pricey'];
+  return['Too much 🙅','bad'];
+}
+function renderStats(){
+  const run=S.phase==='running';
+  $('stats').innerHTML=
+    `<div class="stat"><small>Day</small><b>${S.day}</b></div>`+
+    `<div class="stat"><small>Money</small><b>💰 $${run?view.money:S.money}</b></div>`+
+    `<div class="stat"><small>Reputation</small><b>${stars()}</b></div>`+
+    `<div class="stat"><small>${run?'Shop':'Shelf · Hours'}</small><b>${run?'Open!':total()+'/'+cap()+' · '+S.hours+'⏰'}</b></div>`;
+  const e=run?view.earned:S.earned;
+  $('goalfill').style.width=Math.min(100,e/GOAL*100)+'%';
+  $('goaltext').textContent=S.won?'🏆 Golden Trinket earned! ($'+e+' sold)':'Goal: sell $'+GOAL+' of trinkets 🏆  ($'+e+' so far)';
+}
+function renderBanner(){
+  if(S.phase==='running'){$('banner').innerHTML='<h2>The shop is open!</h2><p>Watch your customers…</p>';return}
+  const t=PRODUCTS.find(p=>p.id===S.today.trend);
+  let h=`<h2>Day ${S.day}</h2><p>${t.icon} <b>${t.plural}</b> are extra popular today!</p>`;
+  if(S.today.event==='fair')h+='<p>🎪 Craft fair in town! 3 extra customers.</p>';
+  if(S.today.event==='rain')h+='<p>🌧️ Rainy day… 2 fewer customers.</p>';
+  h+=`<p>About <b>${custCount()}</b> customers expected.</p>`;
+  if(S.note)h+=`<p><b>${S.note}</b></p>`;
+  $('banner').innerHTML=h;
+}
+function renderCraft(){
+  if(S.phase==='running'){$('craft').style.display='none';return}
+  $('craft').style.display='';
+  const plan=S.phase==='plan';
+  let h=`<h2>Craft &amp; Price</h2><small>${plan?'You have '+S.hours+' craft hours left today. Unused hours do not carry over.':'Crafting is closed until tomorrow. Set your prices for the next day!'}</small>`;
+  learned().forEach(p=>{
+    const can=n=>plan&&S.money>=p.cost*n&&S.hours>=p.hours*n&&total()+n<=cap();
+    const [label,cls]=tagFor(p);
+    h+=`<div class="prod">
+      <div class="pname"><span class="pi">${p.icon}</span><div><b>${p.name}</b><small>costs $${p.cost} · ${p.hours} hr · market $${p.market}</small></div></div>
+      <div class="pstock">In stock<br><b>${S.stock[p.id]}</b></div>
+      <div class="ctrl">
+        <button class="pill" data-act="make" data-id="${p.id}" data-n="1" ${can(1)?'':'disabled'}>Make 1</button>
+        <button class="pill" data-act="make" data-id="${p.id}" data-n="3" ${can(3)?'':'disabled'}>Make 3</button>
+      </div>
+      <div class="price">
+        <button class="sm" data-act="pdown" data-id="${p.id}" aria-label="Lower price">−</button>
+        <b>$${S.prices[p.id]}</b>
+        <button class="sm" data-act="pup" data-id="${p.id}" aria-label="Raise price">+</button>
+        <span class="tag ${cls}">${label}</span>
+      </div>
+    </div>`;
+  });
+  if(plan&&total()>=cap())h+='<small>🗄️ Your shelves are full! Sell some items or buy more shelves.</small>';
+  $('craft').innerHTML=h;
+}
+function renderOpen(){
+  let h='';
+  if(S.phase==='plan'){
+    h=`<button class="pill big" data-act="open" ${total()===0?'disabled':''}>Open the shop! 🛍️</button><div class="hint">${total()===0?'Make something to sell first!':'Ready? Your customers are waiting.'}</div>`;
+  }else if(S.phase==='running'){
+    h='<button class="pill big" data-act="skip">⏩ Skip to the end</button>';
+  }else{
+    h=`<button class="pill big" data-act="next">Start Day ${S.day+1} ☀️</button>`;
+  }
+  $('openCard').innerHTML=h;
+}
+function renderLog(){
+  const c=$('logCard');
+  if(!S.lastLog.length){c.style.display='none';return}
+  c.style.display='';
+  $('log').innerHTML=S.lastLog.map(l=>`<div class="line ${l.cls}">${l.text}</div>`).join('');
+  $('log').scrollTop=$('log').scrollHeight;
+}
+function renderUpgrades(){
+  const lock=S.phase==='running';
+  let h='<h2>Shop Upgrades</h2>';
+  UPG.forEach(u=>{
+    const l=S.lvl[u.id],max=l>=u.costs.length,pips='●'.repeat(l)+'○'.repeat(u.costs.length-l);
+    h+=`<div class="upg"><div class="pname"><span class="pi">${u.icon}</span><div><b>${u.name}</b> <span class="pips">${pips}</span><small>${u.desc}</small></div></div>`+
+      (max?'<span class="tag good">Maxed ✨</span>':`<button class="pill" data-act="upg" data-id="${u.id}" ${lock||S.money<u.costs[l]?'disabled':''}>Buy $${u.costs[l]}</button>`)+'</div>';
+  });
+  LEARN.forEach(c=>{
+    const got=S.learned[c.id];
+    h+=`<div class="upg"><div class="pname"><span class="pi">${c.icon}</span><div><b>${c.name}</b><small>${c.desc}</small></div></div>`+
+      (got?'<span class="tag good">Learned ✓</span>':`<button class="pill" data-act="learn" data-id="${c.id}" ${lock||S.money<c.cost?'disabled':''}>Learn $${c.cost}</button>`)+'</div>';
+  });
+  $('upgrades').innerHTML=h;
+}
+function render(){
+  renderStats();renderBanner();renderCraft();renderOpen();renderLog();renderUpgrades();
+  $('reset').textContent=confirmReset?'Really start over? Tap again':'Start over';
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');
+  if(!b||b.disabled)return;
+  const a=b.dataset.act,id=b.dataset.id;
+  if(a!=='reset'&&confirmReset){confirmReset=false;$('reset').textContent='Start over'}
+  if(a==='make')make(id,+b.dataset.n);
+  else if(a==='pup')priceStep(id,1);
+  else if(a==='pdown')priceStep(id,-1);
+  else if(a==='open')startDay();
+  else if(a==='skip')skip();
+  else if(a==='next')nextDay();
+  else if(a==='upg')buyUpg(id);
+  else if(a==='learn')learnCraft(id);
+  else if(a==='reset')reset();
+});
+
+if(!S.today||!PRODUCTS.some(p=>p.id===S.today.trend))rollToday();
+if(S.phase==='plan'&&!S.lastLog.length)helpIfBroke();
+view={money:S.money,earned:S.earned};
+render();
+</script>
+</body>
+</html>
+{% endraw %}
