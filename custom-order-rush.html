@@ -1,0 +1,174 @@
+---
+permalink: /games/custom-order-rush/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custom Order Rush | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  h2{font-family:'Dancing Script',cursive;font-size:1.8rem;margin:0 0 4px}
+  p.sub{margin:4px 0 16px}
+  .card{background:#fff;max-width:620px;margin:0 auto 30px;padding:16px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08);position:relative}
+  .top{display:flex;justify-content:space-between;font-weight:700;font-size:1.1rem;margin-bottom:10px}
+  .cust{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .slot{background:#f7f1fc;border-radius:14px;padding:8px 6px;min-height:118px;font-size:.85rem}
+  .slot.empty{opacity:.55;display:flex;align-items:center;justify-content:center}
+  .who{font-size:1rem;margin-bottom:4px}
+  .order{display:flex;flex-direction:column;align-items:center;gap:4px;margin:4px 0 6px;line-height:1.2}
+  .badge{position:relative;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.5rem;box-shadow:inset -3px -4px 8px rgba(0,0,0,.15)}
+  .badge small{position:absolute;right:-4px;bottom:-4px;background:#fff;border-radius:50%;width:20px;height:20px;font-size:.8rem;line-height:20px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .pbar{height:8px;background:#e6dcef;border-radius:999px;overflow:hidden}
+  .pbar i{display:block;height:100%;background:#8fd694}
+  .pbar i.low{background:#ff6f91}
+  .bench{margin-top:14px;padding-top:10px;border-top:2px dashed #eadff5}
+  .bench.off{opacity:.45;pointer-events:none}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+  .opt{font:inherit;font-weight:700;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer}
+  .opt.on{background:var(--purple)}
+  .sw{width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #ddd;cursor:pointer;padding:0}
+  .sw.on{box-shadow:0 0 0 3px var(--purple-d)}
+  .build{font-weight:700;margin:10px 0}
+  .pill{font:inherit;border:2px solid var(--purple);background:var(--purple);color:var(--ink);padding:11px 28px;border-radius:999px;cursor:pointer;font-weight:700;font-size:1.1rem}
+  .pill:hover{background:#c7a6ec}
+  .say{min-height:1.6em;font-weight:700;margin-top:10px}
+  .say.good{color:#3d9b4a}.say.bad{color:#d6456b}
+  .panel{position:absolute;inset:0;background:rgba(255,255,255,.95);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;z-index:5}
+  .panel[hidden]{display:none}
+  .panel p{max-width:380px;line-height:1.5}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Custom Order Rush</h1>
+<p class="sub">Customers want custom trinkets, and they're not very patient!</p>
+
+<div class="card">
+  <div class="top"><span id="score"></span><span id="lives"></span></div>
+  <div class="cust" id="cust"></div>
+  <div class="bench off" id="bench">
+    <h2>Workbench</h2>
+    <div class="row" id="items"></div>
+    <div class="row" id="colors"></div>
+    <div class="row" id="charms"></div>
+    <div class="build" id="build"></div>
+    <button class="pill" id="serve">Serve! 🛎️</button>
+  </div>
+  <div class="say" id="say" aria-live="polite"></div>
+  <div class="panel" id="panel">
+    <h2 id="ptitle">Ready to open?</h2>
+    <p id="ptext">Customers will order a trinket by item, color and charm. Build exactly what they ask for, then tap Serve! Faster service earns bigger tips. Three angry customers and your shop closes for the day.</p>
+    <button class="pill" id="go">Open the shop! 🛍️</button>
+  </div>
+</div>
+
+<script>
+const COLORS=[{id:'pink',hex:'#ff8fab',name:'Pink'},{id:'blue',hex:'#6ec6ff',name:'Blue'},{id:'yellow',hex:'#ffe066',name:'Yellow'},{id:'green',hex:'#8fd694',name:'Green'},{id:'purple',hex:'#b79bff',name:'Purple'},{id:'orange',hex:'#ffb347',name:'Orange'}];
+const ITEMS=[{id:'keychain',icon:'🔑',name:'Keychain'},{id:'bracelet',icon:'📿',name:'Bracelet'},{id:'ring',icon:'💍',name:'Ring'}];
+const CHARMS=[{id:'heart',sym:'♥',name:'Heart'},{id:'star',sym:'★',name:'Star'},{id:'moon',sym:'☾',name:'Moon'}];
+const FACES=['👧','👦','🧒','👩','👨','🧑','👵','👴'];
+const NAMES=['Ava','Mia','Leo','Noah','Zoe','Emma','Ben','Lily','Max','Ruby','Sam','Ella'];
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.random()*a.length|0];
+const by=(arr,id)=>arr.find(x=>x.id===id);
+let running=false,score=0,lives=3,slots=[null,null,null],build={item:null,color:null,charm:null},spawnT=1,timer=null,best=0;
+try{best=+localStorage.getItem('orderRushBest')||0}catch(e){}
+const level=()=>Math.floor(score/80);
+
+function makeOrder(){
+  const cp=COLORS.slice(0,Math.min(6,3+level())),hp=CHARMS.slice(0,level()>=2?3:2);
+  const max=Math.max(9,22-level()*1.5);
+  return{face:pick(FACES),who:pick(NAMES),item:pick(ITEMS).id,color:pick(cp).id,charm:pick(hp).id,pat:max,max:max};
+}
+function say(t,cls){const s=$('say');s.textContent=t;s.className='say '+(cls||'')}
+function renderTop(){
+  $('score').textContent='Score: '+score+(best?'  ·  Best: '+best:'');
+  $('lives').textContent='❤️'.repeat(Math.max(0,lives))+'🖤'.repeat(Math.max(0,3-lives));
+}
+function renderCust(){
+  $('cust').innerHTML=slots.map(c=>{
+    if(!c)return '<div class="slot empty">Waiting for a customer…</div>';
+    const col=by(COLORS,c.color),ch=by(CHARMS,c.charm),it=by(ITEMS,c.item),pct=Math.max(0,c.pat/c.max*100);
+    return '<div class="slot"><div class="who">'+c.face+' <b>'+c.who+'</b></div><div class="order"><span class="badge" style="background:'+col.hex+'">'+it.icon+'<small>'+ch.sym+'</small></span><span>'+col.name+' '+ch.name+' '+it.name+'</span></div><div class="pbar"><i class="'+(pct<30?'low':'')+'" style="width:'+pct+'%"></i></div></div>';
+  }).join('');
+}
+function renderBuild(){
+  const p=[build.color?by(COLORS,build.color).name:'___',build.charm?by(CHARMS,build.charm).name:'___',build.item?by(ITEMS,build.item).name:'___'];
+  $('build').textContent='Your trinket: '+p.join(' ');
+  document.querySelectorAll('[data-k]').forEach(b=>{b.classList.toggle('on',build[b.dataset.g]===b.dataset.k)});
+}
+function buildBench(){
+  function mk(box,list,group,fn){
+    const el=$(box);el.innerHTML='';
+    list.forEach(o=>{
+      const b=document.createElement('button');
+      b.dataset.k=o.id;b.dataset.g=group;
+      fn(b,o);
+      b.onclick=()=>{if(!running)return;build[group]=o.id;renderBuild()};
+      el.appendChild(b);
+    });
+  }
+  mk('items',ITEMS,'item',(b,o)=>{b.className='opt';b.textContent=o.icon+' '+o.name});
+  mk('colors',COLORS,'color',(b,o)=>{b.className='sw';b.style.background=o.hex;b.setAttribute('aria-label',o.name)});
+  mk('charms',CHARMS,'charm',(b,o)=>{b.className='opt';b.textContent=o.sym+' '+o.name});
+}
+function tick(){
+  if(!running)return;
+  slots.forEach((c,i)=>{
+    if(c){c.pat-=.1;if(c.pat<=0){slots[i]=null;lives--;say(c.who+' left angry. 😠','bad')}}
+  });
+  spawnT-=.1;
+  if(spawnT<=0){
+    const i=slots.indexOf(null);
+    if(i>=0)slots[i]=makeOrder();
+    spawnT=Math.max(2.2,6-level()*.5)+Math.random()*1.5;
+  }
+  renderCust();renderTop();
+  if(lives<=0)end();
+}
+function serve(){
+  if(!running)return;
+  if(!build.item||!build.color||!build.charm){say('Pick an item, a color and a charm first!','bad');return}
+  let bi=-1;
+  slots.forEach((c,i)=>{
+    if(c&&c.item===build.item&&c.color===build.color&&c.charm===build.charm&&(bi<0||c.pat<slots[bi].pat))bi=i;
+  });
+  if(bi<0){score=Math.max(0,score-3);say('Nobody ordered that! −3 points 😬','bad');renderTop();return}
+  const c=slots[bi],pts=10+Math.ceil(10*c.pat/c.max);
+  score+=pts;slots[bi]=null;build={item:null,color:null,charm:null};
+  say(c.who+' loved it! +'+pts+' ⭐','good');
+  renderCust();renderTop();renderBuild();
+}
+function start(){
+  score=0;lives=3;slots=[null,null,null];build={item:null,color:null,charm:null};spawnT=1;
+  running=true;$('panel').hidden=true;$('bench').classList.remove('off');
+  say('');renderTop();renderCust();renderBuild();
+  clearInterval(timer);timer=setInterval(tick,100);
+}
+function end(){
+  running=false;clearInterval(timer);
+  $('bench').classList.add('off');
+  let t='Your score: '+score+'.';
+  if(score>best){best=score;try{localStorage.setItem('orderRushBest',best)}catch(e){}t+=' That is a new best! 🏆'}
+  else t+=' Best: '+best+'.';
+  $('ptitle').textContent='The shop is closed!';
+  $('ptext').textContent=t;
+  $('go').textContent='Play again 🔁';
+  $('panel').hidden=false;
+  renderTop();
+}
+$('go').onclick=start;
+$('serve').onclick=serve;
+buildBench();renderTop();renderCust();renderBuild();
+</script>
+</body>
+</html>
+{% endraw %}
