@@ -1,0 +1,139 @@
+---
+permalink: /games/squishy-squeeze/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Squishy Squeeze | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 16px}
+  .card{background:#fff;max-width:560px;margin:0 auto 30px;padding:18px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .count{font-size:2.2rem;font-weight:700}
+  .count small{display:block;font-size:.9rem;opacity:.7;font-weight:500}
+  .bar{height:14px;background:#efe8f7;border-radius:999px;overflow:hidden;margin:10px auto 4px;max-width:340px}
+  .bar i{display:block;height:100%;width:0;background:var(--purple-d);border-radius:999px;transition:width .3s}
+  .next{font-size:.9rem;min-height:1.3em}
+  .stage{position:relative;height:300px;display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}
+  .squishy{position:relative;width:200px;height:170px;box-shadow:inset -12px -14px 24px rgba(0,0,0,.12),inset 10px 10px 20px rgba(255,255,255,.55),0 12px 16px rgba(0,0,0,.12);transform-origin:50% 100%}
+  .squishy.press{transform:scale(1.28,.68);transition:transform .08s}
+  .squishy.boing{animation:boing .55s}
+  @keyframes boing{0%{transform:scale(1.28,.68)}35%{transform:scale(.86,1.18)}60%{transform:scale(1.08,.94)}80%{transform:scale(.97,1.03)}100%{transform:scale(1)}}
+  .eye{position:absolute;top:58px;width:16px;height:20px;background:#3b3040;border-radius:50%;transition:height .08s,top .08s}
+  .eye.l{left:56px}.eye.r{right:56px}
+  .eye::after{content:'';position:absolute;top:3px;left:3px;width:5px;height:5px;background:#fff;border-radius:50%}
+  .mouth{position:absolute;left:50%;top:92px;width:28px;height:14px;margin-left:-14px;border-bottom:4px solid #3b3040;border-radius:0 0 28px 28px;transition:all .08s}
+  .cheek{position:absolute;top:84px;width:20px;height:12px;background:rgba(255,120,150,.45);border-radius:50%}
+  .cheek.l{left:28px}.cheek.r{right:28px}
+  .press .eye{height:5px;top:66px}
+  .press .eye::after{display:none}
+  .press .mouth{height:18px;width:18px;margin-left:-9px;border:4px solid #3b3040;border-radius:50%}
+  .pop{position:absolute;font-weight:700;font-size:1.4rem;color:var(--purple-d);pointer-events:none;animation:floatup .8s forwards}
+  @keyframes floatup{to{transform:translateY(-80px);opacity:0}}
+  .toast{min-height:1.6em;font-weight:700;color:var(--purple-d);margin:6px 0}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+  .pill{font:inherit;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill.on{background:var(--purple)}
+  .pill[disabled]{opacity:.45;cursor:not-allowed}
+  .sparkle{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff;animation:tw 1.6s infinite}
+  @keyframes tw{50%{opacity:.2}}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Squishy Squeeze</h1>
+<p class="sub">Squish the squishy! Unlock new ones as you go.</p>
+
+<div class="card">
+  <div class="count"><span id="n">0</span><small>squishes</small></div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="next" id="next"></div>
+  <div class="stage" id="stage">
+    <div class="squishy" id="sq">
+      <div class="eye l"></div><div class="eye r"></div>
+      <div class="cheek l"></div><div class="cheek r"></div>
+      <div class="mouth"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="row" id="collection"></div>
+  <div class="row"><button class="pill" id="snd">🔊 Sound on</button></div>
+</div>
+
+<script>
+const SQ=[
+  {name:'Marshmallow',at:0,  bg:'linear-gradient(145deg,#fff,#f3e9f7)',r:'48% 52% 46% 54% / 58% 56% 44% 42%'},
+  {name:'Strawberry', at:25, bg:'linear-gradient(145deg,#ffb3c6,#ff7a9c)',r:'50% 50% 42% 42% / 62% 62% 38% 38%'},
+  {name:'Mochi',      at:75, bg:'linear-gradient(145deg,#d8f5d0,#9fdc9a)',r:'38% 62% 40% 60% / 55% 50% 50% 45%'},
+  {name:'Blueberry',  at:150,bg:'linear-gradient(145deg,#bcd8ff,#6f9cf0)',r:'55% 45% 55% 45% / 50% 50% 50% 50%'},
+  {name:'Rainbow',    at:300,bg:'linear-gradient(135deg,#ff9aa2,#ffdf8a,#b5ead7,#a0c4ff,#d4a5ff)',r:'50% 50% 50% 50% / 65% 65% 35% 35%'},
+  {name:'Galaxy',     at:500,bg:'radial-gradient(circle at 30% 30%,#7b5bd6,#2a1f5c 70%)',r:'46% 54% 50% 50% / 56% 54% 46% 44%',sparkles:true}
+];
+let count=0,sel=0,sound=true,actx=null;
+try{const s=JSON.parse(localStorage.getItem('squishy')||'{}');count=s.count||0;sel=s.sel||0;sound=s.sound!==false}catch(e){}
+const $=id=>document.getElementById(id),sq=$('sq'),stage=$('stage');
+const unlocked=i=>count>=SQ[i].at;
+if(!unlocked(sel))sel=0;
+
+function save(){try{localStorage.setItem('squishy',JSON.stringify({count,sel,sound}))}catch(e){}}
+function skin(){
+  const s=SQ[sel];sq.style.background=s.bg;sq.style.borderRadius=s.r;
+  sq.querySelectorAll('.sparkle').forEach(e=>e.remove());
+  if(s.sparkles)for(let i=0;i<10;i++){const d=document.createElement('i');d.className='sparkle';d.style.left=Math.random()*90+5+'%';d.style.top=Math.random()*40+5+'%';d.style.animationDelay=Math.random()*1.5+'s';sq.appendChild(d)}
+}
+function ui(){
+  $('n').textContent=count;
+  const nxt=SQ.findIndex(s=>s.at>count);
+  if(nxt<0){$('fill').style.width='100%';$('next').textContent='You unlocked every squishy! 🎉'}
+  else{const prev=SQ[nxt-1].at,span=SQ[nxt].at-prev;$('fill').style.width=((count-prev)/span*100)+'%';$('next').textContent=(SQ[nxt].at-count)+' more squishes to unlock '+SQ[nxt].name}
+  const c=$('collection');c.innerHTML='';
+  SQ.forEach((s,i)=>{const b=document.createElement('button');b.className='pill'+(i===sel?' on':'');b.disabled=!unlocked(i);b.textContent=unlocked(i)?s.name:'🔒 '+s.at;b.onclick=()=>{sel=i;skin();ui();save()};c.appendChild(b)});
+  $('snd').textContent=sound?'🔊 Sound on':'🔇 Sound off';
+}
+function squeak(){
+  if(!sound)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;
+    o.type='sine';o.frequency.setValueAtTime(420+Math.random()*200,t);o.frequency.exponentialRampToValueAtTime(180,t+.12);
+    g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.15);
+  }catch(e){}
+}
+function pop(e){
+  const r=stage.getBoundingClientRect(),d=document.createElement('span');
+  d.className='pop';d.textContent='+1';
+  d.style.left=(e.clientX-r.left-10+(Math.random()*30-15))+'px';d.style.top=(e.clientY-r.top-20)+'px';
+  stage.appendChild(d);setTimeout(()=>d.remove(),800);
+}
+let pressed=false;
+function press(e){
+  if(pressed)return;pressed=true;
+  sq.classList.remove('boing');sq.classList.add('press');
+  const before=SQ.map((s,i)=>unlocked(i));
+  count++;squeak();pop(e);
+  const j=SQ.findIndex((s,i)=>!before[i]&&unlocked(i));
+  if(j>=0){sel=j;skin();$('toast').textContent='🎉 New squishy unlocked: '+SQ[j].name+'!';setTimeout(()=>$('toast').textContent='',3500)}
+  ui();save();
+}
+function release(){
+  if(!pressed)return;pressed=false;
+  sq.classList.remove('press');void sq.offsetWidth;sq.classList.add('boing');
+}
+stage.addEventListener('pointerdown',press);
+addEventListener('pointerup',release);
+addEventListener('pointercancel',release);
+$('snd').onclick=()=>{sound=!sound;ui();save()};
+skin();ui();
+</script>
+</body>
+</html>
+{% endraw %}
