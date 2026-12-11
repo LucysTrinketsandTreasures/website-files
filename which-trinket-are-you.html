@@ -1,0 +1,113 @@
+---
+permalink: /games/which-trinket-are-you/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which Trinket Are You? | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  h2{font-family:'Dancing Script',cursive;font-size:2.2rem;margin:6px 0}
+  p.sub{margin:4px 0 16px}
+  .card{background:#fff;max-width:560px;margin:0 auto 30px;padding:20px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .prog{height:12px;background:#efe8f7;border-radius:999px;overflow:hidden;margin-bottom:6px}
+  .prog i{display:block;height:100%;width:0;background:var(--purple-d);border-radius:999px;transition:width .3s}
+  .count{font-size:.85rem;opacity:.7;margin-bottom:12px}
+  .q{font-size:1.35rem;font-weight:700;margin:10px 0 16px}
+  .ans{display:block;width:100%;font:inherit;font-weight:700;text-align:left;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:12px 16px;border-radius:16px;margin:10px 0;cursor:pointer;transition:transform .1s,background .15s}
+  .ans:hover{background:#f3eafb;transform:translateY(-2px)}
+  .big{font-size:5rem;line-height:1.1}
+  .desc{line-height:1.6;margin:8px 0 14px}
+  .match{background:#f7f1fc;border-radius:14px;padding:10px;margin:12px 0}
+  .bars{text-align:left;margin:14px 0}
+  .bars div{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.9rem}
+  .bars span{width:150px;white-space:nowrap}
+  .bars em{flex:1;height:12px;background:#efe8f7;border-radius:999px;overflow:hidden}
+  .bars em i{display:block;height:100%;background:var(--purple-d);border-radius:999px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
+  .pill{font:inherit;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:9px 18px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill.fill{background:var(--purple)}
+  .pill:hover{background:#efe3fa}
+  .note{min-height:1.4em;font-size:.9rem;color:var(--purple-d);font-weight:700}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Which Trinket Are You?</h1>
+<p class="sub">Answer 6 quick questions to find your trinket twin!</p>
+
+<div class="card" id="card"></div>
+
+<script>
+const T={
+  bookmark:{icon:'🔖',name:'Bookmark',pal:'crochet',desc:"You're thoughtful, curious and always ready for the next chapter. You notice the little details other people miss, and you always know exactly where you left off."},
+  bracelet:{icon:'📿',name:'Friendship Bracelet',pal:'squishy',desc:"You're loyal, loving and the one who ties everyone together. Friends feel lucky to have you, and you never forget the people who matter most."},
+  crochet:{icon:'💜',name:'Crochet Heart',pal:'bookmark',desc:"You're warm, kind and patient. Everything you touch gets a little bit cozier, and people come to you when they need comfort."},
+  rock:{icon:'🪨',name:'Rock Buddy',pal:'bracelet',desc:"You're steady, funny and solid as a rock. Friends can always count on you, and there's a lot of personality hiding behind that calm little face."},
+  resin:{icon:'🔑',name:'Resin Keychain',pal:'rock',desc:"You're bold, bright and one of a kind. You see beauty in new ways, and you shine the most when you're creating something."},
+  squishy:{icon:'🫧',name:'Squishy',pal:'bracelet',desc:"You're playful, cheerful and impossible not to love. You turn any ordinary day into a fun one, and you give the very best hugs."}
+};
+const Q=[
+  {q:"It's Saturday! What sounds best?",a:[["Curling up with a good book",'bookmark','crochet'],["A big hangout with all my friends",'bracelet','squishy'],["Making something cozy by hand",'crochet','bookmark'],["Exploring outside for cool finds",'rock','resin']]},
+  {q:"Pick a color mood:",a:[["Soft, calm pastels",'crochet','bookmark'],["Bright rainbow colors",'squishy','bracelet'],["Deep, sparkly jewel tones",'resin','rock'],["Earthy and natural",'rock','bookmark']]},
+  {q:"Your friends would say you're...",a:[["Super loyal",'bracelet','rock'],["The funny one",'squishy','rock'],["So creative",'resin','crochet'],["A great listener",'bookmark','crochet']]},
+  {q:"Pick a snack:",a:[["Warm cookies",'crochet','squishy'],["Trail mix",'rock','bracelet'],["Candy!",'squishy','resin'],["Tea and toast",'bookmark','crochet']]},
+  {q:"Your secret superpower is...",a:[["Making everyone feel included",'bracelet','crochet'],["Never giving up",'rock','resin'],["Imagining whole new worlds",'bookmark','resin'],["Making people laugh",'squishy','bracelet']]},
+  {q:"Where do you relax best?",a:[["A cozy blanket fort",'crochet','squishy'],["A sunny rock by a stream",'rock','bracelet'],["A quiet library corner",'bookmark','resin'],["A glittery craft table",'resin','bracelet']]}
+];
+const $=id=>document.getElementById(id);
+let idx=0,sc={},res=null;
+
+function ask(){
+  const q=Q[idx];
+  let h='<div class="prog"><i style="width:'+(idx/Q.length*100)+'%"></i></div><div class="count">Question '+(idx+1)+' of '+Q.length+'</div><div class="q">'+q.q+'</div>';
+  q.a.forEach((a,i)=>{h+='<button class="ans" data-i="'+i+'">'+a[0]+'</button>'});
+  $('card').innerHTML=h;
+  document.querySelectorAll('.ans').forEach(b=>{b.onclick=()=>pick(+b.dataset.i)});
+}
+function pick(i){
+  const a=Q[idx].a[i];
+  sc[a[1]]=(sc[a[1]]||0)+2;
+  sc[a[2]]=(sc[a[2]]||0)+1;
+  idx++;
+  if(idx<Q.length)ask();else result();
+}
+function result(){
+  const keys=Object.keys(T);
+  const top=Math.max.apply(null,keys.map(k=>sc[k]||0));
+  const tied=keys.filter(k=>(sc[k]||0)===top);
+  res=tied[Math.random()*tied.length|0];
+  const t=T[res],p=T[t.pal];
+  let h='<div class="big">'+t.icon+'</div><div>You are a...</div><h2>'+t.name+'!</h2><p class="desc">'+t.desc+'</p>';
+  h+='<div class="match">Your best friend trinket: <b>'+p.icon+' '+p.name+'</b></div>';
+  h+='<div class="bars">';
+  keys.slice().sort((a,b)=>(sc[b]||0)-(sc[a]||0)).forEach(k=>{
+    h+='<div><span>'+T[k].icon+' '+T[k].name+'</span><em><i style="width:'+((sc[k]||0)/top*100)+'%"></i></em></div>';
+  });
+  h+='</div><div class="note" id="note"></div><div class="row"><button class="pill fill" id="share">Share my result 💌</button><button class="pill" id="again">Take it again 🔁</button></div>';
+  $('card').innerHTML=h;
+  $('again').onclick=()=>{idx=0;sc={};ask()};
+  $('share').onclick=share;
+}
+function note(t){$('note').textContent=t}
+function share(){
+  const msg="I'm a "+T[res].name+"! "+T[res].icon+" Which trinket are you?";
+  const url=location.href;
+  if(navigator.share){navigator.share({title:'Which Trinket Are You?',text:msg,url:url}).catch(()=>{});return}
+  try{
+    navigator.clipboard.writeText(msg+' '+url).then(()=>note('Copied! Paste it to share 💜'),()=>note('Copy this: '+msg+' '+url));
+  }catch(e){note('Copy this: '+msg+' '+url)}
+}
+ask();
+</script>
+</body>
+</html>
+{% endraw %}
