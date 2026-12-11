@@ -1,0 +1,185 @@
+---
+permalink: /games/pet-dash/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pet Dash | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:820px;margin:0 auto 30px;padding:14px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  canvas{display:block;width:100%;aspect-ratio:800/320;border-radius:14px;touch-action:none;cursor:pointer}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 4px}
+  .pet{font:inherit;font-weight:700;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:7px 14px;border-radius:999px;cursor:pointer}
+  .pet.on{background:var(--purple)}
+  .pet[disabled]{opacity:.5;cursor:not-allowed}
+  .help{font-size:.9rem;opacity:.8;margin:6px 0 0}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Pet Dash</h1>
+<p class="sub">Run, jump and collect coins. Unlock new pets as you go!</p>
+
+<div class="card">
+  <canvas id="c" width="800" height="320"></canvas>
+  <div class="row" id="pets"></div>
+  <div class="help" id="help">Tap, click or press Space to jump. Jump again in mid-air for a double jump!</div>
+</div>
+
+<script>
+const W=800,H=320,GY=252,$=id=>document.getElementById(id);
+const cv=$('c'),ctx=cv.getContext('2d');
+(function(){const d=window.devicePixelRatio||1;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)})();
+const FONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const PETS=[{e:'🐱',n:'Cat',need:0},{e:'🐶',n:'Dog',need:0},{e:'🐰',n:'Bunny',need:40},{e:'🦊',n:'Fox',need:100}];
+let save={coins:0,best:0,pet:0};
+try{Object.assign(save,JSON.parse(localStorage.getItem('petDash')||'{}'))}catch(e){}
+function persist(){try{localStorage.setItem('petDash',JSON.stringify(save))}catch(e){}}
+
+let st='menu',pet,obs,coins,dist,runCoins,speed,gap,cgap,clouds,overAt=0,newBest=false,last=0;
+clouds=[{x:80,y:40,s:1},{x:300,y:70,s:.8},{x:540,y:35,s:1.2},{x:720,y:80,s:.9}];
+
+function reset(){
+  pet={x:110,y:GY,vy:0,jumps:0,rot:0};
+  obs=[];coins=[];dist=0;runCoins=0;speed=330;gap=500;cgap=350;newBest=false;
+}
+const score=()=>Math.floor(dist/10)+runCoins*5;
+
+function jump(){
+  if(pet.jumps<2){pet.vy=pet.jumps===0?-820:-720;pet.jumps++}
+}
+function act(){
+  if(st==='menu'){reset();st='play';return}
+  if(st==='over'){if(Date.now()-overAt>450){reset();st='play'}return}
+  jump();
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();act()});
+addEventListener('keydown',e=>{
+  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();act()}
+});
+
+function spawnObs(){
+  const r=Math.random();
+  if(dist>1200&&r<.25)obs.push({e:'🐦',x:W+60,y:GY-52,w:34,h:24,fs:34});
+  else if(r<.65)obs.push({e:'🪨',x:W+60,y:GY,w:36,h:30,fs:38});
+  else obs.push({e:'🌲',x:W+60,y:GY,w:30,h:62,fs:62});
+}
+function spawnCoins(){
+  const n=4+(Math.random()*2|0),base=GY-30,peak=40+Math.random()*60;
+  for(let i=0;i<n;i++){
+    const t=n>1?i/(n-1):0;
+    coins.push({x:W+60+i*38,y:base-Math.sin(t*Math.PI)*peak,got:false});
+  }
+}
+function die(){
+  st='over';overAt=Date.now();
+  save.coins+=runCoins;
+  if(score()>save.best){save.best=score();newBest=true}
+  persist();buildPets();
+}
+function update(dt){
+  speed=Math.min(720,330+dist*.045);
+  dist+=speed*dt;
+  pet.vy+=2400*dt;pet.y+=pet.vy*dt;
+  if(pet.y>=GY){pet.y=GY;pet.vy=0;pet.jumps=0}
+  pet.rot=pet.y<GY?Math.max(-.4,Math.min(.4,pet.vy/1800)):0;
+  gap-=speed*dt;
+  if(gap<=0){spawnObs();gap=speed*(.95+Math.random()*.8)+150}
+  cgap-=speed*dt;
+  if(cgap<=0){spawnCoins();cgap=650+Math.random()*500}
+  obs.forEach(o=>{o.x-=speed*dt});
+  coins.forEach(c=>{c.x-=speed*dt});
+  obs=obs.filter(o=>o.x>-80);
+  coins=coins.filter(c=>c.x>-40&&!c.got);
+  clouds.forEach(c=>{c.x-=speed*.08*dt;if(c.x<-80)c.x=W+80});
+  const pl=pet.x-14,pr=pet.x+14,pt=pet.y-36,pb=pet.y-2;
+  for(let i=0;i<obs.length;i++){
+    const o=obs[i];
+    const l=o.x-o.w/2+3,r=o.x+o.w/2-3,t=o.y-o.h+3,b=o.y-3;
+    if(pr>l&&pl<r&&pb>t&&pt<b){die();return}
+  }
+  coins.forEach(c=>{
+    if(!c.got&&Math.hypot(c.x-pet.x,c.y-(pet.y-20))<30){c.got=true;runCoins++}
+  });
+}
+
+function hills(off,col,amp,base,sc){
+  ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=20)ctx.lineTo(x,base-amp-Math.sin((x+off)*sc)*amp);
+  ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+}
+function emoji(e,x,y,size,rot){
+  ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
+  ctx.font=size+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(e,0,0);ctx.restore();
+}
+function panel(title,lines){
+  ctx.fillStyle='rgba(255,255,255,.88)';
+  const x=210,y=70,w=380,h=150,r=18;
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#4a4150';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  ctx.font='600 40px "Dancing Script",cursive';ctx.fillText(title,W/2,y+52);
+  ctx.font='700 17px Quicksand,sans-serif';
+  lines.forEach((l,i)=>ctx.fillText(l,W/2,y+84+i*26));
+}
+function draw(){
+  const g=ctx.createLinearGradient(0,0,0,GY);g.addColorStop(0,'#cfe8ff');g.addColorStop(1,'#fdf1ff');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  clouds.forEach(c=>{
+    ctx.beginPath();ctx.ellipse(c.x,c.y,36*c.s,14*c.s,0,0,7);ctx.ellipse(c.x+22*c.s,c.y+4,28*c.s,11*c.s,0,0,7);ctx.ellipse(c.x-22*c.s,c.y+5,26*c.s,10*c.s,0,0,7);ctx.fill();
+  });
+  hills(dist*.1,'#d9ccf0',34,GY-10,.006);
+  hills(dist*.25,'#bfe3c4',26,GY+6,.009);
+  ctx.fillStyle='#9fd6a0';ctx.fillRect(0,GY,W,H-GY);
+  ctx.fillStyle='#86c488';ctx.fillRect(0,GY,W,6);
+  ctx.fillStyle='#b4e0b5';
+  for(let x=-(dist%70);x<W;x+=70)ctx.fillRect(x,GY+22,26,5);
+  for(let x=-((dist*1.0)%110)+40;x<W;x+=110)ctx.fillRect(x,GY+44,18,4);
+  ctx.fillStyle='rgba(0,0,0,.12)';
+  ctx.beginPath();ctx.ellipse(pet.x,GY+3,22-Math.min(10,(GY-pet.y)/10),6,0,0,7);ctx.fill();
+  coins.forEach(c=>emoji('🪙',c.x,c.y,26));
+  obs.forEach(o=>emoji(o.e,o.x,o.y-o.h/2,o.fs));
+  emoji(PETS[save.pet].e,pet.x,pet.y-22,46,pet.rot);
+  ctx.fillStyle='#4a4150';ctx.textBaseline='alphabetic';
+  ctx.font='700 20px Quicksand,sans-serif';ctx.textAlign='left';
+  ctx.fillText('Score '+score(),16,30);
+  ctx.textAlign='right';
+  ctx.fillText('🪙 '+runCoins+'   Best '+save.best,W-16,30);
+  if(st==='menu')panel('Pet Dash',['Tap, click or press Space to start!','Lifetime coins: '+save.coins]);
+  if(st==='over')panel('Oh no!',[(newBest?'New best score: ':'Score: ')+score()+(newBest?' 🏆':''),'You collected '+runCoins+' coins','Tap to try again']);
+}
+function frame(ts){
+  const dt=Math.min(.033,(ts-last)/1000||0);last=ts;
+  if(st==='play')update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+function buildPets(){
+  const box=$('pets');box.innerHTML='';
+  PETS.forEach((p,i)=>{
+    const ok=save.coins>=p.need;
+    const b=document.createElement('button');
+    b.className='pet'+(i===save.pet?' on':'');
+    b.disabled=!ok;
+    b.textContent=ok?p.e+' '+p.n:'🔒 '+p.n+' ('+p.need+' 🪙)';
+    b.onclick=()=>{save.pet=i;persist();buildPets()};
+    box.appendChild(b);
+  });
+}
+if(!PETS[save.pet]||save.coins<PETS[save.pet].need)save.pet=0;
+reset();buildPets();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
+{% endraw %}
