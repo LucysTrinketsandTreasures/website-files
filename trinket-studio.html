@@ -1,0 +1,127 @@
+---
+permalink: /games/trinket-studio/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trinket Studio | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 16px}
+  .card{background:#fff;max-width:560px;margin:0 auto 30px;padding:18px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  canvas{width:100%;max-width:400px;aspect-ratio:1;background:var(--bg);border-radius:16px;touch-action:none;cursor:pointer}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+  button,input{font:inherit}
+  .pill{border:2px solid var(--purple);background:#fff;color:var(--ink);padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill.on{background:var(--purple)}
+  .pill:hover{background:#efe3fa}
+  .sw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #ddd;cursor:pointer;padding:0}
+  .sw.on{box-shadow:0 0 0 3px var(--purple-d)}
+  input[type=text]{border:2px solid var(--purple);border-radius:999px;padding:7px 14px;width:200px;text-align:center}
+  small{display:block;opacity:.7}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Trinket Studio</h1>
+<p class="sub">Design your own trinket! Pick a bead, then tap the spots.</p>
+
+<div class="card">
+  <div class="row" id="types"></div>
+  <canvas id="c" width="400" height="400"></canvas>
+  <small>Tip: drag across the spots to paint quickly.</small>
+  <div class="row" id="colors"></div>
+  <div class="row" id="shapes"></div>
+  <div class="row"><input type="text" id="name" maxlength="24" placeholder="Name your trinket"></div>
+  <div class="row">
+    <button class="pill" id="surprise">🎲 Surprise me</button>
+    <button class="pill" id="clear">Clear</button>
+    <button class="pill" id="save">💾 Save picture</button>
+  </div>
+</div>
+
+<script>
+const TYPES={
+  bracelet:{label:'Bracelet',n:16,r:22,pos:i=>{const a=i/16*Math.PI*2-Math.PI/2;return[200+130*Math.cos(a),200+130*Math.sin(a)]},loop:[200,200,130]},
+  ring:{label:'Ring',n:9,r:25,pos:i=>{const a=i/9*Math.PI*2-Math.PI/2;return[200+95*Math.cos(a),200+95*Math.sin(a)]},loop:[200,200,95]},
+  keychain:{label:'Keychain',n:7,r:20,pos:i=>[200,105+i*46],loop:null}
+};
+const COLORS=['#ff8fab','#ffb347','#ffe066','#8fd694','#6ec6ff','#b79bff','#ff6f91','#ffffff','#5b5b6b','#c98b5a'];
+const SHAPES=['circle','heart','star'];
+let type='bracelet',color=COLORS[0],shape='circle',beads={};
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+
+function heart(c,x,y,s){c.beginPath();c.moveTo(x,y+s*.9);c.bezierCurveTo(x-s*1.4,y-s*.1,x-s*.7,y-s*1.2,x,y-s*.4);c.bezierCurveTo(x+s*.7,y-s*1.2,x+s*1.4,y-s*.1,x,y+s*.9);c.closePath()}
+function star(c,x,y,s){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?s*.5:s*1.15;c[i?'lineTo':'moveTo'](x+Math.cos(a)*r,y+Math.sin(a)*r)}c.closePath()}
+function path(c,sh,x,y,s){if(sh==='heart')heart(c,x,y,s);else if(sh==='star')star(c,x,y,s);else{c.beginPath();c.arc(x,y,s,0,7)}}
+
+function draw(exporting){
+  const T=TYPES[type];
+  ctx.clearRect(0,0,400,400);
+  ctx.fillStyle='#fdfbf6';ctx.fillRect(0,0,400,400);
+  ctx.strokeStyle='#cbbfd6';ctx.lineWidth=4;
+  if(T.loop){ctx.beginPath();ctx.arc(...T.loop,0,7);ctx.stroke()}
+  else{ // keychain: ring + chain
+    ctx.beginPath();ctx.arc(200,50,22,0,7);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(200,72);ctx.lineTo(200,105+(T.n-1)*46);ctx.stroke();
+  }
+  for(let i=0;i<T.n;i++){
+    const [x,y]=T.pos(i),b=beads[type+i];
+    if(b){
+      path(ctx,b.shape,x,y,T.r);ctx.fillStyle=b.color;ctx.fill();
+      ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.18)';ctx.stroke();
+      ctx.beginPath();ctx.arc(x-T.r*.3,y-T.r*.35,T.r*.18,0,7);ctx.fillStyle='rgba(255,255,255,.7)';ctx.fill();
+    }else if(!exporting){
+      ctx.setLineDash([4,4]);ctx.lineWidth=2;ctx.strokeStyle='#cbbfd6';
+      ctx.beginPath();ctx.arc(x,y,T.r,0,7);ctx.stroke();ctx.setLineDash([]);
+    }
+  }
+  const nm=document.getElementById('name').value.trim();
+  if(nm){ctx.fillStyle='#4a4150';ctx.font='600 30px "Dancing Script",cursive';ctx.textAlign='center';ctx.fillText(nm,200,392)}
+}
+
+function paintAt(e){
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*400/r.width,y=(e.clientY-r.top)*400/r.height,T=TYPES[type];
+  for(let i=0;i<T.n;i++){const [bx,by]=T.pos(i);if(Math.hypot(x-bx,y-by)<=T.r+6){beads[type+i]={color,shape};draw();return}}
+}
+let down=false;
+cv.addEventListener('pointerdown',e=>{down=true;paintAt(e)});
+cv.addEventListener('pointermove',e=>{if(down)paintAt(e)});
+addEventListener('pointerup',()=>down=false);
+
+function build(){
+  const t=document.getElementById('types');t.innerHTML='';
+  for(const k in TYPES){const b=document.createElement('button');b.className='pill'+(k===type?' on':'');b.textContent=TYPES[k].label;b.onclick=()=>{type=k;build();draw()};t.appendChild(b)}
+  const c=document.getElementById('colors');c.innerHTML='';
+  COLORS.forEach(col=>{const b=document.createElement('button');b.className='sw'+(col===color?' on':'');b.style.background=col;b.setAttribute('aria-label','color '+col);b.onclick=()=>{color=col;build()};c.appendChild(b)});
+  const s=document.getElementById('shapes');s.innerHTML='';
+  const icons={circle:'● Round',heart:'♥ Heart',star:'★ Star'};
+  SHAPES.forEach(sh=>{const b=document.createElement('button');b.className='pill'+(sh===shape?' on':'');b.textContent=icons[sh];b.onclick=()=>{shape=sh;build()};s.appendChild(b)});
+}
+document.getElementById('clear').onclick=()=>{for(const k in beads)if(k.startsWith(type))delete beads[k];draw()};
+document.getElementById('surprise').onclick=()=>{
+  const T=TYPES[type];
+  for(let i=0;i<T.n;i++)beads[type+i]={color:COLORS[Math.random()*COLORS.length|0],shape:SHAPES[Math.random()*3|0]};
+  draw();
+};
+document.getElementById('name').oninput=()=>draw();
+document.getElementById('save').onclick=()=>{
+  draw(true);
+  const a=document.createElement('a');
+  a.download=(document.getElementById('name').value.trim()||'my-trinket')+'.png';
+  a.href=cv.toDataURL('image/png');a.click();
+  draw();
+};
+build();draw();
+</script>
+</body>
+</html>
+{% endraw %}
