@@ -1,0 +1,183 @@
+---
+permalink: /games/yarn-snake/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yarn Snake | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:460px;margin:0 auto 30px;padding:14px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .top{display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px}
+  canvas{display:block;width:100%;aspect-ratio:1;border-radius:14px;touch-action:none}
+  .pad{display:flex;flex-direction:column;align-items:center;gap:6px;margin:14px 0 6px}
+  .pad div{display:flex;gap:6px}
+  .pad button{width:58px;height:50px;font-size:1.3rem;border-radius:14px;border:2px solid var(--purple);background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation}
+  .pad button:active{background:var(--purple)}
+  .row{margin:10px 0 4px}
+  .pill{font:inherit;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:7px 16px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill:hover{background:#efe3fa}
+  .help{font-size:.9rem;opacity:.8;margin-top:8px}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Yarn Snake</h1>
+<p class="sub">Roll a ball of yarn around and collect spools. Don't tangle yourself up!</p>
+
+<div class="card">
+  <div class="top"><span id="sc">Score 0</span><span id="bs"></span></div>
+  <canvas id="c" width="400" height="400"></canvas>
+  <div class="pad">
+    <button data-d="up" aria-label="Up">▲</button>
+    <div><button data-d="left" aria-label="Left">◀</button><button data-d="down" aria-label="Down">▼</button><button data-d="right" aria-label="Right">▶</button></div>
+  </div>
+  <div class="row"><button class="pill" id="wrap">Walls: wrap around</button></div>
+  <div class="help">Arrow keys or WASD to steer (Space pauses). On a phone, swipe or use the buttons. Stars ⭐ are worth 3!</div>
+</div>
+
+<script>
+const N=20,C=20,SZ=N*C,$=id=>document.getElementById(id);
+const cv=$('c'),ctx=cv.getContext('2d');
+(function(){const d=window.devicePixelRatio||1;cv.width=SZ*d;cv.height=SZ*d;ctx.setTransform(d,0,0,d,0,0)})();
+const FONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const DIRS={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+let snake,dir,nextDir,food,bonus,bonusT,score,state='ready',speed,timer,wrap=true,best=0,overAt=0;
+try{best=+localStorage.getItem('yarnBest')||0}catch(e){}
+
+function free(x,y){
+  return !snake.some(s=>s.x===x&&s.y===y)&&!(food&&food.x===x&&food.y===y)&&!(bonus&&bonus.x===x&&bonus.y===y);
+}
+function place(){
+  let p,tries=0;
+  do{p={x:Math.random()*N|0,y:Math.random()*N|0};tries++}while(!free(p.x,p.y)&&tries<600);
+  return p;
+}
+function reset(){
+  snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+  dir={x:1,y:0};nextDir=dir;score=0;speed=150;bonus=null;bonusT=0;food=null;food=place();
+}
+function over(){
+  state='over';overAt=Date.now();
+  if(score>best){best=score;try{localStorage.setItem('yarnBest',best)}catch(e){}}
+  draw();
+}
+function step(){
+  dir=nextDir;
+  let hx=snake[0].x+dir.x,hy=snake[0].y+dir.y;
+  if(wrap){hx=(hx+N)%N;hy=(hy+N)%N}
+  else if(hx<0||hy<0||hx>=N||hy>=N){over();return}
+  for(let i=0;i<snake.length-1;i++){if(snake[i].x===hx&&snake[i].y===hy){over();return}}
+  snake.unshift({x:hx,y:hy});
+  let grew=false;
+  if(hx===food.x&&hy===food.y){
+    score++;grew=true;food=place();speed=Math.max(70,speed-3);
+    if(!bonus&&Math.random()<.2){bonus=place();bonusT=50}
+  }else if(bonus&&hx===bonus.x&&hy===bonus.y){score+=3;grew=true;bonus=null}
+  if(!grew)snake.pop();
+  if(bonus){bonusT--;if(bonusT<=0)bonus=null}
+  draw();
+}
+function loop(){
+  if(state!=='run')return;
+  step();
+  if(state==='run')timer=setTimeout(loop,speed);
+}
+function start(){
+  reset();state='run';clearTimeout(timer);timer=setTimeout(loop,speed);draw();
+}
+function turn(name){
+  if(state==='ready'||(state==='over'&&Date.now()-overAt>400))start();
+  else if(state==='over')return;
+  if(state==='pause')return;
+  const d=DIRS[name];
+  if(d.x===-dir.x&&d.y===-dir.y)return;
+  nextDir=d;
+}
+const KEYS={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{
+  if(KEYS[e.code]){e.preventDefault();turn(KEYS[e.code]);return}
+  if(e.code==='Space'){
+    e.preventDefault();
+    if(state==='run'){state='pause';clearTimeout(timer);draw()}
+    else if(state==='pause'){state='run';timer=setTimeout(loop,speed);draw()}
+    else if(state==='ready'||(state==='over'&&Date.now()-overAt>400))start();
+  }
+});
+document.querySelectorAll('.pad button').forEach(b=>{
+  b.addEventListener('pointerdown',e=>{e.preventDefault();turn(b.dataset.d)});
+});
+let t0=null;
+cv.addEventListener('touchstart',e=>{const t=e.touches[0];t0={x:t.clientX,y:t.clientY};e.preventDefault()},{passive:false});
+cv.addEventListener('touchend',e=>{
+  if(!t0)return;
+  const t=e.changedTouches[0],dx=t.clientX-t0.x,dy=t.clientY-t0.y;t0=null;
+  if(Math.abs(dx)<20&&Math.abs(dy)<20){
+    if(state==='ready'||(state==='over'&&Date.now()-overAt>400))start();
+    else if(state==='pause'){state='run';timer=setTimeout(loop,speed);draw()}
+    return;
+  }
+  turn(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+  e.preventDefault();
+},{passive:false});
+cv.addEventListener('click',()=>{
+  if(state==='ready'||(state==='over'&&Date.now()-overAt>400))start();
+  else if(state==='pause'){state='run';timer=setTimeout(loop,speed);draw()}
+});
+$('wrap').onclick=()=>{
+  wrap=!wrap;clearTimeout(timer);
+  $('wrap').textContent=wrap?'Walls: wrap around':'Walls: solid (harder)';
+  reset();state='ready';draw();
+};
+
+function emoji(e,x,y,size){
+  ctx.save();ctx.fillStyle='#000';ctx.font=size+'px '+FONT;
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e,x,y);ctx.restore();
+}
+function overlay(){
+  ctx.fillStyle='rgba(255,255,255,.88)';
+  const x=50,y=130,w=300,h=130,r=18;
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#4a4150';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  let t1='Yarn Snake',t2='Tap, swipe or press a key to start';
+  if(state==='pause'){t1='Paused';t2='Press Space or tap to keep going'}
+  if(state==='over'){t1='Oh no, a tangle!';t2='Score '+score+(score>0&&score>=best?' (new best!)':'')+' · Tap to retry'}
+  ctx.font='600 36px "Dancing Script",cursive';ctx.fillText(t1,SZ/2,y+54);
+  ctx.font='700 15px Quicksand,sans-serif';ctx.fillText(t2,SZ/2,y+92);
+}
+function draw(){
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    ctx.fillStyle=(x+y)%2?'#fbf5ff':'#f1e7fa';ctx.fillRect(x*C,y*C,C,C);
+  }
+  emoji('🧵',food.x*C+C/2,food.y*C+C/2+1,C*.85);
+  if(bonus)emoji('⭐',bonus.x*C+C/2,bonus.y*C+C/2+1,C*.9);
+  for(let i=snake.length-1;i>=0;i--){
+    const s=snake[i],cx=s.x*C+C/2,cy=s.y*C+C/2,rad=i===0?C*.5:C*.44;
+    ctx.fillStyle='hsl('+((330+i*7)%360)+',70%,'+(i===0?70:78)+'%)';
+    ctx.beginPath();ctx.arc(cx,cy,rad,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(cx,cy,rad-4,.3,2.2);ctx.stroke();
+  }
+  const h=snake[0],hx=h.x*C+C/2,hy=h.y*C+C/2,px=-dir.y*4,py=dir.x*4;
+  ctx.fillStyle='#3b3040';ctx.beginPath();
+  ctx.arc(hx+dir.x*3+px,hy+dir.y*3+py,2.4,0,7);
+  ctx.arc(hx+dir.x*3-px,hy+dir.y*3-py,2.4,0,7);
+  ctx.fill();
+  if(state!=='run')overlay();
+  $('sc').textContent='Score '+score;
+  $('bs').textContent=best?'Best '+best:'';
+}
+reset();draw();
+</script>
+</body>
+</html>
+{% endraw %}
