@@ -1,0 +1,179 @@
+---
+permalink: /games/pet-hide-and-seek/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pet Hide and Seek | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px 30px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:680px;margin:0 auto;padding:14px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .top{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+  .scene{position:relative;width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:linear-gradient(#cfe9ff 0%,#e8f6ff 38%,#bfe6a8 38%,#a6d68c 100%);container-type:size}
+  .decor{position:absolute;transform:translate(-50%,-50%);pointer-events:none;line-height:1}
+  .pet{position:absolute;transform:translate(-50%,-50%);background:none;border:none;cursor:pointer;line-height:1;padding:6px;font-family:inherit}
+  .pet.found{pointer-events:none;animation:found .6s forwards}
+  @keyframes found{0%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-70%) scale(1.8)}100%{transform:translate(-50%,-50%) scale(1.3);opacity:.9}}
+  .miss{position:absolute;pointer-events:none;font-size:1.4rem;transform:translate(-50%,-50%);animation:miss .7s forwards;z-index:9999}
+  @keyframes miss{to{opacity:0;transform:translate(-50%,-90%)}}
+  .tray{display:flex;justify-content:center;gap:10px;margin:12px 0 4px;flex-wrap:wrap;min-height:48px}
+  .slot{width:48px;height:48px;border-radius:12px;background:#f3ecfa;display:flex;align-items:center;justify-content:center;font-size:1.8rem}
+  .slot.got{background:#d9f3d0}
+  .slot.sil{filter:grayscale(1) brightness(0);opacity:.35}
+  .pill{font:inherit;border:2px solid var(--purple);background:var(--purple);color:var(--ink);padding:7px 16px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill:hover:not([disabled]){background:#c7a6ec}
+  .pill[disabled]{opacity:.4;cursor:not-allowed}
+  .panel{position:absolute;inset:0;background:rgba(255,255,255,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;z-index:10000;padding:16px}
+  .panel h2{font-family:'Dancing Script',cursive;font-size:2.4rem;margin:0}
+  .panel p{margin:0;max-width:340px}
+  .help{font-size:.9rem;opacity:.8;margin-top:8px}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Pet Hide and Seek</h1>
+<p class="sub">The pets are hiding behind the furniture and plants. Can you find them all?</p>
+<div class="card">
+  <div class="top"><span id="lv">Level 1</span><span id="tm">Time 0</span><span id="sc">Score 0</span><button class="pill" id="hint">Hint (3)</button></div>
+  <div class="scene" id="scene"></div>
+  <div class="tray" id="tray"></div>
+  <div class="help" id="best"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const FONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const PETS=['🐶','🐱','🐰','🦊','🐸','🐥','🐹','🐼','🐷'];
+const BIG=['🌳','🌲','🌴','🪴','🛋️','🏠','🪑','📦','🧺','🪨','🌻','⛱️'];
+const SMALL=['🌷','🌼','🍄','🌿','🍀','🌸'];
+const scene=$('scene'),tray=$('tray');
+let lvl=1,score=0,left=0,time=0,hints=3,tmr=null,state='ready',pets=[],decor=[],best=0,found=0,seedBase=0;
+try{best=+localStorage.getItem('petSeekBest')||0}catch(e){}
+
+function sizePx(f){return Math.max(14,scene.clientWidth*f)}
+function resize(){
+  decor.forEach(d=>{d.el.style.fontSize=sizePx(d.s)+'px'});
+  pets.forEach(p=>{p.el.style.fontSize=sizePx(p.s)+'px'});
+}
+function panel(h,t,btn,cb){
+  const p=document.createElement('div');p.className='panel';
+  p.innerHTML='<h2>'+h+'</h2><p>'+t+'</p>';
+  const b=document.createElement('button');b.className='pill';b.textContent=btn;
+  b.onclick=()=>{p.remove();cb()};p.appendChild(b);scene.appendChild(p);
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function build(){
+  scene.innerHTML='';decor=[];pets=[];tray.innerHTML='';found=0;
+  const n=Math.min(9,2+lvl);
+  left=n;time=30+n*10;
+  const cols=7,rows=5,cells=[];
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    cells.push({x:(c+.5+(Math.random()-.5)*.6)/cols*100,y:(r+.5+(Math.random()-.5)*.5)/rows*100,r:r});
+  }
+  shuffle(cells);
+  const bigCount=Math.min(cells.length-4,n+6+Math.min(6,lvl));
+  const bigCells=cells.slice(0,bigCount),smallCells=cells.slice(bigCount);
+  const hosts=[];
+  bigCells.forEach((c,i)=>{
+    const e=BIG[Math.random()*BIG.length|0],y=14+c.y*.74;
+    const el=document.createElement('div');el.className='decor';el.textContent=e;
+    el.style.left=c.x+'%';el.style.top=y+'%';el.style.zIndex=String(10+Math.round(y*10));
+    scene.appendChild(el);
+    const d={el:el,s:.11+Math.random()*.04,x:c.x,y:y,z:10+Math.round(y*10)};
+    decor.push(d);hosts.push(d);
+  });
+  smallCells.forEach(c=>{
+    const e=SMALL[Math.random()*SMALL.length|0],y=14+c.y*.74;
+    const el=document.createElement('div');el.className='decor';el.textContent=e;
+    el.style.left=c.x+'%';el.style.top=y+'%';el.style.zIndex=String(10+Math.round(y*10));
+    scene.appendChild(el);
+    decor.push({el:el,s:.05,x:c.x,y:y,z:10});
+  });
+  shuffle(hosts);
+  const chosen=shuffle(PETS.slice()).slice(0,n);
+  chosen.forEach((e,i)=>{
+    const h=hosts[i%hosts.length];
+    const b=document.createElement('button');b.className='pet';b.textContent=e;
+    b.setAttribute('aria-label','Hidden pet '+e);
+    b.style.left=(h.x+(Math.random()-.5)*2)+'%';b.style.top=(h.y+(Math.random()*2))+'%';
+    b.style.zIndex=String(h.z-1);
+    scene.appendChild(b);
+    const p={el:b,e:e,s:.075,found:false};
+    b.addEventListener('pointerdown',ev=>{ev.stopPropagation();ev.preventDefault();pick(p)});
+    pets.push(p);
+    const slot=document.createElement('div');slot.className='slot sil';slot.textContent=e;
+    p.slot=slot;tray.appendChild(slot);
+  });
+  resize();updateHud();
+}
+function updateHud(){
+  $('lv').textContent='Level '+lvl;
+  $('tm').textContent='Time '+Math.max(0,time);
+  $('sc').textContent='Score '+score;
+  $('hint').textContent='Hint ('+hints+')';
+  $('hint').disabled=hints<=0||state!=='play';
+  $('best').textContent=best?'Best score: '+best:'Tap a pet when you spot its ears or tail peeking out!';
+}
+function pick(p){
+  if(state!=='play'||p.found)return;
+  p.found=true;p.el.classList.add('found');
+  p.slot.classList.remove('sil');p.slot.classList.add('got');
+  score+=10;left--;
+  if(left<=0)win();else updateHud();
+}
+scene.addEventListener('pointerdown',e=>{
+  if(state!=='play')return;
+  const r=scene.getBoundingClientRect(),m=document.createElement('span');
+  m.className='miss';m.textContent='💨';
+  m.style.left=(e.clientX-r.left)+'px';m.style.top=(e.clientY-r.top)+'px';
+  scene.appendChild(m);setTimeout(()=>m.remove(),700);
+});
+function tick(){
+  if(state!=='play')return;
+  time--;updateHud();
+  if(time<=0)lose();
+}
+function saveBest(){
+  if(score>best){best=score;try{localStorage.setItem('petSeekBest',best)}catch(e){}}
+}
+function win(){
+  state='done';clearInterval(tmr);
+  const bonus=Math.max(0,time);score+=bonus;saveBest();updateHud();
+  panel('You found them all!','Time bonus +'+bonus+'. Score '+score+'.','Next level',()=>{lvl++;start()});
+}
+function lose(){
+  state='done';clearInterval(tmr);saveBest();updateHud();
+  pets.forEach(p=>{if(!p.found){p.el.style.zIndex='99998';p.el.style.background='rgba(212,184,240,.75)';p.el.style.borderRadius='50%'}});
+  panel('Time is up!','You reached level '+lvl+' with a score of '+score+'.','Play again',()=>{lvl=1;score=0;hints=3;start()});
+}
+function start(){
+  state='play';build();clearInterval(tmr);tmr=setInterval(tick,1000);updateHud();
+}
+$('hint').onclick=()=>{
+  if(state!=='play'||hints<=0)return;
+  const p=pets.find(x=>!x.found);if(!p)return;
+  hints--;
+  p.el.style.zIndex='99999';
+  p.el.style.background='rgba(212,184,240,.75)';p.el.style.borderRadius='50%';
+  setTimeout(()=>{p.el.style.zIndex='';p.el.style.background='none'},1500);
+  const h=p;
+  setTimeout(()=>{},0);
+  updateHud();
+};
+addEventListener('resize',resize);
+build();
+state='ready';
+panel('Pet Hide and Seek','Find every pet hiding in the garden before time runs out!','Start',()=>{start()});
+updateHud();
+</script>
+</body>
+</html>
+{% endraw %}
