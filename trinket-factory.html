@@ -1,0 +1,192 @@
+---
+permalink: /games/trinket-factory/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trinket Factory | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  h2{font-family:'Dancing Script',cursive;font-size:1.9rem;margin:0 0 6px}
+  p.sub{margin:4px 0 16px}
+  .card{background:#fff;max-width:600px;margin:0 auto 16px;padding:16px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .count{font-size:2.4rem;font-weight:700;line-height:1.1}
+  .rate{opacity:.75;min-height:1.4em;margin-top:2px}
+  .stage{position:relative;height:230px;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
+  .big{width:170px;height:170px;border-radius:50%;border:6px solid #fff;background:radial-gradient(circle at 35% 30%,#fff,#e9d9f8);box-shadow:0 8px 20px rgba(156,111,201,.35);font-size:5rem;cursor:pointer;transition:transform .08s;padding:0;line-height:1;touch-action:manipulation}
+  .big.hit{transform:scale(.9)}
+  .pop{position:absolute;font-weight:700;font-size:1.3rem;color:var(--purple-d);pointer-events:none;animation:up .8s forwards;z-index:4}
+  @keyframes up{to{transform:translateY(-70px);opacity:0}}
+  .gold{position:absolute;font-size:2.6rem;cursor:pointer;background:none;border:none;animation:pulse 1s infinite;z-index:3;padding:0}
+  @keyframes pulse{50%{transform:scale(1.25)}}
+  .toast{min-height:1.5em;font-weight:700;color:var(--purple-d)}
+  .item{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;padding:10px;border:2px solid #f0e8f7;border-radius:14px;margin:8px 0}
+  .ic{font-size:1.9rem}
+  .item small{display:block;opacity:.7;font-size:.8rem}
+  .pill{font:inherit;border:2px solid var(--purple);background:var(--purple);color:var(--ink);padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:700;min-width:104px}
+  .pill:hover:not([disabled]){background:#c7a6ec}
+  .pill[disabled]{opacity:.4;cursor:not-allowed;background:#fff}
+  .pill.plain{background:#fff;min-width:0}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Trinket Factory</h1>
+<p class="sub">Tap to craft trinkets, then hire helpers to craft them for you!</p>
+
+<div class="card">
+  <div class="count"><span id="n">0</span> trinkets</div>
+  <div class="rate" id="rate"></div>
+  <div class="stage" id="stage"><button class="big" id="big" aria-label="Craft a trinket">🧶</button></div>
+  <div class="toast" id="toast" aria-live="polite"></div>
+</div>
+<div class="card"><h2>Helpers</h2><div id="shop"></div></div>
+<div class="card"><h2>Upgrades</h2><div id="ups"></div></div>
+<div class="card"><button class="pill plain" id="reset">Start over</button></div>
+
+<script>
+const KEY='trinketFactory';
+const B=[
+  {id:'hands',icon:'🙌',name:'Helper Hands',rate:.5,base:15},
+  {id:'table',icon:'🪑',name:'Craft Table',rate:3,base:100},
+  {id:'club',icon:'🧶',name:'Crochet Club',rate:10,base:600},
+  {id:'beads',icon:'📿',name:'Bead Workshop',rate:40,base:3000},
+  {id:'resin',icon:'🔑',name:'Resin Studio',rate:150,base:15000},
+  {id:'factory',icon:'🏭',name:'Trinket Factory',rate:700,base:80000},
+  {id:'rainbow',icon:'🌈',name:'Rainbow Mega Plant',rate:3500,base:500000}
+];
+const U=[
+  {id:'u1',icon:'✂️',name:'Sharp Scissors',desc:'Your taps make 2x as many trinkets',cost:100},
+  {id:'u2',icon:'🧴',name:'Super Glue',desc:'Your taps make 2x as many trinkets',cost:1000},
+  {id:'u3',icon:'✨',name:'Magic Glitter',desc:'Your taps make 2x as many trinkets',cost:10000},
+  {id:'u4',icon:'💎',name:'Crystal Tools',desc:'All helpers make 2x as many trinkets',cost:25000,type:'prod'},
+  {id:'u5',icon:'🌟',name:'Star Power',desc:'Your taps make 2x as many trinkets',cost:100000},
+  {id:'u6',icon:'🏆',name:'Golden Age',desc:'All helpers make 2x as many trinkets',cost:1000000,type:'prod'}
+];
+const EMO=['🧶','🔖','📿','💜','🪨','🔑','🫧'];
+const $=id=>document.getElementById(id);
+let S={n:0,total:0,own:{},up:{},t:Date.now()},msgT=null,ei=0,confirmReset=false;
+
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&typeof s.n==='number'){S.n=s.n;S.total=s.total||0;S.own=s.own||{};S.up=s.up||{};S.t=s.t||Date.now()}
+  }catch(e){}
+}
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const hasUp=id=>!!S.up[id];
+function clickVal(){let v=1;U.forEach(u=>{if(u.type!=='prod'&&hasUp(u.id))v*=2});return v}
+function prodMult(){let v=1;U.forEach(u=>{if(u.type==='prod'&&hasUp(u.id))v*=2});return v}
+function perSec(){let s=0;B.forEach(b=>{s+=(S.own[b.id]||0)*b.rate});return s*prodMult()}
+const cost=b=>Math.ceil(b.base*Math.pow(1.15,S.own[b.id]||0));
+function fmt(n){
+  if(n<1000)return String(Math.floor(n));
+  const u=['K','M','B','T','Qa'];let i=-1;
+  while(n>=1000&&i<u.length-1){n/=1000;i++}
+  return n.toFixed(n<10?2:n<100?1:0)+u[i];
+}
+function fmtRate(n){return n<10?String(Math.round(n*10)/10):fmt(n)}
+function toast(t){$('toast').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>{$('toast').textContent=''},4500)}
+function gain(x){S.n+=x;S.total+=x}
+
+function buildShop(){
+  const s=$('shop');s.innerHTML='';
+  B.forEach(b=>{
+    const d=document.createElement('div');d.className='item';
+    d.innerHTML='<span class="ic">'+b.icon+'</span><div><b>'+b.name+'</b><small id="bs-'+b.id+'"></small></div><button class="pill" id="bb-'+b.id+'"></button>';
+    s.appendChild(d);
+    $('bb-'+b.id).onclick=()=>buyB(b);
+  });
+  const u=$('ups');u.innerHTML='';
+  U.forEach(x=>{
+    const d=document.createElement('div');d.className='item';
+    d.innerHTML='<span class="ic">'+x.icon+'</span><div><b>'+x.name+'</b><small>'+x.desc+'</small></div><button class="pill" id="ub-'+x.id+'"></button>';
+    u.appendChild(d);
+    $('ub-'+x.id).onclick=()=>buyU(x);
+  });
+}
+function refresh(){
+  $('n').textContent=fmt(S.n);
+  const ps=perSec();
+  $('rate').textContent=ps>0?'Your helpers make '+fmtRate(ps)+' trinkets every second':'Tap the trinket to start crafting!';
+  B.forEach(b=>{
+    const c=cost(b);
+    $('bs-'+b.id).textContent='Makes '+fmtRate(b.rate*prodMult())+' per second each · You own '+(S.own[b.id]||0);
+    const btn=$('bb-'+b.id);btn.textContent='Buy · '+fmt(c);btn.disabled=S.n<c;
+  });
+  U.forEach(x=>{
+    const own=hasUp(x.id),btn=$('ub-'+x.id);
+    btn.textContent=own?'Owned ✓':'Buy · '+fmt(x.cost);
+    btn.disabled=own||S.n<x.cost;
+  });
+}
+function buyB(b){
+  const c=cost(b);if(S.n<c)return;
+  S.n-=c;S.own[b.id]=(S.own[b.id]||0)+1;
+  if(S.own[b.id]===1)toast('New helper hired: '+b.name+' '+b.icon);
+  save();refresh();
+}
+function buyU(u){
+  if(hasUp(u.id)||S.n<u.cost)return;
+  S.n-=u.cost;S.up[u.id]=1;
+  toast('Upgrade bought: '+u.name+' '+u.icon);
+  save();refresh();
+}
+function tap(x,y){
+  const v=clickVal();gain(v);
+  const big=$('big');big.classList.add('hit');setTimeout(()=>big.classList.remove('hit'),90);
+  ei=(ei+1)%EMO.length;big.textContent=EMO[ei];
+  const st=$('stage'),r=st.getBoundingClientRect(),p=document.createElement('span');
+  p.className='pop';p.textContent='+'+fmt(v);
+  p.style.left=(x-r.left-14)+'px';p.style.top=(y-r.top-24)+'px';
+  st.appendChild(p);setTimeout(()=>p.remove(),800);
+  refresh();
+}
+$('big').addEventListener('pointerdown',e=>{e.preventDefault();tap(e.clientX,e.clientY)});
+$('big').addEventListener('click',e=>{
+  if(e.detail===0){const r=$('big').getBoundingClientRect();tap(r.left+r.width/2,r.top+r.height/2)}
+});
+
+function schedGold(){setTimeout(spawnGold,25000+Math.random()*25000)}
+function spawnGold(){
+  if(document.hidden){schedGold();return}
+  const g=document.createElement('button');
+  g.className='gold';g.textContent='⭐';g.setAttribute('aria-label','Golden star bonus');
+  g.style.left=(8+Math.random()*78)+'%';g.style.top=(4+Math.random()*60)+'%';
+  g.onclick=()=>{
+    const b=Math.max(50,perSec()*40);gain(b);
+    toast('Golden star! +'+fmt(b)+' trinkets ✨');g.remove();refresh();
+  };
+  $('stage').appendChild(g);
+  setTimeout(()=>g.remove(),9000);
+  schedGold();
+}
+function offline(){
+  const dt=Math.min(8*3600,(Date.now()-S.t)/1000),ps=perSec();
+  if(dt>60&&ps>0){
+    const g=ps*dt*.5;gain(g);
+    toast('Welcome back! Your helpers made '+fmt(g)+' trinkets while you were away. 🎉');
+  }
+}
+$('reset').onclick=()=>{
+  if(!confirmReset){confirmReset=true;$('reset').textContent='Really start over? Tap again';return}
+  confirmReset=false;S={n:0,total:0,own:{},up:{},t:Date.now()};
+  $('reset').textContent='Start over';save();refresh();
+};
+
+load();offline();buildShop();refresh();schedGold();
+setInterval(()=>{const ps=perSec();if(ps>0)gain(ps*.1);refresh()},100);
+setInterval(save,5000);
+addEventListener('pagehide',save);
+</script>
+</body>
+</html>
+{% endraw %}
