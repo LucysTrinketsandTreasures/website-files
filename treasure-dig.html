@@ -1,0 +1,165 @@
+---
+permalink: /games/treasure-dig/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treasure Dig | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px 30px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  h2{font-family:'Dancing Script',cursive;font-size:2.2rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:480px;margin:0 auto;padding:14px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .top{display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px;gap:6px;flex-wrap:wrap}
+  .wrap{position:relative}
+  .board{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#cfa56e;container-type:inline-size}
+  .items{position:absolute;inset:0;pointer-events:none}
+  .it{position:absolute;display:flex;align-items:center;justify-content:center;line-height:1}
+  .it.got{filter:drop-shadow(0 0 6px #fff7a8) drop-shadow(0 0 10px #ffd84d)}
+  .grid{position:absolute;inset:0;display:grid}
+  .sand{font:inherit;border:1px solid rgba(160,110,50,.35);margin:0;padding:0;background:linear-gradient(145deg,#f6e2b6,#e8c98c);cursor:pointer;color:var(--ink);font-weight:700;font-size:4.5cqw;display:flex;align-items:center;justify-content:center}
+  .sand:hover:not(.dug){background:linear-gradient(145deg,#fbecc9,#f0d6a0)}
+  .sand.dug{background:transparent;border-color:rgba(120,80,30,.2);cursor:default;color:#6b4a1f}
+  .panel{position:absolute;inset:0;background:rgba(255,255,255,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;border-radius:14px;z-index:5}
+  .panel p{margin:0;max-width:300px}
+  .pill{font:inherit;border:2px solid var(--purple);background:var(--purple);color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill:hover{background:#c7a6ec}
+  .tray{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;min-height:40px}
+  .slot{width:40px;height:40px;border-radius:10px;background:#f3ecfa;display:flex;align-items:center;justify-content:center;font-size:1.5rem}
+  .slot.sil{filter:grayscale(1) brightness(0);opacity:.3}
+  .slot.got{background:#d9f3d0}
+  .help{font-size:.9rem;opacity:.8;margin-top:8px}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Treasure Dig</h1>
+<p class="sub">Dig up the hidden trinkets before you run out of digs!</p>
+<div class="card">
+  <div class="top"><span id="lv">Level 1</span><span id="dg">Digs 0</span><span id="sc">Score 0</span></div>
+  <div class="wrap"><div class="board" id="board"><div class="items" id="items"></div><div class="grid" id="grid"></div></div><div id="pw"></div></div>
+  <div class="tray" id="tray"></div>
+  <div class="help" id="help"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const TYPES=[
+  {e:'💎',w:1,h:1},{e:'🔑',w:1,h:1},{e:'🪙',w:1,h:1},{e:'💍',w:1,h:1},{e:'🧶',w:1,h:1},
+  {e:'📿',w:2,h:1},{e:'🔮',w:2,h:1},{e:'👑',w:2,h:2},{e:'🎁',w:2,h:2}
+];
+let lvl=1,score=0,N=6,digs=0,items=[],dug=[],state='ready',best=0;
+try{best=+localStorage.getItem('treasureBest')||0}catch(e){}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function make(){
+  N=Math.min(8,5+Math.ceil(lvl/2));
+  dug=[];for(let i=0;i<N*N;i++)dug.push(false);
+  const want=Math.min(7,2+lvl);
+  const pool=shuffle(TYPES.slice());
+  items=[];
+  const occ={};
+  for(let k=0;k<pool.length&&items.length<want;k++){
+    const t=pool[k];
+    let ok=false;
+    for(let tries=0;tries<60&&!ok;tries++){
+      const flip=t.w!==t.h&&Math.random()<.5;
+      const w=flip?t.h:t.w,h=flip?t.w:t.h;
+      const x=Math.random()*(N-w+1)|0,y=Math.random()*(N-h+1)|0;
+      let free=true;
+      for(let a=0;a<h;a++)for(let b=0;b<w;b++)if(occ[(y+a)*N+x+b])free=false;
+      if(free){
+        const cells=[];
+        for(let a=0;a<h;a++)for(let b=0;b<w;b++){occ[(y+a)*N+x+b]=1;cells.push((y+a)*N+x+b)}
+        items.push({e:t.e,x:x,y:y,w:w,h:h,cells:cells,got:false});ok=true;
+      }
+    }
+  }
+  const total=items.reduce((s,i)=>s+i.cells.length,0);
+  digs=Math.max(total+3,Math.round(N*N*Math.max(.3,.5-lvl*.02)));
+  state='play';
+  build();
+}
+function isItem(i){return items.some(it=>it.cells.indexOf(i)>=0)}
+function around(i){
+  const x=i%N,y=(i/N)|0;let c=0;
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+    if(!a&&!b)continue;
+    const nx=x+b,ny=y+a;
+    if(nx<0||ny<0||nx>=N||ny>=N)continue;
+    if(isItem(ny*N+nx))c++;
+  }
+  return c;
+}
+function build(){
+  const g=$('grid');g.style.gridTemplateColumns='repeat('+N+',1fr)';g.style.gridTemplateRows='repeat('+N+',1fr)';
+  g.innerHTML='';
+  for(let i=0;i<N*N;i++){
+    const b=document.createElement('button');b.className='sand';b.dataset.i=i;b.setAttribute('aria-label','Dig square '+(i+1));
+    g.appendChild(b);
+  }
+  const it=$('items');it.innerHTML='';
+  const cw=100/N;
+  items.forEach(m=>{
+    const d=document.createElement('div');d.className='it';
+    d.style.left=(m.x*cw)+'%';d.style.top=(m.y*cw)+'%';d.style.width=(m.w*cw)+'%';d.style.height=(m.h*cw)+'%';
+    d.style.fontSize=(Math.min(m.w,m.h)*cw*.78)+'cqw';
+    d.textContent=m.e;m.el=d;it.appendChild(d);
+  });
+  const t=$('tray');t.innerHTML='';
+  items.forEach(m=>{const s=document.createElement('div');s.className='slot sil';s.textContent=m.e;m.slot=s;t.appendChild(s)});
+  $('pw').innerHTML='';
+  hud();
+  $('help').textContent=best?'Best level reached: '+best+'. A number shows how many treasure squares touch an empty square.':'A number shows how many treasure squares touch an empty square. Use it to find the treasure!';
+}
+function hud(){
+  $('lv').textContent='Level '+lvl;$('dg').textContent='Digs left: '+digs;$('sc').textContent='Score '+score;
+}
+function panel(h,t,btn,cb){
+  const p=document.createElement('div');p.className='panel';
+  p.innerHTML='<h2>'+h+'</h2><p>'+t+'</p>';
+  const b=document.createElement('button');b.className='pill';b.textContent=btn;
+  b.onclick=()=>{cb()};p.appendChild(b);$('pw').appendChild(p);
+}
+function saveBest(){
+  if(lvl>best){best=lvl;try{localStorage.setItem('treasureBest',best)}catch(e){}}
+}
+function dig(i){
+  if(state!=='play'||dug[i])return;
+  dug[i]=true;digs--;
+  const b=$('grid').children[i];b.classList.add('dug');
+  if(!isItem(i)){const n=around(i);b.textContent=n>0?n:''}
+  items.forEach(m=>{
+    if(!m.got&&m.cells.every(c=>dug[c])){
+      m.got=true;score+=10*m.cells.length;
+      m.el.classList.add('got');m.slot.classList.remove('sil');m.slot.classList.add('got');
+    }
+  });
+  hud();
+  if(items.every(m=>m.got)){
+    state='done';score+=digs*2;saveBest();hud();
+    setTimeout(()=>panel('You found it all!','Bonus for leftover digs: +'+(digs*2)+'. Score '+score+'.','Next level',()=>{lvl++;make()}),500);
+  }else if(digs<=0){
+    state='done';saveBest();
+    items.forEach(m=>{if(!m.got)m.el.classList.add('got')});
+    $('grid').querySelectorAll('.sand').forEach(b=>{b.classList.add('dug')});
+    setTimeout(()=>panel('Out of digs!','You reached level '+lvl+' with a score of '+score+'.','Play again',()=>{lvl=1;score=0;make()}),1400);
+  }
+}
+$('grid').addEventListener('click',e=>{
+  const b=e.target.closest('.sand');if(!b)return;dig(+b.dataset.i);
+});
+make();
+state='ready';
+panel('Treasure Dig','Tap sand squares to dig. Find every hidden trinket before your digs run out!','Start digging',()=>{state='play';$('pw').innerHTML=''});
+</script>
+</body>
+</html>
+{% endraw %}
