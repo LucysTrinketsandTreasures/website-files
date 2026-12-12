@@ -39,7 +39,7 @@ permalink: /games/pet-spa-day/
   <div class="status" id="status" aria-live="polite"></div>
   <div class="row" id="tabs"></div>
   <div class="row" id="opts"></div>
-  <div class="row"><button class="pill" id="mess">Make it messy again</button><button class="pill on" id="save">Save picture</button></div>
+  <div class="row"><button class="pill" id="clear">Clear outfit</button><button class="pill" id="mess">Make it messy again</button><button class="pill on" id="save">Save picture</button></div>
   <div class="help" id="help"></div>
 </div>
 <script>
@@ -157,7 +157,7 @@ cv.addEventListener('pointermove',e=>{
 });
 function end(){drag=null;last=null}
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
-$('mess').onclick=mess;
+$('mess').onclick=mess;$('clear').onclick=()=>{acc=[];drag=null;buildUI();say('Outfit cleared! Pick new things to wear.')};
 $('save').onclick=()=>{
   try{
     const a=document.createElement('a');a.download='my-spa-pet.png';a.href=cv.toDataURL('image/png');
