@@ -1,0 +1,139 @@
+---
+permalink: /games/pet-piano/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pet Piano | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px 30px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:680px;margin:0 auto;padding:16px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .keys{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:14px 0}
+  .key{font:inherit;border:3px solid #fff;border-radius:14px;padding:10px 0 8px;cursor:pointer;color:var(--ink);touch-action:manipulation;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-shadow:0 4px 0 rgba(0,0,0,.12);transition:transform .06s}
+  .key .em{font-size:clamp(1.3rem,5.5vw,2.6rem);line-height:1;transition:transform .1s}
+  .key small{font-weight:700;opacity:.7}
+  .key.on{transform:translateY(4px);box-shadow:0 0 0 rgba(0,0,0,.12)}
+  .key.on .em{transform:scale(1.35) rotate(-8deg)}
+  .key.next{outline:4px solid var(--purple-d);outline-offset:2px;animation:glow .8s infinite alternate}
+  @keyframes glow{to{outline-color:#fff}}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  select,.pill{font:inherit;border:2px solid var(--purple);background:var(--purple);color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:700}
+  select{background:#fff}
+  .pill:hover:not([disabled]){background:#c7a6ec}
+  .pill.plain{background:#fff}
+  .status{min-height:1.6em;font-weight:700;color:var(--purple-d);margin-top:6px}
+  .help{font-size:.9rem;opacity:.8;margin-top:8px}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Pet Piano</h1>
+<p class="sub">Tap the pets to make music!</p>
+<div class="card">
+  <div class="keys" id="keys"></div>
+  <div class="row">
+    <select id="song" aria-label="Choose a song"></select>
+    <button class="pill" id="learn">Follow along</button>
+    <button class="pill plain" id="listen">Listen</button>
+    <button class="pill plain" id="free">Free play</button>
+  </div>
+  <div class="status" id="status" aria-live="polite">Free play: tap any pet!</div>
+  <div class="help">On a computer you can also use the keys A S D F G H J K.</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const NOTES=[
+  {e:'🐶',n:'C',f:261.63,c:'#f7b6b6',k:'a'},
+  {e:'🐱',n:'D',f:293.66,c:'#f9d1a8',k:'s'},
+  {e:'🐰',n:'E',f:329.63,c:'#faf0a0',k:'d'},
+  {e:'🦊',n:'F',f:349.23,c:'#c9eba6',k:'f'},
+  {e:'🐸',n:'G',f:392.0,c:'#a8e6d2',k:'g'},
+  {e:'🐥',n:'A',f:440.0,c:'#a9d6f5',k:'h'},
+  {e:'🐹',n:'B',f:493.88,c:'#c5bdf2',k:'j'},
+  {e:'🐼',n:'C',f:523.25,c:'#efbdea',k:'k'}
+];
+const SONGS=[
+  {n:'Twinkle Twinkle Little Star',s:[0,0,4,4,5,5,4,3,3,2,2,1,1,0]},
+  {n:'Mary Had a Little Lamb',s:[2,1,0,1,2,2,2,1,1,1,2,4,4]},
+  {n:'Ode to Joy',s:[2,2,3,4,4,3,2,1,0,0,1,2,2,1,1]}
+];
+let ac=null,mode='free',song=0,pos=0,playing=0;
+function ctx(){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(ac&&ac.state==='suspended')ac.resume();
+  return ac;
+}
+function tone(i){
+  const a=ctx();if(!a)return;
+  const t=a.currentTime,o=a.createOscillator(),o2=a.createOscillator(),g=a.createGain();
+  o.type='triangle';o.frequency.value=NOTES[i].f;
+  o2.type='sine';o2.frequency.value=NOTES[i].f*2;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.02);
+  g.gain.exponentialRampToValueAtTime(.001,t+.9);
+  o.connect(g);o2.connect(g);g.connect(a.destination);
+  o.start(t);o2.start(t);o.stop(t+1);o2.stop(t+1);
+}
+const keysEl=$('keys');
+NOTES.forEach((nt,i)=>{
+  const b=document.createElement('button');b.className='key';b.style.background=nt.c;b.id='k'+i;
+  b.setAttribute('aria-label','Play note '+nt.n);
+  b.innerHTML='<span class="em">'+nt.e+'</span><small>'+nt.n+'</small>';
+  b.addEventListener('pointerdown',e=>{e.preventDefault();press(i)});
+  keysEl.appendChild(b);
+});
+SONGS.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.n;$('song').appendChild(o)});
+function flash(i){
+  const k=$('k'+i);k.classList.add('on');setTimeout(()=>k.classList.remove('on'),170);
+}
+function mark(){
+  NOTES.forEach((x,i)=>$('k'+i).classList.remove('next'));
+  if(mode==='learn'&&pos<SONGS[song].s.length)$('k'+SONGS[song].s[pos]).classList.add('next');
+}
+function press(i){
+  if(playing)return;
+  tone(i);flash(i);
+  if(mode==='learn'){
+    const s=SONGS[song].s;
+    if(i===s[pos]){
+      pos++;
+      if(pos>=s.length){$('status').textContent='You played the whole song! 🎉 Tap Follow along to try again.';mode='free';pos=0}
+      else $('status').textContent='Nice! '+pos+' of '+s.length+' notes';
+    }else{
+      $('status').textContent='Oops, try the glowing pet!';
+    }
+    mark();
+  }
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('listen').onclick=async()=>{
+  if(playing)return;
+  playing=1;mode='free';mark();$('status').textContent='Listen to '+SONGS[song].n+'...';
+  const s=SONGS[$('song').value|0].s;
+  for(const i of s){tone(i);flash(i);await sleep(480)}
+  playing=0;$('status').textContent='Your turn! Tap Follow along.';
+};
+$('learn').onclick=()=>{
+  if(playing)return;
+  song=$('song').value|0;mode='learn';pos=0;mark();
+  $('status').textContent='Tap the glowing pet to play '+SONGS[song].n;
+};
+$('free').onclick=()=>{mode='free';pos=0;mark();$('status').textContent='Free play: tap any pet!'};
+$('song').onchange=()=>{song=$('song').value|0;if(mode==='learn'){pos=0;mark();$('status').textContent='Tap the glowing pet to play '+SONGS[song].n}};
+addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  const i=NOTES.findIndex(n=>n.k===e.key.toLowerCase());
+  if(i>=0)press(i);
+});
+</script>
+</body>
+</html>
+{% endraw %}
