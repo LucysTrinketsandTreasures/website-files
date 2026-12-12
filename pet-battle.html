@@ -1,0 +1,184 @@
+---
+permalink: /games/pet-battle/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pet Battle | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px 30px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  h2{font-family:'Dancing Script',cursive;font-size:2rem;margin:4px 0 8px}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:560px;margin:0 auto;padding:16px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+  .pk{font:inherit;border:3px solid #f0e8f7;background:#fff;border-radius:16px;padding:10px 4px;cursor:pointer;color:var(--ink)}
+  .pk.on{border-color:var(--purple-d);background:#f3ecfa}
+  .pk .em{font-size:2.4rem;display:block}
+  .pk small{display:block;opacity:.75}
+  .arena{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .side{background:#f8f3fc;border-radius:16px;padding:10px}
+  .side .em{font-size:3.6rem;line-height:1.1}
+  .side.foe .em{display:inline-block;transform:scaleX(-1)}
+  .nm{font-weight:700}
+  .bar{height:12px;background:#e8dff0;border-radius:99px;overflow:hidden;margin:6px 0 2px}
+  .bar i{display:block;height:100%;background:#7ccf8a;transition:width .4s}
+  .bar i.low{background:#f08a8a}
+  .dots{font-size:.85rem;opacity:.8;min-height:1.2em}
+  .log{min-height:3em;font-weight:700;color:var(--purple-d);display:flex;align-items:center;justify-content:center;margin:6px 0}
+  .acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:8px}
+  .pill{font:inherit;border:2px solid var(--purple);background:var(--purple);color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill:hover:not([disabled]){background:#c7a6ec}
+  .pill[disabled]{opacity:.4;cursor:not-allowed}
+  .bench{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .bn{font:inherit;border:2px solid #f0e8f7;background:#fff;border-radius:12px;padding:6px 10px;cursor:pointer;color:var(--ink)}
+  .bn[disabled]{opacity:.35;cursor:not-allowed}
+  .bn.cur{border-color:var(--purple-d)}
+  .help{font-size:.9rem;opacity:.8;margin-top:10px}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Pet Battle</h1>
+<p class="sub">Pick three pets and win as many friendly battles in a row as you can!</p>
+<div class="card" id="app"></div>
+<script>
+const $=id=>document.getElementById(id);
+const app=$('app');
+const PETS=[
+  {e:'🐶',n:'Dog',t:'Brave'},{e:'🦊',n:'Fox',t:'Brave'},
+  {e:'🐰',n:'Bunny',t:'Wild'},{e:'🐸',n:'Frog',t:'Wild'},
+  {e:'🐱',n:'Cat',t:'Calm'},{e:'🦆',n:'Duck',t:'Calm'}
+];
+const BEATS={Brave:'Wild',Wild:'Calm',Calm:'Brave'};
+let phase='pick',sel=[],me=[],foe=[],mi=0,fi=0,streak=0,busy=false,forced=false,logTxt='',best=0;
+try{best=+localStorage.getItem('petBattleBest')||0}catch(e){}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function mk(p,hp){return {e:p.e,n:p.n,t:p.t,hp:hp,max:hp,pm:2}}
+function alive(team){return team.map((p,i)=>p.hp>0?i:-1).filter(i=>i>=0)}
+function dmg(a,d,power){
+  const b=BEATS[a.t]===d.t?10:(BEATS[d.t]===a.t?4:6);
+  return power?b*2:b;
+}
+function newFoes(){
+  const ps=PETS.slice().sort(()=>Math.random()-.5).slice(0,3);
+  const hp=24+Math.min(10,streak*2);
+  foe=ps.map(p=>mk(p,hp));fi=0;
+}
+function say(t){logTxt=t;render();return sleep(950)}
+function bar(p){
+  const pc=Math.max(0,Math.round(p.hp/p.max*100));
+  return '<div class="bar"><i class="'+(pc<=33?'low':'')+'" style="width:'+pc+'%"></i></div><small>'+p.hp+' / '+p.max+' HP</small>';
+}
+function render(){
+  if(phase==='pick'){
+    let h='<h2>Choose your team</h2><p>Pick 3 pets. Brave beats Wild, Wild beats Calm, and Calm beats Brave!</p><div class="pick">';
+    PETS.forEach((p,i)=>{
+      h+='<button class="pk'+(sel.includes(i)?' on':'')+'" data-a="pick" data-i="'+i+'"><span class="em">'+p.e+'</span><b>'+p.n+'</b><small>'+p.t+'</small></button>';
+    });
+    h+='</div><button class="pill" data-a="start"'+(sel.length===3?'':' disabled')+'>Start battling ('+sel.length+'/3)</button>';
+    h+='<div class="help">'+(best?'Best win streak: '+best:'Win battles in a row to build a streak!')+'</div>';
+    app.innerHTML=h;return;
+  }
+  if(phase==='between'||phase==='lost'){
+    const won=phase==='between';
+    app.innerHTML='<h2>'+(won?'You won!':'Oh no, all your pets are tired!')+'</h2><p>'+(won?'Win streak: '+streak+'. Your team takes a rest and heals up a bit.':'You won '+streak+' battle'+(streak===1?'':'s')+' in a row.')+'</p><div class="help">Best win streak: '+best+'</div><p><button class="pill" data-a="'+(won?'next':'again')+'">'+(won?'Next battle':'Try again')+'</button></p>';
+    return;
+  }
+  const m=me[mi],f=foe[fi];
+  let h='<div class="arena"><div class="side"><div class="em">'+m.e+'</div><div class="nm">'+m.n+' <small>('+m.t+')</small></div>'+bar(m)+'<div class="dots">Power moves left: '+m.pm+'</div></div>';
+  h+='<div class="side foe"><div class="em">'+f.e+'</div><div class="nm">Foe '+f.n+' <small>('+f.t+')</small></div>'+bar(f)+'<div class="dots">Foes left: '+alive(foe).length+'</div></div></div>';
+  h+='<div class="log" aria-live="polite">'+(logTxt||'Your move!')+'</div>';
+  const lock=busy||forced;
+  h+='<div class="acts"><button class="pill" data-a="atk"'+(lock?' disabled':'')+'>Attack</button><button class="pill" data-a="pow"'+(lock||m.pm<=0?' disabled':'')+'>Power Move x2</button></div>';
+  h+='<div class="bench">';
+  me.forEach((p,i)=>{
+    const dis=busy||p.hp<=0||i===mi;
+    h+='<button class="bn'+(i===mi?' cur':'')+'" data-a="swap" data-i="'+i+'"'+(dis?' disabled':'')+'>'+p.e+' '+p.hp+'</button>';
+  });
+  h+='</div><div class="help">Streak: '+streak+' · Best: '+best+' · Tap a pet below to swap</div>';
+  app.innerHTML=h;
+}
+async function attack(att,def,power,who){
+  if(power)att.pm--;
+  const d=dmg(att,def,power);
+  await say(who+att.n+' used '+(power?'Power Move!':'Attack!'));
+  def.hp=Math.max(0,def.hp-d);
+  const eff=BEATS[att.t]===def.t?1:(BEATS[def.t]===att.t?-1:0);
+  await say(eff>0?"It's super effective! -"+d+' HP':(eff<0?"It's not very effective... -"+d+' HP':'-'+d+' HP'));
+}
+async function foeTurn(){
+  const f=foe[fi];
+  const al=alive(foe).filter(i=>i!==fi);
+  if(f.hp<=8&&al.length&&Math.random()<.4){
+    fi=al[Math.random()*al.length|0];
+    await say('Foe swaps to '+foe[fi].n+'!');return;
+  }
+  const power=f.pm>0&&Math.random()<.3;
+  await attack(f,me[mi],power,'Foe ');
+}
+function saveBest(){
+  if(streak>best){best=streak;try{localStorage.setItem('petBattleBest',best)}catch(e){}}
+}
+async function act(kind,idx){
+  if(busy)return;
+  if(forced&&kind!=='swap')return;
+  busy=true;render();
+  if(kind==='swap'){
+    mi=idx;
+    await say('Go, '+me[mi].n+'!');
+    if(forced){forced=false;busy=false;logTxt='';render();return}
+  }else{
+    await attack(me[mi],foe[fi],kind==='pow','Your ');
+  }
+  if(foe[fi].hp<=0){
+    await say('Foe '+foe[fi].n+' fainted!');
+    const al=alive(foe);
+    if(!al.length){
+      streak++;saveBest();phase='between';busy=false;render();return;
+    }
+    fi=al[0];
+    await say('Foe sends out '+foe[fi].n+'!');
+    busy=false;logTxt='';render();return;
+  }
+  await foeTurn();
+  if(me[mi].hp<=0){
+    await say('Your '+me[mi].n+' fainted!');
+    if(!alive(me).length){phase='lost';busy=false;render();return}
+    forced=true;busy=false;logTxt='Pick who goes next!';render();return;
+  }
+  busy=false;logTxt='';render();
+}
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const a=b.dataset.a,i=+b.dataset.i;
+  if(a==='pick'){
+    const k=sel.indexOf(i);
+    if(k>=0)sel.splice(k,1);else if(sel.length<3)sel.push(i);
+    render();
+  }else if(a==='start'){
+    me=sel.map(j=>mk(PETS[j],24));mi=0;streak=0;newFoes();
+    phase='battle';busy=false;forced=false;logTxt='A wild foe appears!';render();
+  }else if(a==='atk'){act('atk')}
+  else if(a==='pow'){act('pow')}
+  else if(a==='swap'){act('swap',i)}
+  else if(a==='next'){
+    me.forEach(p=>{p.hp=Math.min(p.max,p.hp+Math.ceil(p.max/2));p.pm=2});
+    mi=alive(me)[0];newFoes();phase='battle';logTxt='A new foe appears!';render();
+  }else if(a==='again'){
+    sel=[];streak=0;phase='pick';render();
+  }
+});
+render();
+</script>
+</body>
+</html>
+{% endraw %}
