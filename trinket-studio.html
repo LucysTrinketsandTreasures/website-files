@@ -27,22 +27,29 @@ permalink: /games/trinket-studio/
   .sw.on{box-shadow:0 0 0 3px var(--purple-d)}
   input[type=text]{border:2px solid var(--purple);border-radius:999px;padding:7px 14px;width:200px;text-align:center}
   small{display:block;opacity:.7}
+  [hidden]{display:none!important}
+  #faces{background:#fff7fb;border:2px dashed #ffc2d9;border-radius:16px;padding:8px;margin-top:4px}
 </style>
 </head>
 <body>
 <a class="back" href="../">← Back to Games</a>
 <h1>Trinket Studio</h1>
-<p class="sub">Design your own trinket! Pick a bead, then tap the spots.</p>
+<p class="sub" id="sub">Design your own trinket! Pick a bead, then tap the spots.</p>
 
 <div class="card">
   <div class="row" id="types"></div>
   <canvas id="c" width="400" height="400"></canvas>
-  <small>Tip: drag across the spots to paint quickly.</small>
+  <small id="tip">Tip: drag across the spots to paint quickly.</small>
+  <div class="row" id="mode" hidden></div>
   <div class="row" id="colors"></div>
   <div class="row" id="shapes"></div>
+  <small id="faces-h" hidden>Face sticker sheet</small>
+  <div class="row" id="faces" hidden></div>
+  <div class="row" id="sizes" hidden></div>
   <div class="row"><input type="text" id="name" maxlength="24" placeholder="Name your trinket"></div>
   <div class="row">
     <button class="pill" id="surprise">🎲 Surprise me</button>
+    <button class="pill" id="undo" hidden>↩️ Undo</button>
     <button class="pill" id="clear">Clear</button>
     <button class="pill" id="save">💾 Save picture</button>
   </div>
@@ -52,7 +59,10 @@ permalink: /games/trinket-studio/
 const TYPES={
   bracelet:{label:'Bracelet',n:16,r:22,pos:i=>{const a=i/16*Math.PI*2-Math.PI/2;return[200+130*Math.cos(a),200+130*Math.sin(a)]},loop:[200,200,130]},
   ring:{label:'Ring',n:9,r:25,pos:i=>{const a=i/9*Math.PI*2-Math.PI/2;return[200+95*Math.cos(a),200+95*Math.sin(a)]},loop:[200,200,95]},
-  keychain:{label:'Keychain',n:7,r:20,pos:i=>[200,105+i*46],loop:null}
+  keychain:{label:'Keychain',n:7,r:20,pos:i=>[200,105+i*46],loop:null},
+  sticker:{label:'Sticker',free:true},
+  rock:{label:'Rock Buddy',free:true},
+  bookmark:{label:'Bookmark',free:true}
 };
 const COLORS=['#ff8fab','#ffb347','#ffe066','#8fd694','#6ec6ff','#b79bff','#ff6f91','#ffffff','#5b5b6b','#c98b5a'];
 const SHAPES=['circle','heart','star','cat','dog','moon','sun','flower','fire','raindrop','lightning','leaf','cloud','clover3','clover','dragon'];
@@ -97,54 +107,168 @@ function details(c,sh,x,y,s,col){
   else if(sh==='leaf'){c.beginPath();c.moveTo(x-s*.7,y+s*.7);c.lineTo(x+s*.7,y-s*.7);c.strokeStyle='rgba(0,0,0,.22)';c.lineWidth=2;c.stroke()}
 }
 
+/* ---------- Free designs: sticker, rock buddy, bookmark ---------- */
+const BG_COLORS=COLORS.concat(['#b8b0a8']);
+const FACES=[['eyes','👀 Googly eyes'],['eye','👁️ One googly eye'],['happy','😊 Happy eyes'],['smile','🙂 Smile'],['grin','😁 Big grin'],['tongue','😛 Silly tongue'],['cheeks','🌸 Rosy cheeks']];
+const SIZES=[['Small',14],['Medium',22],['Big',34]];
+const free={sticker:{bg:'#ffffff',stamps:[]},rock:{bg:'#b8b0a8',stamps:[]},bookmark:{bg:'#b79bff',stamps:[]}};
+let paintMode='stamp',size=22,dragging=null;
+
+function roundRect(c,x,y,w,h,r){c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath()}
+const ROCK_R=[1,.95,1.04,.97,1.06,.98,1.02,.93,1.05,.99,1.01,.96];
+function rockPath(c){
+  const pts=ROCK_R.map((k,i)=>{const a=i/ROCK_R.length*Math.PI*2,ry=Math.sin(a)>0?112:126;return[200+Math.cos(a)*150*k,205+Math.sin(a)*ry*k]});
+  const mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],n=pts.length,m0=mid(pts[n-1],pts[0]);
+  c.moveTo(...m0);pts.forEach((p,i)=>{const m=mid(p,pts[(i+1)%n]);c.quadraticCurveTo(p[0],p[1],m[0],m[1])});c.closePath();
+}
+function outline(c){
+  c.beginPath();
+  if(type==='sticker')c.arc(200,192,168,0,Math.PI*2);
+  else if(type==='rock')rockPath(c);
+  else roundRect(c,150,40,100,330,14);
+}
+function inside(x,y){outline(ctx);return ctx.isPointInPath(x,y)}
+
+function drawBead(c,sh,x,y,r,col){
+  // outline first, then fill, so shapes made of several parts have no lines inside
+  path(c,sh,x,y,r);c.lineWidth=4;c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.18)';c.stroke();
+  c.fillStyle=col;c.fill();
+  details(c,sh,x,y,r,col);
+  c.beginPath();c.arc(x-r*.3,y-r*.35,r*.18,0,7);c.fillStyle='rgba(255,255,255,.7)';c.fill();
+}
+function googly(c,x,y,r,px,py){
+  c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=Math.max(2,r*.12);c.strokeStyle='#3a2f3d';c.stroke();
+  const qx=x+px*r*.38,qy=y+py*r*.38;
+  c.beginPath();c.arc(qx,qy,r*.5,0,7);c.fillStyle='#2a2230';c.fill();
+  c.beginPath();c.arc(qx-r*.17,qy-r*.17,r*.15,0,7);c.fillStyle='#fff';c.fill();
+}
+function drawFace(c,k,x,y,s,st){
+  const dark='#3a2f3d';c.lineCap='round';
+  if(k==='eyes'){googly(c,x-s*.95,y,s*.8,st.px,st.py);googly(c,x+s*.95,y,s*.8,st.px,st.py)}
+  else if(k==='eye')googly(c,x,y,s,st.px,st.py);
+  else if(k==='happy'){c.beginPath();[-1,1].forEach(d=>{c.moveTo(x+d*s*.95-s*.45,y+s*.15);c.arc(x+d*s*.95,y+s*.15,s*.45,Math.PI,0)});c.lineWidth=s*.2;c.strokeStyle=dark;c.stroke()}
+  else if(k==='smile'){c.beginPath();c.arc(x,y-s*.55,s*1.1,.22*Math.PI,.78*Math.PI);c.lineWidth=s*.22;c.strokeStyle=dark;c.stroke()}
+  else if(k==='grin'){
+    c.beginPath();c.moveTo(x-s*1.1,y-s*.25);c.arc(x,y-s*.25,s*1.1,Math.PI,0,true);c.closePath();c.fillStyle=dark;c.fill();
+    c.save();c.clip();c.fillStyle='#fff';c.fillRect(x-s*1.1,y-s*.25,s*2.2,s*.32);c.beginPath();c.ellipse(x,y+s*.75,s*.55,s*.32,0,0,7);c.fillStyle='#ff8fab';c.fill();c.restore();
+  }
+  else if(k==='tongue'){
+    c.beginPath();c.moveTo(x+s*.05,y+s*.35);c.lineTo(x+s*.05,y+s*.7);c.arc(x+s*.35,y+s*.7,s*.3,Math.PI,0,true);c.lineTo(x+s*.65,y+s*.3);c.closePath();c.fillStyle='#ff8fab';c.fill();c.lineWidth=s*.1;c.strokeStyle=dark;c.stroke();
+    c.beginPath();c.arc(x,y-s*.55,s*1.1,.22*Math.PI,.78*Math.PI);c.lineWidth=s*.22;c.stroke();
+  }
+  else if(k==='cheeks'){[-1,1].forEach(d=>{c.beginPath();c.ellipse(x+d*s*1.1,y,s*.5,s*.32,0,0,7);c.fillStyle='rgba(255,111,145,.45)';c.fill()})}
+  c.lineCap='butt';
+}
+function drawStamp(c,st){if(st.shape.startsWith('face:'))drawFace(c,st.shape.slice(5),st.x,st.y,st.size,st);else drawBead(c,st.shape,st.x,st.y,st.size,st.color)}
+
+function drawFree(){
+  const D=free[type];
+  // shadow + background colour
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=14;ctx.shadowOffsetY=5;
+  outline(ctx);ctx.fillStyle=type==='sticker'?'#ffffff':D.bg;ctx.fill();ctx.restore();
+  if(type==='sticker'){ctx.beginPath();ctx.arc(200,192,156,0,Math.PI*2);ctx.fillStyle=D.bg;ctx.fill()}
+  ctx.save();outline(ctx);ctx.clip();
+  if(type==='rock'){
+    const g=ctx.createRadialGradient(150,140,10,170,170,190);g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(0,0,400,400);
+    const l=ctx.createLinearGradient(0,250,0,335);l.addColorStop(0,'rgba(0,0,0,0)');l.addColorStop(1,'rgba(0,0,0,.2)');ctx.fillStyle=l;ctx.fillRect(0,0,400,400);
+    [[110,190],[150,280],[240,130],[285,240],[200,300],[95,250],[300,175],[175,110]].forEach(([sx,sy],i)=>{ctx.beginPath();ctx.arc(sx,sy,2+i%3,0,7);ctx.fillStyle='rgba(0,0,0,.09)';ctx.fill()});
+  }
+  if(type==='bookmark'){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.setLineDash([6,5]);ctx.lineWidth=2;ctx.beginPath();roundRect(ctx,158,48,84,314,9);ctx.stroke();ctx.setLineDash([])}
+  D.stamps.forEach(st=>drawStamp(ctx,st));
+  ctx.restore();
+  outline(ctx);ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.12)';ctx.stroke();
+  if(type==='bookmark'){
+    // hole and tassel
+    ctx.beginPath();ctx.arc(200,64,8,0,7);ctx.fillStyle='#fdfbf6';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.2)';ctx.stroke();
+    ctx.beginPath();ctx.moveTo(200,60);ctx.bezierCurveTo(205,20,240,14,262,30);ctx.strokeStyle='#9c6fc9';ctx.lineWidth=3;ctx.stroke();
+    ctx.beginPath();ctx.arc(262,32,6,0,7);ctx.fillStyle='#9c6fc9';ctx.fill();
+    for(let i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(262,36);ctx.lineTo(262+i*3,78);ctx.strokeStyle='#b79bff';ctx.lineWidth=2;ctx.stroke()}
+  }
+}
+
 function draw(exporting){
   const T=TYPES[type];
   ctx.clearRect(0,0,400,400);
   ctx.fillStyle='#fdfbf6';ctx.fillRect(0,0,400,400);
-  ctx.strokeStyle='#cbbfd6';ctx.lineWidth=4;
-  if(T.loop){ctx.beginPath();ctx.arc(...T.loop,0,7);ctx.stroke()}
-  else{ // keychain: ring + chain
-    ctx.beginPath();ctx.arc(200,50,22,0,7);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(200,72);ctx.lineTo(200,105+(T.n-1)*46);ctx.stroke();
-  }
-  for(let i=0;i<T.n;i++){
-    const [x,y]=T.pos(i),b=beads[type+i];
-    if(b){
-      // outline first, then fill, so shapes made of several parts have no lines inside
-      path(ctx,b.shape,x,y,T.r);ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.18)';ctx.stroke();
-      ctx.fillStyle=b.color;ctx.fill();
-      details(ctx,b.shape,x,y,T.r,b.color);
-      ctx.beginPath();ctx.arc(x-T.r*.3,y-T.r*.35,T.r*.18,0,7);ctx.fillStyle='rgba(255,255,255,.7)';ctx.fill();
-    }else if(!exporting){
-      ctx.setLineDash([4,4]);ctx.lineWidth=2;ctx.strokeStyle='#cbbfd6';
-      ctx.beginPath();ctx.arc(x,y,T.r,0,7);ctx.stroke();ctx.setLineDash([]);
+  if(T.free)drawFree();
+  else{
+    ctx.strokeStyle='#cbbfd6';ctx.lineWidth=4;
+    if(T.loop){ctx.beginPath();ctx.arc(...T.loop,0,7);ctx.stroke()}
+    else{ // keychain: ring + chain
+      ctx.beginPath();ctx.arc(200,50,22,0,7);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(200,72);ctx.lineTo(200,105+(T.n-1)*46);ctx.stroke();
+    }
+    for(let i=0;i<T.n;i++){
+      const [x,y]=T.pos(i),b=beads[type+i];
+      if(b)drawBead(ctx,b.shape,x,y,T.r,b.color);
+      else if(!exporting){
+        ctx.setLineDash([4,4]);ctx.lineWidth=2;ctx.strokeStyle='#cbbfd6';
+        ctx.beginPath();ctx.arc(x,y,T.r,0,7);ctx.stroke();ctx.setLineDash([]);
+      }
     }
   }
   const nm=document.getElementById('name').value.trim();
-  if(nm){ctx.fillStyle='#4a4150';ctx.font='600 30px "Dancing Script",cursive';ctx.textAlign='center';ctx.fillText(nm,200,392)}
+  if(nm){ctx.fillStyle='#4a4150';ctx.font='600 30px "Dancing Script",cursive';ctx.textAlign='center';ctx.fillText(nm,200,394)}
 }
 
-function paintAt(e){
-  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*400/r.width,y=(e.clientY-r.top)*400/r.height,T=TYPES[type];
-  for(let i=0;i<T.n;i++){const [bx,by]=T.pos(i);if(Math.hypot(x-bx,y-by)<=T.r+6){beads[type+i]={color,shape};draw();return}}
+function canvasXY(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*400/r.width,(e.clientY-r.top)*400/r.height]}
+function paintAt(e,first){
+  const [x,y]=canvasXY(e),T=TYPES[type];
+  if(T.free){
+    const D=free[type];
+    if(dragging){if(inside(x,y)){dragging.x=x;dragging.y=y;draw()}return}
+    if(!first||!inside(x,y))return;
+    if(paintMode==='bg'){D.bg=color;draw();return}
+    dragging={x,y,shape,color,size,px:Math.random()*2-1,py:Math.random()*2-1};D.stamps.push(dragging);draw();return;
+  }
+  for(let i=0;i<T.n;i++){const [bx,by]=T.pos(i);if(Math.hypot(x-bx,y-by)<=T.r+6){beads[type+i]={color,shape:shape.startsWith('face:')?'circle':shape};draw();return}}
 }
 let down=false;
-cv.addEventListener('pointerdown',e=>{down=true;paintAt(e)});
-cv.addEventListener('pointermove',e=>{if(down)paintAt(e)});
-addEventListener('pointerup',()=>down=false);
+cv.addEventListener('pointerdown',e=>{down=true;paintAt(e,true)});
+cv.addEventListener('pointermove',e=>{if(down)paintAt(e,false)});
+addEventListener('pointerup',()=>{down=false;dragging=null});
 
+function pill(parent,label,on,click){const b=document.createElement('button');b.className='pill'+(on?' on':'');b.textContent=label;b.onclick=click;parent.appendChild(b);return b}
 function build(){
+  const T=TYPES[type],isFree=!!T.free;
+  if(!isFree&&shape.startsWith('face:'))shape='circle';
+  if(!isFree)paintMode='stamp';
   const t=document.getElementById('types');t.innerHTML='';
-  for(const k in TYPES){const b=document.createElement('button');b.className='pill'+(k===type?' on':'');b.textContent=TYPES[k].label;b.onclick=()=>{type=k;build();draw()};t.appendChild(b)}
+  for(const k in TYPES)pill(t,TYPES[k].label,k===type,()=>{type=k;build();draw()});
+  document.getElementById('sub').textContent=isFree?'Design your own '+T.label.toLowerCase()+'! Pick a stamp, then tap to stamp it.':'Design your own trinket! Pick a bead, then tap the spots.';
+  document.getElementById('tip').textContent=isFree?'Tip: tap to add a stamp. Keep holding and drag to move it.':'Tip: drag across the spots to paint quickly.';
+  const m=document.getElementById('mode');m.innerHTML='';m.hidden=!isFree;
+  if(isFree){pill(m,'🎨 Color stamps',paintMode==='stamp',()=>{paintMode='stamp';build()});pill(m,'🖼️ Color background',paintMode==='bg',()=>{paintMode='bg';build()})}
   const c=document.getElementById('colors');c.innerHTML='';
-  COLORS.forEach(col=>{const b=document.createElement('button');b.className='sw'+(col===color?' on':'');b.style.background=col;b.setAttribute('aria-label','color '+col);b.onclick=()=>{color=col;build()};c.appendChild(b)});
+  const pal=paintMode==='bg'?BG_COLORS:COLORS,cur=paintMode==='bg'?free[type].bg:color;
+  pal.forEach(col=>{const b=document.createElement('button');b.className='sw'+(col===cur?' on':'');b.style.background=col;b.setAttribute('aria-label','color '+col);
+    b.onclick=()=>{color=col;if(paintMode==='bg'){free[type].bg=col;draw()}build()};c.appendChild(b)});
   const s=document.getElementById('shapes');s.innerHTML='';
   const icons={circle:'● Round',heart:'♥ Heart',star:'★ Star',cat:'🐱 Cat',dog:'🐶 Dog',moon:'🌙 Moon',sun:'☀️ Sun',flower:'🌸 Flower',fire:'🔥 Fire',raindrop:'💧 Raindrop',lightning:'⚡ Lightning',leaf:'🍃 Leaf',cloud:'☁️ Cloud',clover3:'☘️ 3-leaf clover',clover:'🍀 4-leaf clover',dragon:'🐉 Dragon'};
-  SHAPES.forEach(sh=>{const b=document.createElement('button');b.className='pill'+(sh===shape?' on':'');b.textContent=icons[sh];b.onclick=()=>{shape=sh;build()};s.appendChild(b)});
+  SHAPES.forEach(sh=>pill(s,icons[sh],sh===shape,()=>{shape=sh;paintMode='stamp';build()}));
+  const f=document.getElementById('faces'),fh=document.getElementById('faces-h');f.innerHTML='';f.hidden=fh.hidden=type!=='rock';
+  if(type==='rock')FACES.forEach(([k,label])=>pill(f,label,shape==='face:'+k,()=>{shape='face:'+k;paintMode='stamp';build()}));
+  const z=document.getElementById('sizes');z.innerHTML='';z.hidden=!isFree;
+  if(isFree)SIZES.forEach(([label,v])=>pill(z,label,v===size,()=>{size=v;build()}));
+  document.getElementById('undo').hidden=!isFree;
+  document.getElementById('name').placeholder=type==='rock'?'Name your rock buddy':'Name your '+(isFree?T.label.toLowerCase():'trinket');
 }
-document.getElementById('clear').onclick=()=>{for(const k in beads)if(k.startsWith(type))delete beads[k];draw()};
+document.getElementById('undo').onclick=()=>{free[type].stamps.pop();draw()};
+document.getElementById('clear').onclick=()=>{
+  if(TYPES[type].free){free[type].stamps=[];free[type].bg={sticker:'#ffffff',rock:'#b8b0a8',bookmark:'#b79bff'}[type];build();draw();return}
+  for(const k in beads)if(k.startsWith(type))delete beads[k];draw();
+};
 document.getElementById('surprise').onclick=()=>{
-  const T=TYPES[type];
+  const T=TYPES[type],rnd=a=>a[Math.random()*a.length|0];
+  if(T.free){
+    const D=free[type];D.bg=rnd(BG_COLORS);D.stamps=[];
+    const spot=()=>{for(let i=0;i<200;i++){const x=40+Math.random()*320,y=30+Math.random()*340;if(inside(x,y))return[x,y]}return[200,200]};
+    const mk=(sh,x,y,sz)=>D.stamps.push({x,y,shape:sh,color:rnd(COLORS),size:sz,px:Math.random()*2-1,py:Math.random()*2-1});
+    if(type==='rock'){for(let i=0;i<4;i++){const [x,y]=spot();if(Math.abs(y-205)>60||Math.abs(x-200)>90)mk(rnd(SHAPES),x,y,14)}mk('face:'+rnd(['eyes','eyes','eye','happy']),200,180,28);mk('face:'+rnd(['smile','grin','tongue']),200,240,26);if(Math.random()<.5)mk('face:cheeks',200,215,28)}
+    else if(type==='bookmark')for(let i=0;i<7;i++)mk(rnd(SHAPES),200+(i%2?18:-18),88+i*40,rnd([14,18,22]));
+    else for(let i=0;i<9;i++){const [x,y]=spot();mk(rnd(SHAPES),x,y,rnd([14,22,22,34]))}
+    build();draw();return;
+  }
   for(let i=0;i<T.n;i++)beads[type+i]={color:COLORS[Math.random()*COLORS.length|0],shape:SHAPES[Math.random()*SHAPES.length|0]};
   draw();
 };
@@ -152,7 +276,7 @@ document.getElementById('name').oninput=()=>draw();
 document.getElementById('save').onclick=()=>{
   draw(true);
   const a=document.createElement('a');
-  a.download=(document.getElementById('name').value.trim()||'my-trinket')+'.png';
+  a.download=(document.getElementById('name').value.trim()||'my-'+(type==='rock'?'rock-buddy':TYPES[type].free?TYPES[type].label.toLowerCase():'trinket'))+'.png';
   a.href=cv.toDataURL('image/png');a.click();
   draw();
 };
