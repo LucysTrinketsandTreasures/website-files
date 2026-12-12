@@ -22,7 +22,7 @@ permalink: /games/squishy-squeeze/
   .bar{height:14px;background:#efe8f7;border-radius:999px;overflow:hidden;margin:10px auto 4px;max-width:340px}
   .bar i{display:block;height:100%;width:0;background:var(--purple-d);border-radius:999px;transition:width .3s}
   .next{font-size:.9rem;min-height:1.3em}
-  .stage{position:relative;height:300px;display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}
+  .stage{position:relative;height:300px;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}
   .squishy{position:relative;width:200px;height:170px;box-shadow:inset -12px -14px 24px rgba(0,0,0,.12),inset 10px 10px 20px rgba(255,255,255,.55),0 12px 16px rgba(0,0,0,.12);transform-origin:50% 100%}
   .squishy.press{transform:scale(1.28,.68);transition:transform .08s}
   .squishy.boing{animation:boing .55s}
@@ -45,12 +45,25 @@ permalink: /games/squishy-squeeze/
   .pill[disabled]{opacity:.45;cursor:not-allowed}
   .sparkle{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff;animation:tw 1.6s infinite}
   @keyframes tw{50%{opacity:.2}}
+  .eye,.mouth,.cheek{z-index:3}
+  .decor{position:absolute;inset:0;z-index:1;pointer-events:none}
+  .dc{position:absolute}
+  .squishy.white-eyes .eye{background:#fff}
+  .squishy.white-eyes .eye::after{background:#3b3040}
+  .ms{max-width:360px;margin:6px auto 0;text-align:left}
+  .ms h3{text-align:center;margin:14px 0 6px;font-size:1.05rem}
+  .msrow{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;margin:4px 0;background:#faf6fd;font-weight:700}
+  .msrow.done{background:#eefbf1}
+  .msrow .need{margin-left:auto;font-size:.85rem;opacity:.75}
+  .confetti{position:absolute;top:-10px;width:9px;height:14px;border-radius:2px;pointer-events:none;animation:fall 1.6s ease-in forwards}
+  @keyframes fall{to{transform:translateY(330px) rotate(540deg);opacity:0}}
+  .toast.big{font-size:1.2rem}
 </style>
 </head>
 <body>
 <a class="back" href="../">← Back to Games</a>
 <h1>Squishy Squeeze</h1>
-<p class="sub">Squish the squishy! Unlock new ones as you go.</p>
+<p class="sub">Squish the squishy! Hit a milestone to get a new one.</p>
 
 <div class="card">
   <div class="count"><span id="n">0</span><small>squishes</small></div>
@@ -61,22 +74,96 @@ permalink: /games/squishy-squeeze/
       <div class="eye l"></div><div class="eye r"></div>
       <div class="cheek l"></div><div class="cheek r"></div>
       <div class="mouth"></div>
+      <div class="decor" id="decor"></div>
     </div>
   </div>
   <div class="toast" id="toast"></div>
   <div class="row" id="collection"></div>
+  <div class="ms" id="milestones"></div>
   <div class="row"><button class="pill" id="snd">🔊 Sound on</button></div>
 </div>
 
 <script>
+const GALAXY_BG='linear-gradient(118deg,transparent 22%,rgba(196,120,255,.55) 30%,rgba(196,120,255,.1) 38%,transparent 44%),'+
+  'linear-gradient(62deg,transparent 48%,rgba(90,235,170,.5) 55%,rgba(90,235,170,.08) 62%,transparent 68%),'+
+  'linear-gradient(150deg,transparent 60%,rgba(160,90,240,.5) 67%,transparent 74%),'+
+  'linear-gradient(30deg,transparent 12%,rgba(120,230,190,.35) 18%,transparent 25%),'+
+  'radial-gradient(circle at 30% 30%,#7b5bd6,#2a1f5c 70%)';
 const SQ=[
-  {name:'Marshmallow',at:0,  bg:'linear-gradient(145deg,#fff,#f3e9f7)',r:'48% 52% 46% 54% / 58% 56% 44% 42%'},
-  {name:'Strawberry', at:25, bg:'linear-gradient(145deg,#ffb3c6,#ff7a9c)',r:'50% 50% 42% 42% / 62% 62% 38% 38%'},
-  {name:'Mochi',      at:75, bg:'linear-gradient(145deg,#d8f5d0,#9fdc9a)',r:'38% 62% 40% 60% / 55% 50% 50% 45%'},
-  {name:'Blueberry',  at:150,bg:'linear-gradient(145deg,#bcd8ff,#6f9cf0)',r:'55% 45% 55% 45% / 50% 50% 50% 50%'},
-  {name:'Rainbow',    at:300,bg:'linear-gradient(135deg,#ff9aa2,#ffdf8a,#b5ead7,#a0c4ff,#d4a5ff)',r:'50% 50% 50% 50% / 65% 65% 35% 35%'},
-  {name:'Galaxy',     at:500,bg:'radial-gradient(circle at 30% 30%,#7b5bd6,#2a1f5c 70%)',r:'46% 54% 50% 50% / 56% 54% 46% 44%',sparkles:true}
+  {name:'Marshmallow',emoji:'🤍',at:0,  h:160,bg:'linear-gradient(180deg,#ffffff 0%,#fbf7f3 55%,#efe4ee 100%)',r:'30% 30% 24% 24% / 24% 24% 18% 18%',decor:'marshmallow'},
+  {name:'Strawberry', emoji:'🍓',at:25, h:180,bg:'radial-gradient(circle at 35% 30%,#ff6b74,#e8283f 60%,#c01a33)',r:'48% 48% 50% 50% / 40% 40% 60% 60%',decor:'strawberry'},
+  {name:'Mochi',      emoji:'🍡',at:75, bg:'linear-gradient(145deg,#e4f8dc,#9fdc9a)',r:'38% 62% 40% 60% / 55% 50% 50% 45%',decor:'mochi'},
+  {name:'Blueberry',  emoji:'🫐',at:150,bg:'radial-gradient(ellipse at 50% 0%,#3a55b0 0,#4d6fd0 18%,transparent 42%),linear-gradient(145deg,#a9c9ff,#5f8be6)',r:'55% 45% 55% 45% / 50% 50% 50% 50%',decor:'blueberry'},
+  {name:'Rainbow',    emoji:'🌈',at:300,bg:'linear-gradient(135deg,#ff9aa2,#ffdf8a,#b5ead7,#a0c4ff,#d4a5ff)',r:'50% 50% 50% 50% / 65% 65% 35% 35%',decor:'rainbow'},
+  {name:'Galaxy',     emoji:'🌌',at:500,bg:GALAXY_BG,r:'46% 54% 50% 50% / 56% 54% 46% 44%',sparkles:true},
+  {name:'Peach',      emoji:'🍑',at:750,bg:'radial-gradient(circle at 35% 30%,#ffe6c9,#ffb68c 55%,#ff8f7a)',r:'50% 50% 48% 48% / 55% 55% 45% 45%',decor:'peach'},
+  {name:'Cloud',      emoji:'☁️',at:1000,bg:'linear-gradient(180deg,#ffffff,#e2f0ff)',r:'45% 45% 40% 40% / 45% 45% 35% 35%',decor:'cloud'},
+  {name:'Kitty',      emoji:'🐱',at:1500,bg:'linear-gradient(145deg,#ffeacf,#ffc48a)',r:'50% 50% 46% 46% / 56% 56% 44% 44%',decor:'kitty'},
+  {name:'Donut',      emoji:'🍩',at:2000,bg:'linear-gradient(180deg,#f2c08a,#d99a5e)',r:'48% 52% 46% 54% / 54% 54% 46% 46%',decor:'donut'},
+  {name:'Panda',      emoji:'🐼',at:3000,bg:'linear-gradient(145deg,#ffffff,#e9e9ee)',r:'50% 50% 46% 46% / 56% 56% 44% 44%',decor:'panda',whiteEyes:true},
+  {name:'Unicorn',    emoji:'🦄',at:5000,bg:'linear-gradient(160deg,#ffffff,#f3e8ff 60%,#e2d2ff)',r:'50% 50% 46% 46% / 58% 58% 42% 42%',decor:'unicorn'}
 ];
+// extra pieces drawn on top of (or around) each squishy
+function dc(parent,css){const d=document.createElement('div');d.className='dc';d.style.cssText=css;parent.appendChild(d);return d}
+const DECOR={
+  marshmallow:p=>{
+    dc(p,'left:5%;width:90%;top:2%;height:28%;border-radius:50%;background:linear-gradient(180deg,#fff,#f8f2f6);box-shadow:inset 0 -4px 8px rgba(160,130,150,.12),0 2px 3px rgba(160,130,150,.12)');
+    [[30,120],[160,130],[100,140],[60,40],[140,30]].forEach(([x,y])=>dc(p,`left:${x}px;top:${y}px;width:4px;height:4px;border-radius:50%;background:rgba(200,180,200,.35)`));
+  },
+  strawberry:p=>{
+    const seeds=[[45,26],[80,18],[120,18],[155,26],[24,48],[176,48],[16,76],[184,76],[20,104],[180,104],[38,126],[70,122],[100,128],[130,122],[162,126],[56,148],[88,154],[118,154],[146,146],[100,168],[72,170],[128,170]];
+    seeds.forEach(([x,y],i)=>dc(p,`left:${x-3}px;top:${y-4}px;width:6px;height:9px;border-radius:50% 50% 50% 50% / 60% 60% 40% 40%;background:#fff3b8;box-shadow:0 1px 1px rgba(120,0,20,.35);transform:rotate(${(i%5-2)*12}deg)`));
+    [10,48,132,170,-30,210].forEach(a=>dc(p,`left:50%;top:2px;width:40px;height:16px;margin-top:-8px;border-radius:50%;background:linear-gradient(180deg,#5cc85f,#2f9a3e);transform-origin:0 50%;transform:rotate(${a}deg)`));
+    dc(p,'left:50%;top:-22px;width:7px;height:24px;margin-left:-3px;border-radius:4px;background:#3c8f3a;transform:rotate(8deg)');
+  },
+  mochi:p=>{
+    [[34,24],[150,30],[24,120],[170,118],[90,146],[120,20]].forEach(([x,y])=>dc(p,`left:${x}px;top:${y}px;width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.8)`));
+    const f=dc(p,'right:22px;top:4px;width:34px;height:34px');
+    for(let i=0;i<5;i++){const a=i*72-90;dc(f,`left:11px;top:11px;width:13px;height:13px;border-radius:50% 50% 50% 10%;background:#ffb7cf;transform:rotate(${a+45}deg) translate(9px,-9px) rotate(-45deg)`)}
+    dc(f,'left:13px;top:13px;width:8px;height:8px;border-radius:50%;background:#ffe27a');
+  },
+  blueberry:p=>{
+    dc(p,'left:50%;top:6px;width:46px;height:40px;margin-left:-23px;background:#22357e;clip-path:polygon(50% 0,61% 32%,96% 34%,68% 55%,79% 90%,50% 69%,21% 90%,32% 55%,4% 34%,39% 32%)');
+    dc(p,'left:50%;top:19px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#162360');
+    [[40,130],[150,40],[160,120]].forEach(([x,y])=>dc(p,`left:${x}px;top:${y}px;width:22px;height:10px;border-radius:50%;background:rgba(255,255,255,.18)`));
+  },
+  rainbow:p=>{
+    [[-14,128],[158,132]].forEach(([x,y])=>{const c=dc(p,`left:${x}px;top:${y}px;width:58px;height:26px;border-radius:20px;background:#fff;box-shadow:0 3px 6px rgba(0,0,0,.08)`);dc(c,'left:8px;top:-12px;width:26px;height:26px;border-radius:50%;background:#fff');dc(c,'left:24px;top:-18px;width:30px;height:30px;border-radius:50%;background:#fff')});
+    [[40,28],[150,24],[100,150]].forEach(([x,y],i)=>{const s=dc(p,`left:${x}px;top:${y}px;color:#fff;font-size:16px;line-height:1;text-shadow:0 0 4px rgba(255,255,255,.9)`);s.textContent='✦'});
+  },
+  peach:p=>{
+    dc(p,'left:50%;top:4px;width:40px;height:70px;border-left:3px solid rgba(214,104,86,.35);border-radius:50%');
+    dc(p,'left:50%;top:-16px;width:40px;height:18px;margin-left:2px;border-radius:0 100% 0 100%;background:linear-gradient(135deg,#7ad36b,#3e9c45);transform:rotate(-12deg)');
+    dc(p,'left:50%;top:-14px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:#8a5a33');
+  },
+  cloud:p=>{
+    [['left:6%;top:-22px;width:72px;height:72px'],['left:34%;top:-40px;width:86px;height:86px'],['right:6%;top:-20px;width:68px;height:68px']].forEach(([c])=>dc(p,c+';border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffff 55%,#eaf3ff);box-shadow:inset 6px 6px 10px rgba(255,255,255,.7),0 -3px 8px rgba(120,150,200,.18);z-index:-1'));
+    dc(p,'left:50%;bottom:-18px;width:6px;height:14px;margin-left:-40px;border-radius:3px;background:#8cc6ff;transform:rotate(12deg)');
+    dc(p,'left:50%;bottom:-22px;width:6px;height:14px;margin-left:30px;border-radius:3px;background:#8cc6ff;transform:rotate(12deg)');
+  },
+  kitty:p=>{
+    [['left:14px'],['right:14px']].forEach(([c],i)=>{const e=dc(p,c+';top:-26px;width:52px;height:52px;background:#ffc48a;clip-path:polygon(50% 0,100% 100%,0 100%);transform:rotate('+(i?18:-18)+'deg)');dc(e,'left:14px;top:18px;width:24px;height:30px;background:#ffb0c4;clip-path:polygon(50% 0,100% 100%,0 100%)')});
+    [-8,0,8].forEach((d,i)=>dc(p,`left:${94+d*1.6}px;top:10px;width:5px;height:${i===1?22:16}px;border-radius:3px;background:rgba(220,130,60,.55)`));
+    [[-1,0],[1,0],[-1,1],[1,1]].forEach(([s,k])=>dc(p,`${s<0?'left:6px':'right:6px'};top:${90+k*10}px;width:34px;height:2px;background:rgba(80,60,60,.55);transform:rotate(${s*(k?-8:8)}deg)`));
+  },
+  donut:p=>{
+    const f=dc(p,'left:-2%;top:-2%;width:104%;height:66%;background:linear-gradient(180deg,#ffb3d6,#ff8fc4);border-radius:48% 52% 42% 42% / 62% 62% 34% 34%');
+    [[30,92,16],[66,98,22],[132,96,20],[168,90,14]].forEach(([x,y,h])=>dc(f,`left:${x}px;top:${y-10}px;width:16px;height:${h}px;border-radius:0 0 10px 10px;background:#ff8fc4`));
+    const cols=['#fff','#ffe066','#6ec6ff','#8fd694','#b79bff','#ff6f91'];
+    [[40,20,20],[70,12,-30],[100,8,60],[130,14,10],[160,24,-50],[24,46,40],[176,50,-20],[54,38,-70],[146,40,80],[100,30,0]].forEach(([x,y,a],i)=>dc(f,`left:${x}px;top:${y}px;width:10px;height:3px;border-radius:2px;background:${cols[i%cols.length]};transform:rotate(${a}deg)`));
+  },
+  panda:p=>{
+    [['left:10px'],['right:10px']].forEach(([c])=>dc(p,c+';top:-14px;width:50px;height:46px;border-radius:50%;background:#2c2830;z-index:-1'));
+    [['left:46px',-20],['right:46px',20]].forEach(([c,a])=>dc(p,c+`;top:50px;width:36px;height:42px;border-radius:50%;background:#2c2830;transform:rotate(${a}deg)`));
+    dc(p,'left:50%;top:84px;width:16px;height:10px;margin-left:-8px;border-radius:50%;background:#2c2830');
+  },
+  unicorn:p=>{
+    dc(p,'left:50%;top:-50px;width:30px;height:60px;margin-left:-15px;clip-path:polygon(50% 0,100% 100%,0 100%);background:repeating-linear-gradient(160deg,#ffe58a 0 7px,#f2c040 7px 11px)');
+    [['#ff9ec4',18,-6,40],['#ffd08a',4,22,34],['#9be3c3',-4,50,32],['#a9c8ff',2,78,30],['#d2a8ff',10,104,28]].forEach(([c,x,y,s])=>dc(p,`left:${x}px;top:${y}px;width:${s}px;height:${s}px;border-radius:50%;background:${c}`));
+    dc(p,'left:118px;top:8px;width:20px;height:20px;border-radius:50%;background:#ff9ec4;box-shadow:16px 4px 0 #d2a8ff');
+  }
+};
+
 let count=0,sel=0,sound=true,actx=null;
 try{const s=JSON.parse(localStorage.getItem('squishy')||'{}');count=s.count||0;sel=s.sel||0;sound=s.sound!==false}catch(e){}
 const $=id=>document.getElementById(id),sq=$('sq'),stage=$('stage');
@@ -85,9 +172,10 @@ if(!unlocked(sel))sel=0;
 
 function save(){try{localStorage.setItem('squishy',JSON.stringify({count,sel,sound}))}catch(e){}}
 function skin(){
-  const s=SQ[sel];sq.style.background=s.bg;sq.style.borderRadius=s.r;
-  sq.querySelectorAll('.sparkle').forEach(e=>e.remove());
-  if(s.sparkles)for(let i=0;i<10;i++){const d=document.createElement('i');d.className='sparkle';d.style.left=Math.random()*90+5+'%';d.style.top=Math.random()*40+5+'%';d.style.animationDelay=Math.random()*1.5+'s';sq.appendChild(d)}
+  const s=SQ[sel],d=$('decor');sq.style.background=s.bg;sq.style.borderRadius=s.r;sq.style.height=(s.h||170)+'px';
+  sq.classList.toggle('white-eyes',!!s.whiteEyes);
+  d.innerHTML='';if(s.decor)DECOR[s.decor](d);
+  if(s.sparkles)for(let i=0;i<12;i++){const e=document.createElement('i');e.className='sparkle';e.style.left=Math.random()*90+5+'%';e.style.top=(i<6?Math.random()*35+5:Math.random()*30+62)+'%';e.style.animationDelay=Math.random()*1.5+'s';d.appendChild(e)}
 }
 function ui(){
   $('n').textContent=count;
@@ -95,7 +183,12 @@ function ui(){
   if(nxt<0){$('fill').style.width='100%';$('next').textContent='You unlocked every squishy! 🎉'}
   else{const prev=SQ[nxt-1].at,span=SQ[nxt].at-prev;$('fill').style.width=((count-prev)/span*100)+'%';$('next').textContent=(SQ[nxt].at-count)+' more squishes to unlock '+SQ[nxt].name}
   const c=$('collection');c.innerHTML='';
-  SQ.forEach((s,i)=>{const b=document.createElement('button');b.className='pill'+(i===sel?' on':'');b.disabled=!unlocked(i);b.textContent=unlocked(i)?s.name:'🔒 '+s.at;b.onclick=()=>{sel=i;skin();ui();save()};c.appendChild(b)});
+  SQ.forEach((s,i)=>{const b=document.createElement('button');b.className='pill'+(i===sel?' on':'');b.disabled=!unlocked(i);b.textContent=unlocked(i)?s.emoji+' '+s.name:'🔒 '+s.at;b.onclick=()=>{sel=i;skin();ui();save()};c.appendChild(b)});
+  const m=$('milestones');m.innerHTML='<h3>🏆 Milestones</h3>';
+  SQ.slice(1).forEach(s=>{const r=document.createElement('div'),done=count>=s.at;r.className='msrow'+(done?' done':'');
+    r.innerHTML='<span></span><span></span><span class="need"></span>';
+    r.children[0].textContent=done?'✅':'⭐';r.children[1].textContent=s.at.toLocaleString()+' squishes → '+(done?s.emoji+' '+s.name:'a new squishy!');
+    r.children[2].textContent=done?'Unlocked':(s.at-count).toLocaleString()+' to go';m.appendChild(r)});
   $('snd').textContent=sound?'🔊 Sound on':'🔇 Sound off';
 }
 function squeak(){
@@ -114,6 +207,13 @@ function pop(e){
   d.style.left=(e.clientX-r.left-10+(Math.random()*30-15))+'px';d.style.top=(e.clientY-r.top-20)+'px';
   stage.appendChild(d);setTimeout(()=>d.remove(),800);
 }
+function celebrate(j){
+  const t=$('toast');t.classList.add('big');t.textContent='🏆 Milestone! '+SQ[j].at.toLocaleString()+' squishes! You got a new squishy: '+SQ[j].emoji+' '+SQ[j].name+'!';
+  setTimeout(()=>{t.textContent='';t.classList.remove('big')},4500);
+  const cols=['#ff8fab','#ffe066','#8fd694','#6ec6ff','#b79bff','#ffb347'];
+  for(let i=0;i<40;i++){const c=document.createElement('span');c.className='confetti';c.style.left=Math.random()*100+'%';c.style.background=cols[i%cols.length];c.style.animationDelay=Math.random()*.5+'s';c.style.animationDuration=1.2+Math.random()*.9+'s';stage.appendChild(c);setTimeout(()=>c.remove(),2800)}
+  if(sound)try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();[523,659,784,1047].forEach((f,k)=>{const o=actx.createOscillator(),g=actx.createGain(),t0=actx.currentTime+k*.11;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.1,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.3);o.connect(g);g.connect(actx.destination);o.start(t0);o.stop(t0+.32)})}catch(e){}
+}
 let pressed=false;
 function press(e){
   if(pressed)return;pressed=true;
@@ -121,7 +221,7 @@ function press(e){
   const before=SQ.map((s,i)=>unlocked(i));
   count++;squeak();pop(e);
   const j=SQ.findIndex((s,i)=>!before[i]&&unlocked(i));
-  if(j>=0){sel=j;skin();$('toast').textContent='🎉 New squishy unlocked: '+SQ[j].name+'!';setTimeout(()=>$('toast').textContent='',3500)}
+  if(j>=0){sel=j;skin();celebrate(j)}
   ui();save();
 }
 function release(){
