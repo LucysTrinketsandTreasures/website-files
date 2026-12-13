@@ -16,6 +16,7 @@ permalink: /games/dragon-city/
       <span class="dc-chip">💛 <span id="dc-fcount">0</span> friends</span>
       <button class="dc-hbtn" id="dc-save-btn" type="button">💾 <span id="dc-save-label">Save</span></button>
       <button class="dc-hbtn" id="dc-land-btn" type="button">🛬 Land</button>
+      <button class="dc-hbtn" id="dc-home-btn" type="button">🏠 <span class="dc-hide-sm">Home</span></button>
       <button class="dc-hbtn" id="dc-friends-btn" type="button">🐉 <span class="dc-hide-sm">Friends</span></button>
       <button class="dc-hbtn" id="dc-powers-btn" type="button">✨ <span class="dc-hide-sm">Powers</span></button>
       <button class="dc-hbtn" id="dc-travel-btn" type="button">🗺️ <span class="dc-hide-sm">Fly to</span></button>
@@ -99,6 +100,18 @@ permalink: /games/dragon-city/
       </div>
     </div>
 
+    <!-- Home -->
+    <div class="dc-modal" id="dc-home" hidden>
+      <div class="dc-card">
+        <h2 id="dc-home-title">🏠 Build your home</h2>
+        <p class="dc-small" id="dc-home-sub"></p>
+        <div id="dc-homebody"></div>
+        <p class="dc-err" id="dc-home-err"></p>
+        <div class="dc-row"><button class="dc-btn" id="dc-home-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="dc-fade" id="dc-fade" hidden></div>
+
     <!-- Baby dragon -->
     <div class="dc-modal" id="dc-baby" hidden>
       <div class="dc-card">
@@ -156,6 +169,7 @@ permalink: /games/dragon-city/
   .dc-pad .dc-tb { position: absolute; }
   .dc-tb-u { left: 50px; top: 0; } .dc-tb-d { left: 50px; top: 100px; } .dc-tb-l { left: 0; top: 50px; } .dc-tb-r { left: 100px; top: 50px; }
   .dc-pad2 { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .dc-fade { position: absolute; inset: 0; background: #0b0d24; z-index: 6; transition: opacity .9s; pointer-events: none; }
   .dc-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(60,40,90,.35); padding: 12px; z-index: 5; }
   .dc-modal[hidden] { display: none; }
   .dc-card { background: #fffdf9; border-radius: 22px; padding: 18px; width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.25); color: #4a3f4f; }
@@ -1111,7 +1125,7 @@ permalink: /games/dragon-city/
   }
 
   /* ---------- Where am I ---------- */
-  var lastWhere = '';
+  var lastWhere = '', whereText = '📍 Dragon Circle';
   function whereKey(x, z) {
     if (Math.hypot(x, z) < 80) return 'circle';
     var w = weights(x, z), b = 0; for (var i = 1; i < 6; i++) if (w[i] > w[b]) b = i; return TRIBES[b].key;
@@ -1119,8 +1133,9 @@ permalink: /games/dragon-city/
   function checkWhere() {
     var k = whereKey(player.pos.x, player.pos.z);
     if (k === lastWhere) return; lastWhere = k;
-    if (k === 'circle') { $('dc-where').textContent = '📍 Dragon Circle'; return; }
-    var t = TRIBE[k]; $('dc-where').textContent = '📍 ' + t.name + ' lands';
+    nextIcon = 0;
+    if (k === 'circle') { whereText = '📍 Dragon Circle'; return; }
+    var t = TRIBE[k]; whereText = '📍 ' + t.name + ' lands';
     if (!state.visited[k]) {
       state.visited[k] = true; save();
       news(t.emoji + ' ' + t.names[0] + ': ' + fillName('Welcome to the ' + t.name + ' lands, NAME! Come find me by our flag!'), '#ffc94a');
@@ -1439,8 +1454,216 @@ permalink: /games/dragon-city/
     news('🐣 ' + x.b.name + ': ' + line);
   }
 
+  /* ---------- Day and night (a full day takes 8 minutes) ---------- */
+  var DAY_MS = 8 * 60 * 1000, dayLight = 1, sunH = 1;
+  function dayPhase() { return (((Date.now() + (state.dayOffset || 0)) % DAY_MS) + DAY_MS) % DAY_MS / DAY_MS; }
+  var stars, moon, fireflies;
+  (function buildSky() {
+    var n = 1400, pos = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { var u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u); pos[i * 3] = Math.cos(a) * r * 900; pos[i * 3 + 1] = Math.abs(u) * 900 + 40; pos[i * 3 + 2] = Math.sin(a) * r * 900; }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    scene.add(stars);
+    moon = new THREE.Mesh(new THREE.SphereGeometry(28, 20, 16), new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false, transparent: true }));
+    scene.add(moon);
+    var fp = new Float32Array(220 * 3), t = TRIBE.flower;
+    for (i = 0; i < 220; i++) { var a2 = t.angle + rand(-0.5, 0.5), r2 = rand(70, 380), x = Math.cos(a2) * r2, z = Math.sin(a2) * r2; fp[i * 3] = x; fp[i * 3 + 1] = heightAt(x, z) + rand(1, 5); fp[i * 3 + 2] = z; }
+    var fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+    fireflies = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xfff27a, size: 0.9, transparent: true, opacity: 0, depthWrite: false }));
+    scene.add(fireflies);
+  })();
+  var NIGHT = new THREE.Color(0.06, 0.08, 0.22), DAY = new THREE.Color(0.62, 0.83, 1.0), DUSK = new THREE.Color(1.0, 0.58, 0.42), STORM = new THREE.Color(0.42, 0.42, 0.58);
+  var skyTmp = new THREE.Color();
+  function updateDayNight(dt, t) {
+    // days are a little longer than nights
+    var ang = dayPhase() * Math.PI * 2; sunH = Math.sin(ang) + 0.2;
+    dayLight = smooth(-0.15, 0.25, sunH);
+    var dusk = Math.max(0, 1 - Math.abs(sunH) / 0.28) * 0.75;
+    skyTmp.copy(NIGHT).lerp(DAY, dayLight).lerp(DUSK, dusk * (0.4 + 0.6 * dayLight)).lerp(STORM.clone().multiplyScalar(0.35 + 0.65 * dayLight), stormT * 0.85);
+    skyTmp.r += skyFlash; skyTmp.g += skyFlash; skyTmp.b += skyFlash;
+    scene.background.copy(skyTmp); scene.fog.color.copy(skyTmp);
+    sun.position.set(Math.cos(ang) * 300, Math.max(sunH, -0.2) * 300 + 40, 120);
+    sun.intensity = 0.08 + 0.68 * dayLight - stormT * 0.12; sun.color.setRGB(1, 0.86 + 0.1 * dayLight - dusk * 0.2, 0.72 + 0.2 * dayLight - dusk * 0.3);
+    hemi.intensity = 0.3 + 0.34 * dayLight - stormT * 0.1 + skyFlash;
+    hemi.color.setRGB(0.75 + 0.17 * dayLight, 0.8 + 0.16 * dayLight, 1);
+    stars.position.copy(camera.position); stars.material.opacity = (1 - dayLight) * 0.95;
+    moon.position.set(camera.position.x - Math.cos(ang) * 700, camera.position.y + Math.max(-sunH, 0.05) * 600, camera.position.z - 300);
+    moon.visible = dayLight < 0.7; moon.material.opacity = 1 - dayLight;
+    fireflies.material.opacity = (1 - dayLight) * (0.6 + 0.4 * Math.sin(t * 3));
+    var glow = 1 - dayLight;
+    CRYSTALS.forEach(function (c, i) { if (i % 3) c.material.emissive.setHSL(0.72, 0.6, 0.1 + glow * 0.25); });
+    DECOR_GLOW.forEach(function (m) { m.material.emissive.setHSL(m.userData.h || 0.12, 1, 0.12 + glow * 0.45); });
+    if (player.obj) { var pg = player.obj.userData.glow; if (pg) pg.material.opacity = glow * 0.35; }
+  }
+  function timeIcon() { return sunH > 0.28 ? '☀️' : sunH > -0.12 ? '🌅' : '🌙'; }
+  var lastNightNote = 0;
+  function nightNews(t) {
+    var night = sunH < -0.12;
+    if (night !== !!lastNightNote) {
+      lastNightNote = night ? 1 : 0;
+      if (started) news(night ? '🌙 Night is falling. Look for stars, fireflies and glowing crystals! ✨' : '🌅 Good morning! The sun is coming up.');
+    }
+  }
+
+  /* ---------- Dragon homes ---------- */
+  var HOME_TYPES = {
+    cave: { name: 'Cozy Cave', emoji: '🪨', colors: [0x9e8f80, 0xb48a64, 0x8a8a9e, 0xc9b79c] },
+    nest: { name: 'Tree Nest', emoji: '🪺', colors: [0x9a7448, 0xc28d5a, 0x7a5a3a, 0xd8b07a] },
+    tower: { name: 'Stone Tower', emoji: '🏰', colors: [0xd8d0c8, 0xf2c9d9, 0xc9d9f2, 0xd9f2c9] },
+    crystal: { name: 'Crystal Den', emoji: '💎', colors: [0xb79bff, 0x8fd3ff, 0xff9ec4, 0x9be3c3] }
+  };
+  var DECOR = {
+    lantern: { name: 'Lantern', emoji: '🏮' }, flowers: { name: 'Flower pot', emoji: '🌷' }, crystal: { name: 'Glow crystal', emoji: '💎' },
+    chest: { name: 'Treasure chest', emoji: '🧰' }, bed: { name: 'Comfy pillow bed', emoji: '🛏️' }, campfire: { name: 'Campfire', emoji: '🔥' },
+    mushroom: { name: 'Mushroom', emoji: '🍄' }, fountain: { name: 'Fountain', emoji: '⛲' }, banner: { name: 'Banner', emoji: '🚩' }, statue: { name: 'Dragon statue', emoji: '🗿' }
+  };
+  var MAX_DECOR = 14, homeObj = null, decorObjs = [], DECOR_GLOW = [], FLAMES = [];
+  function glowMat(c, h) { var m = new THREE.MeshLambertMaterial({ color: c, emissive: c }); var o = { material: m, userData: { h: h } }; return m; }
+  function addGlow(meshObj, h) { meshObj.userData.h = h; DECOR_GLOW.push(meshObj); return meshObj; }
+  function buildHomeMesh(h) {
+    var g = new THREE.Group(), T = HOME_TYPES[h.type], c = h.color, i;
+    var C = new THREE.MeshPhongMaterial({ color: c, shininess: 20 });
+    if (h.type === 'cave') {
+      var dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), C); dome.scale.set(8, 6, 8); g.add(dome);
+      var door = new THREE.Mesh(new THREE.CircleGeometry(3, 20, 0, Math.PI), basic(0x2a2026)); door.position.set(0, 0.05, 7.6); g.add(door);
+      mesh(new THREE.TorusGeometry(3.2, 0.5, 8, 18, Math.PI), mat(lighter(c, 0.15)), 0, 0, 7.5, 1, 1, 1, g);
+      mesh(SPH, mat(0x7cc46a), 0, 5.2, 0, 4.5, 1.2, 4.5, g);
+      for (i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2 + 0.3; if (Math.abs(Math.sin(a) - 1) < 0.25) continue; mesh(new THREE.DodecahedronGeometry(1, 0), mat(lighter(c, 0.1)), Math.cos(a) * 8.5, 0.6, Math.sin(a) * 8.5, rand(1, 1.8)); }
+    } else if (h.type === 'nest') {
+      mesh(new THREE.CylinderGeometry(1.4, 2, 7, 10), mat(0x7a5a3a), 0, 3.5, 0, 1, 1, 1, g);
+      var nest = mesh(new THREE.TorusGeometry(4.5, 1.5, 10, 24), C, 0, 7.5, 0, 1, 1, 1, g); nest.rotation.x = Math.PI / 2;
+      mesh(CYL, mat(lighter(c, 0.45)), 0, 7.2, 0, 4, 0.8, 4, g);
+      for (i = 0; i < 18; i++) { var tw = mesh(CYL, mat(0x6a4a2a), Math.cos(i) * 4.8, 7.6 + (i % 3) * 0.3, Math.sin(i) * 4.8, 0.12, 3, 0.12, g); tw.rotation.set(Math.PI / 2, 0, i * 0.7); }
+      for (i = 0; i < 5; i++) { var a3 = i / 5 * Math.PI * 2; mesh(SPH, mat(0x6fbf5a), Math.cos(a3) * 6, 9 + (i % 2), Math.sin(a3) * 6, 2.2, 1.6, 2.2, g); }
+      var ramp = mesh(BOX, mat(0x8a6a44), 0, 3.6, 7, 2.2, 0.3, 9, g); ramp.rotation.x = 0.85;
+    } else if (h.type === 'tower') {
+      mesh(new THREE.CylinderGeometry(4, 4.6, 12, 16), C, 0, 6, 0, 1, 1, 1, g);
+      mesh(new THREE.ConeGeometry(5.4, 5, 16), mat(lighter(c, -0.2) < 0 ? 0xb05a6a : 0xb05a6a), 0, 14.5, 0, 1, 1, 1, g);
+      for (i = 0; i < 8; i++) { var a4 = i / 8 * Math.PI * 2; mesh(BOX, mat(lighter(c, 0.2)), Math.cos(a4) * 4.4, 12.4, Math.sin(a4) * 4.4, 1.3, 1.2, 1.3, g); }
+      mesh(BOX, basic(0x2a2026), 0, 2.2, 4.45, 3, 4.4, 0.3, g);
+      [[0, 7.5], [Math.PI / 2, 8.5], [-Math.PI / 2, 8.5], [Math.PI, 7.5]].forEach(function (w) { var win = mesh(BOX, glowMat(0xffd27a), Math.sin(w[0]) * 4.2, w[1], Math.cos(w[0]) * 4.2, 1, 1.5, 0.3, g); win.rotation.y = w[0]; addGlow(win, 0.11); });
+      mesh(CYL, mat(0x7a5a3a), 0, 18.5, 0, 0.12, 3, 0.12, g);
+      mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshLambertMaterial({ color: new THREE.Color(state.color).getHex(), side: THREE.DoubleSide }), 0.9, 19.4, 0, 1, 1, 1, g);
+    } else {
+      mesh(CYL, mat(0x7cc46a), 0, 0.2, 0, 9, 0.4, 9, g);
+      for (i = 0; i < 11; i++) {
+        var a5 = i / 11 * Math.PI * 2; if (Math.abs(a5 - Math.PI / 2) < 0.35) continue;
+        var hh = rand(6, 11), cr = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 6), new THREE.MeshLambertMaterial({ color: c, emissive: c, transparent: true, opacity: 0.88 }));
+        cr.position.set(Math.cos(a5) * 7, hh / 2, Math.sin(a5) * 7); cr.scale.set(rand(1.6, 2.4), hh, rand(1.6, 2.4)); cr.rotation.set(rand(-0.15, 0.15), 0, -Math.cos(a5) * 0.18); g.add(cr); addGlow(cr, new THREE.Color(c).getHSL({}).h);
+      }
+      var big = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: lighter(c, 0.3), emissive: c })); big.position.set(0, 5, -2); big.scale.set(2, 3.5, 2); g.add(big); addGlow(big, new THREE.Color(c).getHSL({}).h);
+    }
+    var sign = textSprite('🏠 ' + (state.name || 'My') + '\'s ' + T.name, { bg: 'rgba(255,255,255,.92)', size: 34 }); sign.scale.set(11, 2.2, 1); sign.position.set(0, h.type === 'tower' ? 22 : h.type === 'nest' ? 14 : 11, 0); g.add(sign);
+    g.position.set(h.x, h.y, h.z); g.rotation.y = h.rot;
+    return g;
+  }
+  function decorMesh(d) {
+    var g = new THREE.Group(), pc = new THREE.Color(state.color).getHex(), i;
+    switch (d.k) {
+      case 'lantern': mesh(CYL, mat(0x4a3a30), 0, 1.6, 0, 0.12, 3.2, 0.12, g); addGlow(mesh(BOX, glowMat(0xffc94a), 0, 3.4, 0, 0.7, 0.9, 0.7, g), 0.11); mesh(CONE, mat(0x4a3a30), 0, 4.05, 0, 0.55, 0.4, 0.55, g); break;
+      case 'flowers': mesh(new THREE.CylinderGeometry(0.7, 0.5, 1, 10), mat(0xc0704a), 0, 0.5, 0, 1, 1, 1, g); for (i = 0; i < 5; i++) { var a = i * 1.26; mesh(CYL, mat(0x4f9a3c), Math.cos(a) * 0.3, 1.4, Math.sin(a) * 0.3, 0.05, 1, 0.05, g); mesh(SPH, mat(pick([0xff7eb6, 0xffd34d, 0xc39bff, 0xffffff])), Math.cos(a) * 0.3, 2, Math.sin(a) * 0.3, 0.3, 0.2, 0.3, g); } break;
+      case 'crystal': addGlow(mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xc9a8ff, emissive: 0x9a7aff }), 0, 1.6, 0, 0.8, 1.6, 0.8, g), 0.75); break;
+      case 'chest': mesh(BOX, mat(0x9a6a3a), 0, 0.6, 0, 1.8, 1.2, 1.2, g); mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.8, 12, 1, false, 0, Math.PI), mat(0xb07a44), 0, 1.2, 0, 1, 1, 1, g).rotation.z = Math.PI / 2; mesh(BOX, mat(0xffd54a), 0, 0.9, 0.62, 0.3, 0.4, 0.06, g); break;
+      case 'bed': mesh(SPH, mat(pc), 0, 0.45, 0, 2.2, 0.5, 1.6, g); mesh(SPH, mat(0xffffff), -1.2, 0.85, 0, 0.6, 0.35, 0.9, g); break;
+      case 'campfire': for (i = 0; i < 4; i++) { var lg = mesh(CYL, mat(0x6a4a2a), 0, 0.25, 0, 0.18, 1.8, 0.18, g); lg.rotation.set(Math.PI / 2, i * Math.PI / 4, 0); } var f1 = mesh(CONE, basic(0xff8a2a), 0, 1, 0, 0.55, 1.6, 0.55, g), f2 = mesh(CONE, basic(0xffd24a), 0, 0.85, 0, 0.3, 1, 0.3, g); FLAMES.push(f1, f2); for (i = 0; i < 8; i++) mesh(new THREE.DodecahedronGeometry(1, 0), mat(0x8a8a8a), Math.cos(i * 0.8) * 1.2, 0.2, Math.sin(i * 0.8) * 1.2, 0.3, g); break;
+      case 'mushroom': mesh(CYL, mat(0xf4ecd8), 0, 0.9, 0, 0.35, 1.8, 0.35, g); mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe8443a), 0, 1.7, 0, 1.3, 0.9, 1.3, g); for (i = 0; i < 6; i++) mesh(SPH, mat(0xffffff), Math.cos(i) * 0.75, 2.25 + (i % 2) * 0.15, Math.sin(i) * 0.75, 0.16, 0.08, 0.16, g); break;
+      case 'fountain': mesh(new THREE.CylinderGeometry(2, 2.2, 0.8, 18), mat(0xd8d0c8), 0, 0.4, 0, 1, 1, 1, g); mesh(CYL, mat(0x5ab8e8, { transparent: true, opacity: 0.85 }), 0, 0.82, 0, 1.8, 0.05, 1.8, g); mesh(CYL, mat(0xd8d0c8), 0, 1.5, 0, 0.3, 2, 0.3, g); mesh(new THREE.CylinderGeometry(0.9, 0.6, 0.4, 14), mat(0xd8d0c8), 0, 2.6, 0, 1, 1, 1, g); mesh(SPH, mat(0x8fd3ff, { transparent: true, opacity: 0.8 }), 0, 3.1, 0, 0.35, 0.6, 0.35, g); break;
+      case 'banner': mesh(CYL, mat(0x7a5a3a), 0, 2.5, 0, 0.12, 5, 0.12, g); mesh(new THREE.PlaneGeometry(1.8, 2.4), new THREE.MeshLambertMaterial({ color: pc, side: THREE.DoubleSide }), 0.95, 3.6, 0, 1, 1, 1, g); mesh(SPH, mat(0xffd54a), 0, 5.1, 0, 0.22, g); break;
+      case 'statue': mesh(BOX, mat(0xbab2aa), 0, 0.5, 0, 2, 1, 2, g); var st = makeDragon({ body: 0xc8c0b8, belly: 0xd8d0c8, wing: 0xb8b0a8, horn: 0xe8e0d8, tribe: 'earth' }); st.scale.setScalar(0.6); st.position.y = 1.7; animDragon(st, 0, 0, false, 0); g.add(st); break;
+    }
+    g.position.set(d.x, d.y, d.z); g.rotation.y = d.r || 0; return g;
+  }
+  function syncHome() {
+    if (homeObj) scene.remove(homeObj); homeObj = null;
+    decorObjs.forEach(function (o) { scene.remove(o); }); decorObjs = []; DECOR_GLOW.length = 0; FLAMES.length = 0;
+    if (!state.home) return;
+    homeObj = buildHomeMesh(state.home); scene.add(homeObj);
+    (state.decor || []).forEach(function (d) { var o = decorMesh(d); scene.add(o); decorObjs.push(o); });
+  }
+  function nearHome(r) { var h = state.home; return h && Math.hypot(player.pos.x - h.x, player.pos.z - h.z) < (r || 30); }
+  function homeSpotProblem(x, z) {
+    if (Math.hypot(x, z) < 90) return 'That\'s too close to the Dragon Circle. Find a quieter spot!';
+    for (var i = 0; i < TRIBES.length; i++) if (Math.hypot(x - TRIBES[i].home.x, z - TRIBES[i].home.z) < 50) return 'That\'s right where the ' + TRIBES[i].name + ' lives! Try a little farther away.';
+    if (heightAt(x, z) < 0.8) return 'You can\'t build on water! Find some land.';
+    if (Math.hypot(x, z) > 395) return 'That\'s too close to the mountains. Try closer in.';
+    return '';
+  }
+  var homeDraft = { type: 'cave', color: HOME_TYPES.cave.colors[0] };
+  function renderHome() {
+    var box = $('dc-homebody'); box.innerHTML = ''; $('dc-home-err').textContent = '';
+    function btn(parent, label, cls, fn, dis) { var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = fn; b.disabled = !!dis; parent.appendChild(b); return b; }
+    function row() { var r = document.createElement('div'); r.className = 'dc-row'; box.appendChild(r); return r; }
+    function label(t) { var p = document.createElement('p'); p.className = 'dc-label'; p.textContent = t; box.appendChild(p); }
+    var h = state.home, editing = !h || homeEditing;
+    if (editing) {
+      $('dc-home-title').textContent = h ? '🎨 Change my home' : '🏠 Build your home';
+      $('dc-home-sub').textContent = h ? 'Pick a new style or color.' : 'Choose a home, then build it right in front of you. Pick a nice spot first!';
+      label('Home style'); var r1 = row();
+      Object.keys(HOME_TYPES).forEach(function (k) { btn(r1, HOME_TYPES[k].emoji + ' ' + HOME_TYPES[k].name, k === homeDraft.type ? 'on' : '', function () { homeDraft.type = k; if (HOME_TYPES[k].colors.indexOf(homeDraft.color) < 0) homeDraft.color = HOME_TYPES[k].colors[0]; renderHome(); }); });
+      label('Color'); var r2 = row(); r2.className = 'dc-swatches';
+      HOME_TYPES[homeDraft.type].colors.forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-sw' + (c === homeDraft.color ? ' on' : ''); b.style.background = '#' + new THREE.Color(c).getHexString(); b.onclick = function () { homeDraft.color = c; renderHome(); }; r2.appendChild(b); });
+      var r3 = row();
+      btn(r3, h ? '✔ Save changes' : '🏗️ Build it here!', 'dc-main', function () {
+        if (h) { h.type = homeDraft.type; h.color = homeDraft.color; homeEditing = false; save(); syncHome(); renderHome(); news('🏠 Your home looks amazing!'); return; }
+        var f = fwd(), x = player.pos.x + f.x * 16, z = player.pos.z + f.z * 16, prob = homeSpotProblem(x, z);
+        if (prob) { $('dc-home-err').textContent = prob; return; }
+        state.home = { type: homeDraft.type, color: homeDraft.color, x: +x.toFixed(1), y: +heightAt(x, z).toFixed(1), z: +z.toFixed(1), rot: player.yaw + Math.PI };
+        state.decor = []; save(); syncHome(); closeModals();
+        news('🏠 You built your very own ' + HOME_TYPES[homeDraft.type].name + '! Open 🏠 Home to decorate it.', '#ffc94a');
+      });
+      if (h) btn(r3, 'Cancel', '', function () { homeEditing = false; renderHome(); });
+      return;
+    }
+    var T = HOME_TYPES[h.type], near = nearHome(30);
+    $('dc-home-title').textContent = T.emoji + ' My ' + T.name;
+    $('dc-home-sub').textContent = near ? 'Welcome home, ' + state.name + '! Pick something to add. It goes right in front of you.' : 'Fly home to decorate it!';
+    var r4 = row();
+    btn(r4, '🗺️ Fly home', '', function () { flyHome(); });
+    btn(r4, '🎨 Change style', '', function () { homeEditing = true; homeDraft = { type: h.type, color: h.color }; renderHome(); });
+    btn(r4, '🚚 Move home here', '', function () {
+      var f = fwd(), x = player.pos.x + f.x * 16, z = player.pos.z + f.z * 16, prob = homeSpotProblem(x, z);
+      if (prob) { $('dc-home-err').textContent = prob; return; }
+      var dx = x - h.x, dz = z - h.z; h.x = +x.toFixed(1); h.z = +z.toFixed(1); h.y = +heightAt(x, z).toFixed(1); h.rot = player.yaw + Math.PI;
+      (state.decor || []).forEach(function (d) { d.x += dx; d.z += dz; d.y = heightAt(d.x, d.z); });
+      save(); syncHome(); closeModals(); news('🚚 Your home moved to its new spot!');
+    });
+    if (near && sunH < -0.05) btn(r4, '😴 Sleep until morning', 'dc-main', sleepTilMorning);
+    label('🎀 Decorations (' + (state.decor || []).length + ' / ' + MAX_DECOR + ')');
+    var r5 = row();
+    Object.keys(DECOR).forEach(function (k) {
+      btn(r5, DECOR[k].emoji + ' ' + DECOR[k].name, '', function () {
+        if (!nearHome(30)) { $('dc-home-err').textContent = 'Fly closer to your home first!'; return; }
+        if ((state.decor || []).length >= MAX_DECOR) { $('dc-home-err').textContent = 'Your home is full of decorations! Remove one first.'; return; }
+        var f = fwd(), x = player.pos.x + f.x * 4, z = player.pos.z + f.z * 4;
+        if (Math.hypot(x - h.x, z - h.z) < 8.5) { $('dc-home-err').textContent = 'That spot is inside your home! Step outside a little.'; return; }
+        var d = { k: k, x: +x.toFixed(1), y: +groundAt(x, z, player.pos.y).toFixed(2), z: +z.toFixed(1), r: +(player.yaw + Math.PI).toFixed(2) };
+        state.decor.push(d); save(); var o = decorMesh(d); scene.add(o); decorObjs.push(o); renderHome();
+        $('dc-home-err').textContent = ''; news(DECOR[k].emoji + ' Added a ' + DECOR[k].name.toLowerCase() + '!');
+      }, !near);
+    });
+    var r6 = row();
+    btn(r6, '↩️ Remove last decoration', '', function () { state.decor.pop(); save(); syncHome(); renderHome(); }, !(state.decor || []).length);
+  }
+  var homeEditing = false;
+  function flyHome() { var h = state.home; if (!h) return; travelTo({ x: h.x + Math.sin(h.rot) * 22, z: h.z + Math.cos(h.rot) * 22, yaw: h.rot + Math.PI }); }
+  function sleepTilMorning() {
+    var p = dayPhase(), toSunrise = (1 - p) * DAY_MS + DAY_MS * 0.03;
+    state.dayOffset = (state.dayOffset || 0) + toSunrise; save(); closeModals();
+    var fade = $('dc-fade'); fade.hidden = false; fade.style.opacity = '1';
+    setTimeout(function () { fade.style.opacity = '0'; setTimeout(function () { fade.hidden = true; }, 900); }, 1400);
+    news('😴 Zzz... Good morning, ' + state.name + '! What a cozy sleep. ☀️');
+  }
+  $('dc-home-btn').addEventListener('click', function () { if (!started) return; closeModals(); homeEditing = false; if (!state.home) homeDraft = { type: 'cave', color: HOME_TYPES.cave.colors[0] }; renderHome(); $('dc-home').hidden = false; this.blur(); });
+  $('dc-home-close').addEventListener('click', closeModals);
+  var wasHome = false;
+  function homeWelcome() {
+    var nh = nearHome(28);
+    if (nh && !wasHome && started) news('🏠 Welcome home, ' + state.name + '!' + (sunH < -0.05 ? ' Open 🏠 Home to sleep until morning.' : ''));
+    wasHome = nh;
+  }
+
   /* ---------- Modals ---------- */
-  var MODALS = ['dc-start', 'dc-chat', 'dc-friends', 'dc-powers', 'dc-travel', 'dc-baby'];
+  var MODALS = ['dc-start', 'dc-chat', 'dc-friends', 'dc-powers', 'dc-travel', 'dc-baby', 'dc-home'];
   function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
   function closeModals() { if (chatWith) closeChat(); MODALS.forEach(function (m) { if (m === 'dc-baby' && hatchQueue.length) return; if (m !== 'dc-start' || started) $(m).hidden = true; }); keys = {}; }
 
@@ -1501,6 +1724,7 @@ permalink: /games/dragon-city/
   }
   $('dc-travel-btn').addEventListener('click', function () {
     if (!started) return; closeModals(); var box = $('dc-travellist'); box.innerHTML = '';
+    if (state.home) { var hb = document.createElement('button'); hb.type = 'button'; hb.className = 'dc-btn dc-main'; hb.textContent = '🏠 My home'; hb.onclick = flyHome; box.appendChild(hb); }
     PLACES.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn'; b.textContent = p.label; b.onclick = function () { travelTo(p); }; box.appendChild(b); });
     $('dc-travel').hidden = false;
   });
@@ -1530,7 +1754,7 @@ permalink: /games/dragon-city/
     var tribeChanged = state.tribe !== draft.tribe;
     state.name = nm.slice(0, 12); state.color = draft.color; state.tribe = draft.tribe;
     if (isNew) TRIBE[state.tribe].names.forEach(function (x, i) { state.hearts[state.tribe + i] = Math.max(state.hearts[state.tribe + i] || 0, 1); });
-    save(); buildPlayer(); $('dc-start').hidden = true; drawPowerBar(); hud();
+    save(); buildPlayer(); syncHome(); $('dc-start').hidden = true; drawPowerBar(); hud();
     if (!started) {
       if (!isNew && state.pos) { player.pos.set(state.pos.x, state.pos.y, state.pos.z); player.yaw = state.pos.yaw; first = true; }
       started = true;
@@ -1570,7 +1794,7 @@ permalink: /games/dragon-city/
     resize();
     if (player.obj) movePlayer(dt);
     npcs.forEach(function (n) { updateNPC(n, dt, t); });
-    if (started) { checkWhere(); chatter(t); babyChatter(t); if (t > nextEggCheck) { nextEggCheck = t + 1; checkEggs(); showNameBaby(); } }
+    if (started) { checkWhere(); homeWelcome(); if (t > nextIcon) { nextIcon = t + 1; $('dc-where').textContent = whereText + ' · ' + timeIcon(); } chatter(t); babyChatter(t); if (t > nextEggCheck) { nextEggCheck = t + 1; checkEggs(); showNameBaby(); } }
     updateBabies(dt, t);
     storms(t); updatePrompt(); updateEffects(dt);
     FLAGS.forEach(function (f, i) { f.rotation.y = Math.sin(t * 2 + i) * 0.25; });
@@ -1582,19 +1806,18 @@ permalink: /games/dragon-city/
     skyFlash = Math.max(0, skyFlash - dt * 1.8);
     var stormy = whereKey(player.pos.x, player.pos.z) === 'lightning' ? 1 : 0;
     stormT = lerp(stormT, stormy, clamp(dt, 0, 1));
-    scene.background.setRGB(lerp(0.62, 0.42, stormT) + skyFlash, lerp(0.83, 0.42, stormT) + skyFlash, lerp(1, 0.58, stormT) + skyFlash);
-    scene.fog.color.copy(scene.background);
-    hemi.intensity = 0.62 - stormT * 0.12 + skyFlash;
+    updateDayNight(dt, t); nightNews(t);
+    FLAMES.forEach(function (f, i) { f.scale.y = (i % 2 ? 1 : 1.6) * (1 + Math.sin(t * 9 + i) * 0.2); });
     if (player.obj) updateCamera(dt);
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
-  var stormT = 0, nextEggCheck = 0;
+  var stormT = 0, nextEggCheck = 0, nextIcon = 0;
 
   fill(state);
   buildScenery();
   buildNPCs();
-  buildPlayer(); hud(); drawPowerBar(); syncBabies();
+  buildPlayer(); hud(); drawPowerBar(); syncBabies(); syncHome();
   openStart(false);
   window.__dc = { player: player, npcs: npcs, openChat: openChat, respond: respond, intentOf: intentOf, usePower: usePower, getState: function () { return state; }, travelTo: travelTo, PLACES: PLACES, camera: camera, renderer: renderer, scene: scene };
   requestAnimationFrame(loop);
