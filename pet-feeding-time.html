@@ -1,0 +1,198 @@
+---
+permalink: /games/pet-feeding-time/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pet Feeding Time | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px 30px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  h2{font-family:'Dancing Script',cursive;font-size:2.2rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:620px;margin:0 auto;padding:14px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .top{display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px}
+  .field{position:relative;border-radius:16px;background:linear-gradient(#e8f6ff,#e8f6ff 45%,#c5e8b0 45%);padding:14px 8px 10px;overflow:hidden}
+  .slots{display:grid;gap:8px}
+  .slot{position:relative;border-radius:16px;padding:6px 2px 8px;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;cursor:pointer}
+  .slot .bub{height:46px;min-width:46px;padding:2px 10px;border-radius:20px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.12);font-size:1.9rem;display:flex;align-items:center;justify-content:center;visibility:hidden}
+  .slot.on .bub{visibility:visible}
+  .slot .pet{font-size:clamp(2.6rem,11vw,4.4rem);line-height:1.1;transition:transform .15s}
+  .slot.sleep .pet{filter:grayscale(.7);opacity:.45}
+  .slot.fed .pet{animation:hop .5s}
+  .slot.sad .pet{animation:shake .5s}
+  .slot.bad{animation:shake .4s}
+  .slot.hover{background:rgba(255,255,255,.55)}
+  @keyframes hop{50%{transform:translateY(-22px) scale(1.2)}}
+  @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  .bar{width:80%;height:10px;border-radius:99px;background:rgba(255,255,255,.7);overflow:hidden;margin-top:6px;visibility:hidden}
+  .slot.on .bar{visibility:visible}
+  .bar i{display:block;height:100%;width:100%;background:#7ccf8a}
+  .bar i.low{background:#f08a8a}
+  .tray{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+  .snack{font:inherit;width:62px;height:62px;border-radius:16px;border:3px solid #f0e8f7;background:#fff;font-size:2rem;cursor:grab;touch-action:none;padding:0}
+  .snack.sel{border-color:var(--purple-d);background:#f3ecfa;transform:translateY(-4px)}
+  .ghost{position:fixed;font-size:2.4rem;pointer-events:none;transform:translate(-50%,-50%);z-index:9999}
+  .panel{position:absolute;inset:0;background:rgba(255,255,255,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;z-index:5}
+  .panel p{margin:0;max-width:300px}
+  .pill{font:inherit;border:2px solid var(--purple);background:var(--purple);color:var(--ink);padding:8px 18px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill:hover{background:#c7a6ec}
+  .help{font-size:.9rem;opacity:.8;margin-top:8px}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Pet Feeding Time</h1>
+<p class="sub">The pets are hungry! Give each one the snack it asks for.</p>
+<div class="card">
+  <div class="top"><span id="hearts"></span><span id="lv">Level 1</span><span id="sc">Score 0</span></div>
+  <div class="field" id="field"><div class="slots" id="slots"></div><div id="pw"></div></div>
+  <div class="tray" id="tray"></div>
+  <div class="help" id="help"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const PETS=['🐶','🐱','🐰','🐹','🐸','🐥'];
+const SNACKS=['🦴','🐟','🥕','🥜','🍎','🌽'];
+let slots=[],lives=3,score=0,fed=0,lvl=1,combo=0,state='ready',sel=-1,tick=null,lastSpawn=0,now=0,best=0;
+try{best=+localStorage.getItem('petFeedBest')||0}catch(e){}
+
+function nSlots(){return lvl>=3?4:3}
+function patience(){return Math.max(4,9-lvl*.7)}
+function gap(){return Math.max(1.1,2.6-lvl*.2)}
+function build(){
+  const s=$('slots');s.innerHTML='';s.style.gridTemplateColumns='repeat('+nSlots()+',1fr)';
+  slots=[];
+  for(let i=0;i<nSlots();i++){
+    const d=document.createElement('div');d.className='slot sleep';d.dataset.i=i;
+    d.innerHTML='<div class="bub"></div><div class="pet">🛏️</div><div class="bar"><i></i></div>';
+    s.appendChild(d);
+    slots.push({el:d,on:false,want:-1,t:0,max:0,pet:''});
+  }
+}
+function buildTray(){
+  const t=$('tray');t.innerHTML='';
+  SNACKS.forEach((e,i)=>{
+    const b=document.createElement('button');b.className='snack';b.textContent=e;b.dataset.i=i;b.setAttribute('aria-label','Snack '+e);
+    b.addEventListener('pointerdown',ev=>startDrag(ev,i,b));
+    t.appendChild(b);
+  });
+}
+function hud(){
+  $('hearts').textContent='❤️'.repeat(Math.max(0,lives))+'🖤'.repeat(Math.max(0,3-lives));
+  $('lv').textContent='Level '+lvl;$('sc').textContent='Score '+score;
+  document.querySelectorAll('.snack').forEach((b,i)=>b.classList.toggle('sel',i===sel));
+}
+function spawn(){
+  const free=slots.filter(s=>!s.on);if(!free.length)return;
+  const s=free[Math.random()*free.length|0];
+  const used=slots.filter(x=>x.on).map(x=>x.pet);
+  const opts=PETS.filter(p=>used.indexOf(p)<0);
+  s.pet=opts[Math.random()*opts.length|0];
+  s.want=Math.random()*SNACKS.length|0;
+  s.max=s.t=patience();s.on=true;
+  s.el.className='slot on';
+  s.el.querySelector('.pet').textContent=s.pet;
+  s.el.querySelector('.bub').textContent=SNACKS[s.want];
+}
+function rest(s,cls,txt){
+  s.on=false;s.el.className='slot sleep '+cls;
+  s.el.querySelector('.pet').textContent=txt;
+  s.el.querySelector('.bub').textContent='';
+  setTimeout(()=>{if(!s.on){s.el.className='slot sleep';s.el.querySelector('.pet').textContent='🛏️'}},700);
+}
+function feed(s,snack){
+  if(state!=='play'||!s.on)return;
+  if(snack!==s.want){
+    combo=0;s.el.classList.add('bad');setTimeout(()=>s.el.classList.remove('bad'),400);return;
+  }
+  combo++;
+  const speed=Math.round(s.t/s.max*10);
+  score+=10+speed+Math.min(10,combo-1)*2;
+  fed++;
+  rest(s,'fed','😋');
+  if(fed%8===0){lvl++;if(lvl===3)build()}
+  sel=-1;hud();
+}
+function miss(s){
+  combo=0;lives--;rest(s,'sad','😢');hud();
+  if(lives<=0)over();
+}
+function loop(){
+  if(state!=='play')return;
+  now+=.1;
+  slots.forEach(s=>{
+    if(!s.on)return;
+    s.t-=.1;
+    const i=s.el.querySelector('.bar i');
+    const pc=Math.max(0,s.t/s.max*100);i.style.width=pc+'%';i.className=pc<35?'low':'';
+    if(s.t<=0&&state==='play')miss(s);
+  });
+  if(state==='play'&&now-lastSpawn>=gap()&&slots.some(x=>!x.on)){lastSpawn=now;spawn()}
+}
+function panel(h,t,b,cb){
+  const p=document.createElement('div');p.className='panel';
+  p.innerHTML='<h2>'+h+'</h2><p>'+t+'</p>';
+  const x=document.createElement('button');x.className='pill';x.textContent=b;x.onclick=cb;p.appendChild(x);
+  $('pw').appendChild(p);
+}
+function start(){
+  lives=3;score=0;fed=0;lvl=1;combo=0;sel=-1;now=0;lastSpawn=-5;
+  $('pw').innerHTML='';build();hud();state='play';
+  clearInterval(tick);tick=setInterval(loop,100);
+}
+function over(){
+  state='over';clearInterval(tick);
+  if(score>best){best=score;try{localStorage.setItem('petFeedBest',best)}catch(e){}}
+  setTimeout(()=>panel('All fed up!','You fed '+fed+' pets and scored '+score+(score>=best&&score>0?' (new best!)':'')+'.','Play again',start),600);
+  $('help').textContent='Best score: '+best;
+}
+let drag=null;
+function startDrag(ev,i,b){
+  ev.preventDefault();
+  drag={i:i,x:ev.clientX,y:ev.clientY,moved:false,ghost:null};
+  try{b.setPointerCapture(ev.pointerId)}catch(e){}
+  b.onpointermove=m=>{
+    if(!drag)return;
+    if(!drag.moved&&Math.hypot(m.clientX-drag.x,m.clientY-drag.y)>10){
+      drag.moved=true;const g=document.createElement('div');g.className='ghost';g.textContent=SNACKS[i];document.body.appendChild(g);drag.ghost=g;
+    }
+    if(drag.ghost){
+      drag.ghost.style.left=m.clientX+'px';drag.ghost.style.top=m.clientY+'px';
+      document.querySelectorAll('.slot').forEach(s=>s.classList.remove('hover'));
+      const t=document.elementFromPoint(m.clientX,m.clientY);const sl=t&&t.closest?t.closest('.slot'):null;
+      if(sl)sl.classList.add('hover');
+    }
+  };
+  b.onpointerup=u=>{
+    if(!drag)return;
+    document.querySelectorAll('.slot').forEach(s=>s.classList.remove('hover'));
+    if(drag.moved){
+      if(drag.ghost)drag.ghost.remove();
+      const t=document.elementFromPoint(u.clientX,u.clientY);const sl=t&&t.closest?t.closest('.slot'):null;
+      if(sl)feed(slots[+sl.dataset.i],i);
+    }else{
+      sel=(sel===i)?-1:i;hud();
+    }
+    drag=null;b.onpointermove=null;b.onpointerup=null;
+  };
+  b.onpointercancel=()=>{if(drag&&drag.ghost)drag.ghost.remove();drag=null};
+}
+$('slots').addEventListener('click',e=>{
+  const sl=e.target.closest('.slot');if(!sl||sel<0)return;
+  feed(slots[+sl.dataset.i],sel);
+});
+build();buildTray();hud();
+$('help').textContent=best?'Best score: '+best:'Tap a snack, then tap the pet. Or drag the snack onto the pet!';
+panel('Pet Feeding Time','Match each pet\'s wish with the right snack before its patience bar runs out. Do not let three pets leave hungry!','Start feeding',start);
+</script>
+</body>
+</html>
+{% endraw %}
