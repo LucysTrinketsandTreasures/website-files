@@ -818,7 +818,7 @@ permalink: /games/dragon-city/
   var JOKES = ['What do you call a dragon with no wings? A walk-agon! 😂', 'Why are dragons bad at hide and seek? Their tails always stick out! 🐉', 'What\'s a dragon\'s favorite game? Hide and go flame! 🔥', 'Why did the dragon bring a pillow to the cloud? For a nap in the sky! ☁️'];
   var UNKNOWN = ['Hmm, I\'m not sure what that means, but it sounds fun! 😄', 'Ooh, tell me more!', 'That\'s so interesting! I\'ve never heard that before.', 'Hehe, you\'re funny!'];
   function openChat(n) {
-    chatWith = n; chatUsed = {}; askedFriend = false; keys = {};
+    chatWith = n; chatUsed = {}; askedFriend = false; keys = {}; pendingAsk = null;
     var t = n.tribe, av = $('dc-avatar'); av.textContent = t.emoji; av.style.background = t.bg;
     $('dc-chatname').textContent = n.name; $('dc-chattribe').textContent = t.name + (isFriend(n) ? ' · 💛 Friend' : '');
     $('dc-log').innerHTML = ''; drawHearts();
@@ -967,10 +967,95 @@ permalink: /games/dragon-city/
       } else renderOptions();
     }, 350);
   }
+  /* ---------- Smarter replies to whatever you type (all on your computer, nothing is sent anywhere) ---------- */
+  var FLAVOR = {
+    flower: { home: 'meadow', thing: 'flowers', care: 'I\'ll make you a cup of chamomile flower tea. It always helps me! 🌼', weather: 'Rain makes our flowers grow, so we dance in it! 🌧️🌸', doing: ['Watering the tulips!', 'Making a daisy chain for my friend.', 'Counting the bees. I got to 47!'], color: 'pink, like cherry blossoms' },
+    earth: { home: 'canyons', thing: 'rocks and crystals', care: 'Come rest on this nice smooth, cool rock. 🪨', weather: 'We like any weather. Rocks don\'t mind getting wet!', doing: ['Stacking stones into a tower!', 'Looking for shiny crystals.', 'Digging a cozy new tunnel.'], color: 'green, like moss' },
+    fire: { home: 'volcano', thing: 'fire', care: 'Let me keep you warm and cozy. I\'m like a dragon blanket! 🔥', weather: 'Rain makes our volcano go \"psssss!\" It\'s so funny.', doing: ['Toasting marshmallows!', 'Practicing my smoke rings.', 'Keeping the lava pools warm.'], color: 'orange, like a campfire' },
+    lightning: { home: 'storm plateau', thing: 'lightning', care: 'I\'ll be extra quiet and keep the thunder down for you. ⚡🤫', weather: 'Storms are our favorite! The crystals glow so bright.', doing: ['Racing the wind. I won!', 'Charging up the glowing crystals.', 'Zooming around super fast!'], color: 'yellow, like a lightning bolt' },
+    sky: { home: 'floating islands', thing: 'clouds and wind', care: 'Let me send you a soft, gentle breeze. Ahhh. 🍃', weather: 'We fly above the rain clouds, so it\'s always sunny up here! ☀️', doing: ['Cloud-watching! That one looks like a bunny.', 'Gliding on the breeze.', 'Fluffing up the clouds.'], color: 'sky blue, of course!' },
+    water: { home: 'sea', thing: 'water', care: 'Let me make a cool, gentle mist for you. 💧 Ahhh, refreshing!', weather: 'We LOVE rain. Extra splashes for everyone! 🌧️', doing: ['Collecting pretty seashells!', 'Swimming with the sea turtles.', 'Making rainbows with splashes.'], color: 'blue-green, like the sea' }
+  };
+  var YES = /^(yes|yeah|yep|yup|ya|sure|ok|okay|i do|of course|definitely|totally|uh huh|mhm)\b/;
+  var NO = /^(no|nope|nah|not really|i don'?t|never)\b/;
+  function otherTribe(n) { var list = TRIBES.filter(function (t) { return t !== n.tribe; }); return pick(list); }
+  var SMART = [
+    // big feelings and safety first
+    [/(hurting me|hits me|hitting me|bull(y|ied|ying)|someone is mean to me|want to die|kill myself|hate myself|nobody loves me|no one loves me|run away)/, function () { return { text: 'Oh, NAME, I\'m so sorry. 💛 That sounds really hard. Please tell a grown-up you trust, like your mom, dad or a teacher. They can help, and you deserve to feel safe and happy.' }; }],
+    [/(headache|head hurts|my head|migraine)/, function (n, F) { return { text: pick(['Oh no, a headache! 🤕 Maybe drink some water and rest your eyes for a bit. ', 'Aww, poor NAME! Headaches are no fun. Try some water and a little rest. ']) + F.care + ' And tell a grown-up if it doesn\'t go away, okay?', heart: 'share' }; }],
+    [/(sick|tummy|stomach|throw up|fever|a cold|cough|sneez|not feeling well|don'?t feel (good|well)|feel bad|ill\b)/, function (n, F) { return { text: 'Oh no, NAME! I\'m sorry you don\'t feel well. 🤒 ' + F.care + ' Make sure a grown-up knows, and get lots of rest. I hope you feel better soon!', heart: 'share' }; }],
+    [/(ouch|scrape|scraped|bruise|broke my|fell down|i fell|bumped|cut my|it hurts|i got hurt|hurt my)/, function () { return { text: pick(['Ouch! Are you okay? 🩹 Ask a grown-up for a bandage and a hug. I\'ll blow on it... gently, I promise!', 'Oh no! Owies are the worst. A grown-up can help fix it up. I hope it feels better super soon! 💛']), heart: 'share' }; }],
+    [/(\bsad\b|\bcry|upset|unhappy|bad day|miss my|missing my|lonely|alone|no friends|heartbroken)/, function () { return { text: pick(['Aww, NAME, I\'m sorry you feel sad. 💛 Do you want a big dragon hug? 🤗', 'Oh no... I\'m right here for you, NAME. Want a warm dragon hug?']), ask: { yes: 'Here comes a big, squishy dragon hug! 🤗💛 I hope that helps a little. Talking to someone you love helps too.', no: 'That\'s okay. I\'ll just sit right here with you. You\'re a great friend, NAME. 💛' }, heart: 'share' }; }],
+    [/(scared|afraid|frightened|nightmare|scary|terrified|worried|nervous)/, function () { return { text: 'It\'s okay to feel scared, NAME. Even big dragons get scared sometimes! I\'ll keep watch with my wings. 🛡️ Telling a grown-up how you feel can help a lot, too.', heart: 'share' }; }],
+    [/(angry|mad\b|annoyed|frustrated|grumpy)/, function () { return { text: 'Ooh, that sounds frustrating! When I\'m grumpy, I take three big, slow breaths. Want to try it with me?', ask: { yes: 'Okay! In... and out. 🌬️ In... and out. One more... Phew! Do you feel a little better? (Mine came out as a puff of smoke, hehe.)', no: 'That\'s okay! Sometimes a quick fly around helps too. I hope your day gets better! 💛' }, heart: 'share' }; }],
+    [/(tired|sleepy|yawn|exhausted|bed ?time|need a nap)/, function () { return { text: pick(['*yawn* Now I\'m sleepy too! Dragons nap curled up in a ball with our tails over our noses. 😴', 'Sounds like nap time! A cozy rest helps everything. Sweet dreams, NAME! 💤']) }; }],
+    [/(bored|nothing to do)/, function (n) { var o = otherTribe(n); return { text: 'Bored? Let\'s fix that! Have you visited the ' + o.emoji + ' ' + o.name + ' yet?', ask: { yes: 'Awesome! Then try finding all six tribe flags, or learn a new power! ✨', no: 'You should! Tap 🗺️ Fly to and pick the ' + o.name + '. I think you\'d love it!' } }; }],
+    [/(happy|excited|great day|awesome day|best day|so fun|good mood|i'?m great|i'?m awesome)/, function () { return { text: pick(['Yay! Your happiness makes my scales sparkle! ✨', 'That\'s the best! Happy dragons make the sky extra bright. 😄']), heart: 'share' }; }],
+    [/(i'?m (good|fine|ok|okay|alright|doing good|doing well))/, function () { return { text: pick(['Glad to hear it, NAME! 😊', 'Good! I\'m doing great too!']) }; }],
+    [/(cookie|cake|cupcake|pizza|ice cream|candy|pancake|waffle|sandwich|treat|chocolate|popcorn)/, function (n) { return { text: 'Yum!! That sounds so tasty! 😋 My favorite treat is... ' + n.tribe.food.charAt(0).toLowerCase() + n.tribe.food.slice(1) }; }],
+    [/(hungry|starving|snack|\beat\b|food)/, function (n) { return { text: 'Ooh, I\'m a little hungry too! ' + n.tribe.food }; }],
+    [/(thirsty|drink)/, function (n) { return { text: n.tribe.key === 'water' ? 'Want some sparkly sea water? Hehe, just kidding, the waterfall water is much tastier! 💧' : 'A cool drink of water sounds perfect right now! 💧' }; }],
+    [/birthday/, function () { return { text: 'Is it your birthday?! HAPPY BIRTHDAY, NAME!!! 🎂🎉 Dragons celebrate by doing loop-de-loops in the sky!', heart: 'share' }; }],
+    [/(good ?night|going to bed|sleep tight)/, function () { return { text: 'Good night, NAME! Sweet dragon dreams! 🌙✨' }; }],
+    [/(good ?morning)/, function () { return { text: 'Good morning, NAME! ☀️ The sun is up and so are the dragons!' }; }],
+    [/^do you like school/, function () { return { text: 'I love Flying School! My hardest class is Landing Without Tripping. 😅 Do you like school?', ask: { yes: 'That\'s awesome! Learning new things is like learning a new power! ✨', no: 'Hmm, some days are tricky. But you\'re super smart, NAME. You\'ve got this! 💪' } }; }],
+    [/^do you (like|love|want|enjoy)/, function (n, F) { return { text: pick(['I sure do! 😄 Do you?', 'Hmm, I think I do! But not as much as I like ' + F.thing + '. Do you?']), ask: { yes: 'Yay, we have something in common! 🙌', no: 'That\'s okay! Everyone likes different things. 😊' } }; }],
+    [/(school|homework|teacher|class|math|reading|spelling|recess)/, function () { return { text: 'School! Dragons go to Flying School. My hardest class is Landing Without Tripping. 😅 Do you like school?', ask: { yes: 'That\'s awesome! Learning new things is like learning a new power! ✨', no: 'Hmm, some days are tricky. But you\'re super smart, NAME. You\'ve got this! 💪' } }; }],
+    [/\b(dogs?|cats?|pupp(y|ies)|kittens?|pets?|hamsters?|bunn(y|ies)|rabbits?|horses?|fish|birds?|guinea pigs?|turtles?)\b/, function () { return { text: pick(['Aww, I LOVE animals! 🐾 Do they like dragons?', 'An animal friend! That\'s so sweet. What\'s their name? 🐾']), heart: 'share' }; }],
+    [/\b(mom|dad|mommy|daddy|mama|papa|sisters?|brothers?|grandma|grandpa|family|cousins?|baby)\b/, function (n, F) { return { text: 'Family is the best! 💛 My family lives right here in the ' + F.home + ' with me.', heart: 'share' }; }],
+    [/\b(rain|raining|sunny|snow|snowing|weather|windy|storm|stormy|cloudy|hot outside|cold outside)\b/, function (n, F) { return { text: F.weather }; }],
+    [/(how old|your age|what age)/, function () { return { text: pick(['I\'m 112 years old! That\'s still pretty young for a dragon. 🐣', 'I just turned 87! Dragons live a really, really long time.']) }; }],
+    [/(favou?rite colou?r)/, function (n, F) { return { text: 'My favorite color is ' + F.color + '! What\'s yours?' }; }],
+    [/favou?rite/, function (n, F) { return { text: 'My favorite? Hmm... anything with ' + F.thing + '! What about you?' }; }],
+    [/(what are you doing|what r u doing|wyd|what you doing|doing today|whatcha doing)/, function (n, F) { return { text: pick(F.doing) + ' What about you?' }; }],
+    [/(ride you|ride on you|can i ride)/, function () { return { text: 'Hehe, you\'re a dragon too! Let\'s fly side by side instead. 🐉🐉' }; }],
+    [/(i love you|i like you|you'?re my best|you are my best|you'?re nice|you are nice|you'?re cool|you are cool)/, function () { return { text: 'Aww, I like you too, NAME! 💛 You\'re such a kind dragon.', heart: 'share' }; }],
+    [/(sorry|my bad|oops)/, function () { return { text: 'That\'s okay! No worries at all. 😊' }; }],
+    [/(play|game|hide and seek|tag\b|race)/, function () { return { text: pick(['Ooh, I love games! Tag in the sky is my favorite. You\'re it! 🏃', 'Let\'s play I Spy! I spy something... fluffy and white. ☁️']) }; }],
+    [/(sing|song|music|dance)/, function () { return { text: '🎵 La la laaa, dragons fly so high! 🎵 Hehe, how was my singing?' }; }],
+    [/(treasure|gold|gem|jewel|diamond)/, function () { return { text: 'Shh... want to know a secret? The best treasure is friends. 💛 But I do have a few shiny pebbles! 💎' }; }],
+    [/(stupid|dumb|ugly|hate you|shut up|loser|idiot)/, function () { return { text: 'Hey, that\'s not very kind. 😢 Let\'s use nice words with each other, okay?' }; }],
+    [/(are you real|are you a robot|are you ai|are you alive)/, function () { return { text: 'I\'m a dragon in Dragon City! As real as a dream. ✨' }; }],
+    [/(best friend)/, function (n) { var mate = pick(n.tribe.names.filter(function (x) { return x !== n.name; })); return { text: 'My best friend is ' + mate + '! But I always have room for more friends. 💛' }; }],
+    [/(haha|hehe|lol|lmao|😂|🤣|funny)/, function () { return { text: pick(['Hehe! 😄', 'Hahaha! You\'re funny, NAME!']) }; }],
+    [/^(i like|i love|i enjoy) /, function () { return { text: pick(['Ooh, that sounds fun! What do you like most about it?', 'Cool! I love learning what my friends like. 😊']) }; }],
+    [/^i (have|got) /, function () { return { text: pick(['Ooh, really? That sounds awesome! Tell me more!', 'Wow! Lucky you! 😄']) }; }],
+    [/^i (went|did|made|saw|found|played)/, function () { return { text: pick(['That sounds like an adventure! Was it fun?', 'Wow, cool! I wish I was there!']), ask: { yes: 'Yay! I\'m so glad you had fun! 😄', no: 'Aww. Well, next time will be better! 💛' } }; }],
+    [/^i'?m (going|gonna) /, function () { return { text: pick(['Ooh, have fun! Tell me all about it later!', 'That sounds exciting! 😄']) }; }]
+  ];
+  var pendingAsk = null;
+  function smartReply(raw) {
+    var n = chatWith, s = raw.toLowerCase().replace(/[’`]/g, "'").trim(), F = FLAVOR[n.tribe.key];
+    if (pendingAsk) {
+      var a = pendingAsk; pendingAsk = null;
+      if (YES.test(s)) return { text: a.yes };
+      if (NO.test(s)) return { text: a.no };
+    }
+    for (var i = 0; i < SMART.length; i++) if (SMART[i][0].test(s)) { var r = SMART[i][1](n, F); pendingAsk = r.ask || null; return r; }
+    return null;
+  }
+  function respondTyped(text) {
+    var n = chatWith; if (!n) return;
+    var intent = intentOf(text);
+    // friendship, flying together and goodbye keep their own special replies
+    if (['bye', 'askFriend', 'fly', 'stay'].indexOf(intent) > -1) { pendingAsk = null; respond(intent, text); return; }
+    var r = smartReply(text);
+    if (!r) { respond(intent, text); return; }
+    logMsg('me', text);
+    setTimeout(function () {
+      if (chatWith !== n) return;
+      theySay(fillName(r.text));
+      if (r.heart) addHeart(r.heart + '_' + r.text.slice(0, 8));
+      if (!isFriend(n) && hearts(n) >= 4 && !askedFriend) {
+        askedFriend = true;
+        setTimeout(function () { if (chatWith !== n || isFriend(n)) return; theySay(fillName('NAME, I really like talking with you! Do you want to be friends? 💛')); showYesNo(); }, 1100);
+      } else renderOptions();
+    }, 450);
+  }
   $('dc-say').addEventListener('submit', function (e) {
     e.preventDefault();
     var v = $('dc-sayinput').value.replace(/\s+/g, ' ').trim(); if (!v || !chatWith) return;
-    $('dc-sayinput').value = ''; respond(intentOf(v), v);
+    $('dc-sayinput').value = ''; respondTyped(v);
   });
   $('dc-bye').addEventListener('click', function () { if (chatWith) { logMsg('me', 'Bye! 👋'); theySay(fillName('Bye NAME! 👋')); setTimeout(closeChat, 500); } });
 
