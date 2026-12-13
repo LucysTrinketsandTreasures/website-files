@@ -1,0 +1,164 @@
+---
+permalink: /games/pet-parade/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pet Parade | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px 30px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:680px;margin:0 auto;padding:14px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  .stage{position:relative;width:100%;aspect-ratio:16/6;border-radius:16px;overflow:hidden;background:linear-gradient(#bfe3ff,#e8f6ff 62%,#a9d98f 62%,#8fcb74);container-type:inline-size}
+  .sp{position:absolute;bottom:20%;line-height:1;font-size:9cqw;will-change:transform,left;transform-origin:50% 100%}
+  .cl{position:absolute;font-size:7cqw;opacity:.85;top:6%}
+  .note{position:absolute;font-size:3.5cqw;pointer-events:none;animation:fl .8s forwards}
+  @keyframes fl{to{transform:translateY(-8cqw);opacity:0}}
+  .lineup{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:12px 0 4px;min-height:52px;align-items:center}
+  .chip{font:inherit;font-size:1.8rem;width:50px;height:50px;border-radius:14px;border:2px solid var(--purple);background:#f3ecfa;cursor:pointer;padding:0}
+  .empty{opacity:.65}
+  .pal{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .pk{font:inherit;font-size:1.8rem;width:52px;height:52px;border-radius:14px;border:2px solid #f0e8f7;background:#fff;cursor:pointer;padding:0}
+  .pk:hover{background:#f3ecfa}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0;align-items:center}
+  select,.pill{font:inherit;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill.main{background:var(--purple)}
+  .pill:hover{background:#efe3fa}
+  .help{font-size:.9rem;opacity:.8;margin-top:6px}
+  label{font-weight:700;font-size:.9rem}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Pet Parade</h1>
+<p class="sub">Choose who marches, pick a beat, and watch the parade go by!</p>
+<div class="card">
+  <div class="stage" id="stage"><span class="cl" style="left:8%">☁️</span><span class="cl" style="left:42%;top:14%">☁️</span><span class="cl" style="left:76%">☁️</span></div>
+  <div class="lineup" id="lineup"></div>
+  <div class="pal" id="pal"></div>
+  <div class="row">
+    <label>Speed <select id="tempo"><option value="80">Slow</option><option value="110" selected>Medium</option><option value="140">Fast</option></select></label>
+    <label>Beat <select id="beat"><option value="march">March</option><option value="bounce">Bounce</option><option value="disco">Disco</option></select></label>
+  </div>
+  <div class="row">
+    <button class="pill main" id="go">March!</button>
+    <button class="pill" id="shuf">Shuffle</button>
+    <button class="pill" id="clr">Clear</button>
+  </div>
+  <div class="help">Tap a pet to add it to the parade (up to 8). Tap a pet in the line to remove it. The order is the tune!</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const PETS=['🐶','🐱','🐰','🦊','🐸','🐥','🐹','🐼'];
+const FREQ=[261.63,293.66,329.63,392.0,440.0,523.25,587.33,659.25];
+let line=[0,2,4,2],els=[],playing=false,t0=0,lastStep=-1,ac=null,pulse=[];
+const stage=$('stage');
+function ctx(){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(ac&&ac.state==='suspended')ac.resume();
+  return ac;
+}
+function note(f){
+  const a=ctx();if(!a)return;
+  const t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+  o.type='triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.55);
+}
+function kick(){
+  const a=ctx();if(!a)return;
+  const t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);
+  g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.2);
+}
+function hat(){
+  const a=ctx();if(!a)return;
+  const t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+  o.type='square';o.frequency.value=7000;
+  g.gain.setValueAtTime(.04,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.06);
+}
+function buildPal(){
+  const p=$('pal');p.innerHTML='';
+  PETS.forEach((e,i)=>{
+    const b=document.createElement('button');b.className='pk';b.textContent=e;b.setAttribute('aria-label','Add '+e);
+    b.onclick=()=>{if(line.length<8){line.push(i);note(FREQ[i]);buildLine()}};
+    p.appendChild(b);
+  });
+}
+function buildLine(){
+  const l=$('lineup');l.innerHTML='';
+  if(!line.length){l.innerHTML='<span class="empty">Add some pets to start your parade!</span>'}
+  line.forEach((pi,k)=>{
+    const b=document.createElement('button');b.className='chip';b.textContent=PETS[pi];b.setAttribute('aria-label','Remove '+PETS[pi]);
+    b.onclick=()=>{line.splice(k,1);buildLine()};
+    l.appendChild(b);
+  });
+  els.forEach(e=>e.remove());els=[];pulse=[];
+  line.forEach(pi=>{
+    const s=document.createElement('span');s.className='sp';s.textContent=PETS[pi];stage.appendChild(s);els.push(s);pulse.push(0);
+  });
+  place(0,0);
+}
+function spacing(){return 11}
+function place(t,beats){
+  const n=line.length,sp=spacing(),L=n*sp;
+  const base=playing?((t*9)%(100+L))-L:(100-L)/2+2;
+  const nowMs=performance.now();
+  els.forEach((s,i)=>{
+    const x=base+(n-1-i)*sp;
+    s.style.left=x+'cqw';
+    let hop=playing?Math.abs(Math.sin(Math.PI*(beats+i*.15)))*3.2:0;
+    const glow=playing&&nowMs-pulse[i]<180?1.25:1;
+    s.style.transform='translateY(-'+hop+'cqw) scale('+glow+')';
+  });
+}
+function trigger(step,beatKind){
+  const n=line.length;if(!n)return;
+  const idx=(beatKind==='bounce'?Math.floor(step/2):step)%n,pi=line[idx];
+  const fire=()=>{
+    pulse[idx]=performance.now();note(FREQ[pi]);
+    const m=document.createElement('span');m.className='note';m.textContent='🎵';
+    m.style.left=(parseFloat(els[idx].style.left)+3)+'cqw';m.style.bottom='46%';
+    stage.appendChild(m);setTimeout(()=>m.remove(),800);
+  };
+  if(beatKind==='march'){fire();kick()}
+  else if(beatKind==='bounce'){if(step%2===0){fire();kick()}else hat()}
+  else{fire();if(step%2===0)kick();else hat()}
+}
+function frame(){
+  if(playing){
+    const bpm=+$('tempo').value,kind=$('beat').value,sub=kind==='march'?1:2;
+    const t=(performance.now()-t0)/1000,beats=t*bpm/60;
+    const step=Math.floor(beats*sub);
+    if(step!==lastStep){lastStep=step;trigger(step,kind)}
+    place(t,beats);
+  }
+  requestAnimationFrame(frame);
+}
+function trigFix(){}
+$('go').onclick=()=>{
+  if(!line.length)return;
+  playing=!playing;
+  if(playing){ctx();t0=performance.now();lastStep=-1;$('go').textContent='Stop'}
+  else{$('go').textContent='March!';place(0,0)}
+};
+$('shuf').onclick=()=>{
+  for(let i=line.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[line[i],line[j]]=[line[j],line[i]]}
+  buildLine();
+};
+$('clr').onclick=()=>{line=[];playing=false;$('go').textContent='March!';buildLine()};
+buildPal();buildLine();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
+{% endraw %}
