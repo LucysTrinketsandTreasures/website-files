@@ -1,0 +1,1341 @@
+---
+layout: default
+title: Dragon City
+permalink: /games/dragon-city/
+---
+{% raw %}
+<section class="dc-wrap">
+  <h1 class="dc-title">Dragon City</h1>
+  <p class="dc-sub">Fly as a dragon, visit six dragon tribes, make friends and learn their powers!</p>
+
+  <div class="dc-game" id="dc-game">
+    <canvas id="dc-canvas" aria-label="3D dragon world"></canvas>
+
+    <div class="dc-hud">
+      <span class="dc-chip" id="dc-where">📍 Dragon Circle</span>
+      <span class="dc-chip">💛 <span id="dc-fcount">0</span> friends</span>
+      <button class="dc-hbtn" id="dc-friends-btn" type="button">🐉 <span class="dc-hide-sm">Friends</span></button>
+      <button class="dc-hbtn" id="dc-powers-btn" type="button">✨ <span class="dc-hide-sm">Powers</span></button>
+      <button class="dc-hbtn" id="dc-travel-btn" type="button">🗺️ <span class="dc-hide-sm">Fly to</span></button>
+      <button class="dc-hbtn" id="dc-custom-btn" type="button">🎨 <span class="dc-hide-sm">My dragon</span></button>
+      <button class="dc-hbtn" id="dc-fs-btn" type="button">⛶ <span class="dc-hide-sm">Full screen</span></button>
+    </div>
+    <div class="dc-help dc-hide-sm">Fly: <b>W</b>/<b>↑</b> · Turn: <b>A</b>/<b>D</b> · Up: <b>Space</b> · Down: <b>Shift</b> · Talk: <b>E</b> · Powers: <b>1 2 3</b></div>
+    <div class="dc-news" id="dc-news" aria-live="polite"></div>
+    <div class="dc-prompt" id="dc-prompt" hidden></div>
+
+    <div class="dc-powerbar" id="dc-powerbar"></div>
+
+    <div class="dc-touch" id="dc-touch">
+      <div class="dc-pad">
+        <button type="button" data-k="up" class="dc-tb dc-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="dc-tb dc-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="dc-tb dc-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="dc-tb dc-tb-r">➡️</button>
+      </div>
+      <div class="dc-pad2">
+        <button type="button" data-k="rise" class="dc-tb">🔼</button>
+        <button type="button" data-k="sink" class="dc-tb">🔽</button>
+        <button type="button" id="dc-talk-touch" class="dc-tb">💬</button>
+      </div>
+    </div>
+
+    <!-- Start / customize -->
+    <div class="dc-modal" id="dc-start">
+      <div class="dc-card">
+        <h2 id="dc-start-title">🐉 Make your dragon</h2>
+        <p class="dc-small" id="dc-start-sub">Pick a name, a color and the tribe you hatched in.</p>
+        <label class="dc-label" for="dc-name">Dragon name</label>
+        <input id="dc-name" class="dc-input" maxlength="12" placeholder="Like Sparkle" autocomplete="off">
+        <p class="dc-label">Scale color</p>
+        <div class="dc-swatches" id="dc-colors"></div>
+        <p class="dc-label">Home tribe</p>
+        <div class="dc-row" id="dc-tribes"></div>
+        <p class="dc-err" id="dc-start-err"></p>
+        <div class="dc-row">
+          <button class="dc-btn dc-main" id="dc-go" type="button">✨ Start flying!</button>
+          <button class="dc-btn" id="dc-start-close" type="button" hidden>✖ Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="dc-modal" id="dc-chat" hidden>
+      <div class="dc-card dc-chatcard">
+        <div class="dc-chathead">
+          <div class="dc-avatar" id="dc-avatar">🐉</div>
+          <div class="dc-chatwho"><b id="dc-chatname"></b><span id="dc-chattribe"></span><span id="dc-hearts"></span></div>
+        </div>
+        <div class="dc-log" id="dc-log"></div>
+        <div class="dc-options" id="dc-options"></div>
+        <form class="dc-say" id="dc-say">
+          <input id="dc-sayinput" class="dc-input" maxlength="80" placeholder="Type to talk…" autocomplete="off">
+          <button class="dc-btn dc-main" type="submit">Send</button>
+        </form>
+        <div class="dc-row"><button class="dc-btn" id="dc-bye" type="button">👋 Fly away</button></div>
+      </div>
+    </div>
+
+    <!-- Friends -->
+    <div class="dc-modal" id="dc-friends" hidden>
+      <div class="dc-card">
+        <h2>🐉 Dragon Friends</h2>
+        <p class="dc-small" id="dc-friends-sub"></p>
+        <div id="dc-friendlist"></div>
+        <div class="dc-row"><button class="dc-btn" id="dc-friends-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+
+    <!-- Powers -->
+    <div class="dc-modal" id="dc-powers" hidden>
+      <div class="dc-card">
+        <h2>✨ Dragon Powers</h2>
+        <p class="dc-small">Make a friend in a tribe and they'll teach you that tribe's power. You can carry up to <b>3</b> powers at a time.</p>
+        <div id="dc-powerlist"></div>
+        <div class="dc-row"><button class="dc-btn" id="dc-powers-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+
+    <!-- Travel -->
+    <div class="dc-modal" id="dc-travel" hidden>
+      <div class="dc-card">
+        <h2>🗺️ Fly to…</h2>
+        <div class="dc-row dc-col" id="dc-travellist"></div>
+        <div class="dc-row"><button class="dc-btn" id="dc-travel-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .dc-wrap { max-width: 1100px; margin: 0 auto; padding: 0 12px 30px; text-align: center; }
+  .dc-title { font-family: var(--font-script); font-size: 3rem; margin: 10px 0 0; }
+  .dc-sub { color: var(--ink-soft); margin: 4px 0 14px; }
+  .dc-game { position: relative; width: 100%; height: min(78vh, 640px); min-height: 440px; border-radius: 22px; overflow: hidden; background: #9fd3ff; box-shadow: 0 8px 26px rgba(74,63,79,.18); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .dc-game:fullscreen, .dc-game.dc-fake-fs { height: 100vh; width: 100vw; border-radius: 0; }
+  .dc-game.dc-fake-fs { position: fixed; inset: 0; z-index: 9999; }
+  #dc-canvas { display: block; width: 100%; height: 100%; }
+  .dc-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+  .dc-chip, .dc-hbtn { pointer-events: auto; font: inherit; font-weight: 700; font-size: .9rem; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.88); border: 2px solid #d7baff; color: #4a3f4f; }
+  .dc-hbtn { cursor: pointer; }
+  .dc-hbtn:hover { background: #f3e9ff; }
+  .dc-help { position: absolute; right: 10px; bottom: 10px; font-size: .78rem; background: rgba(255,255,255,.8); padding: 5px 10px; border-radius: 10px; color: #4a3f4f; }
+  .dc-news { position: absolute; top: 56px; left: 10px; display: flex; flex-direction: column; gap: 6px; max-width: min(360px, 70%); pointer-events: none; }
+  .dc-newsitem { background: rgba(255,255,255,.93); border-left: 5px solid #b79bff; padding: 7px 11px; border-radius: 12px; font-weight: 600; font-size: .88rem; text-align: left; color: #4a3f4f; box-shadow: 0 3px 10px rgba(0,0,0,.1); animation: dc-in .3s ease; transition: opacity .5s; }
+  @keyframes dc-in { from { transform: translateX(-20px); opacity: 0; } }
+  .dc-prompt { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); background: rgba(255,255,255,.95); padding: 8px 16px; border-radius: 999px; font-weight: 700; color: #4a3f4f; box-shadow: 0 4px 12px rgba(0,0,0,.15); cursor: pointer; }
+  .dc-powerbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; }
+  .dc-pw { position: relative; width: 62px; height: 62px; border-radius: 18px; border: 3px solid #fff; background: rgba(255,255,255,.85); font-size: 1.7rem; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.18); overflow: hidden; padding: 0; }
+  .dc-pw small { position: absolute; left: 4px; top: 2px; font-size: .7rem; font-weight: 700; color: #4a3f4f; }
+  .dc-pw.empty { opacity: .45; font-size: 1.1rem; cursor: default; }
+  .dc-pw i { position: absolute; left: 0; bottom: 0; width: 100%; background: rgba(60,40,80,.35); }
+  .dc-touch { display: none; }
+  @media (hover: none), (max-width: 700px) {
+    .dc-touch { display: block; }
+    .dc-hide-sm { display: none; }
+    .dc-powerbar { bottom: auto; top: 96px; left: auto; right: 10px; transform: none; flex-direction: column; }
+    .dc-pw { width: 52px; height: 52px; font-size: 1.4rem; }
+    .dc-prompt { bottom: 150px; }
+  }
+  .dc-pad { position: absolute; left: 14px; bottom: 14px; width: 150px; height: 150px; }
+  .dc-tb { width: 50px; height: 50px; border-radius: 16px; border: 2px solid #fff; background: rgba(255,255,255,.75); font-size: 1.3rem; padding: 0; }
+  .dc-pad .dc-tb { position: absolute; }
+  .dc-tb-u { left: 50px; top: 0; } .dc-tb-d { left: 50px; top: 100px; } .dc-tb-l { left: 0; top: 50px; } .dc-tb-r { left: 100px; top: 50px; }
+  .dc-pad2 { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .dc-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(60,40,90,.35); padding: 12px; z-index: 5; }
+  .dc-modal[hidden] { display: none; }
+  .dc-card { background: #fffdf9; border-radius: 22px; padding: 18px; width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.25); color: #4a3f4f; }
+  .dc-card h2 { margin: 0 0 6px; font-family: var(--font-script); font-size: 2rem; }
+  .dc-small { font-size: .9rem; color: var(--ink-soft); margin: 4px 0 10px; }
+  .dc-label { font-weight: 700; margin: 10px 0 6px; display: block; }
+  .dc-input { font: inherit; width: 100%; padding: 9px 14px; border-radius: 999px; border: 2px solid #d7baff; }
+  .dc-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 0; }
+  .dc-col { flex-direction: column; }
+  .dc-btn { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 999px; border: 2px solid #d7baff; background: #fff; color: #4a3f4f; cursor: pointer; }
+  .dc-btn:hover { background: #f3e9ff; }
+  .dc-btn.on { background: #d7baff; }
+  .dc-btn.dc-main { background: #b79bff; border-color: #b79bff; color: #fff; }
+  .dc-btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .dc-swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .dc-sw { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #ddd; cursor: pointer; padding: 0; }
+  .dc-sw.on { box-shadow: 0 0 0 4px #9c6fc9; }
+  .dc-err { color: #d6456b; font-weight: 700; min-height: 1.2em; margin: 6px 0 0; }
+  .dc-chatcard { max-width: 520px; display: flex; flex-direction: column; }
+  .dc-chathead { display: flex; align-items: center; gap: 12px; text-align: left; }
+  .dc-avatar { width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex: none; box-shadow: inset 0 -4px 8px rgba(0,0,0,.12); }
+  .dc-chatwho { display: flex; flex-direction: column; }
+  .dc-chatwho b { font-size: 1.2rem; }
+  .dc-chatwho span { font-size: .85rem; }
+  .dc-log { margin: 12px 0 8px; padding: 10px; background: #f8f4fd; border-radius: 16px; height: 190px; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+  .dc-msg { padding: 7px 11px; border-radius: 14px; max-width: 85%; font-size: .93rem; line-height: 1.35; }
+  .dc-msg.them { background: #fff; align-self: flex-start; border: 2px solid #eadff7; }
+  .dc-msg.me { background: #b79bff; color: #fff; align-self: flex-end; }
+  .dc-msg.note { align-self: center; background: #fff5c9; font-weight: 700; text-align: center; }
+  .dc-options { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .dc-say { display: flex; gap: 6px; margin-top: 8px; }
+  .dc-friend { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(74,63,79,.08); margin: 6px 0; text-align: left; }
+  .dc-friend .dc-avatar { width: 42px; height: 42px; font-size: 1.4rem; }
+  .dc-friend div { flex: 1; display: flex; flex-direction: column; }
+  .dc-friend small { color: var(--ink-soft); }
+  .dc-power { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(74,63,79,.08); margin: 6px 0; text-align: left; }
+  .dc-power.locked { opacity: .55; }
+  .dc-power .dc-picon { font-size: 1.8rem; width: 44px; text-align: center; }
+  .dc-power div { flex: 1; display: flex; flex-direction: column; }
+  .dc-power small { color: var(--ink-soft); }
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function smooth(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  /* ---------- Tribes ---------- */
+  var TRIBES = [
+    { key: 'flower', name: 'Flower Tribe', emoji: '🌸', body: 0xff9ecb, belly: 0xfff0f6, wing: 0xb8eb98, horn: 0xfff3b0, bg: '#ffd6ea',
+      names: ['Chief Blossom', 'Petal', 'Clover', 'Lily', 'Daisy'],
+      greet: ['Hello, NAME! Want to smell the flowers with me? 🌸', 'Hi there, NAME! The meadow is extra sparkly today!'],
+      chat: ['Did you know bees love our flowers? We share with them!', 'I just planted a rainbow tulip patch!', 'Our tribe keeps the meadows blooming all year.', 'I made a flower crown! Do you like it?'],
+      tribe: 'We are the Flower Tribe! We grow gardens and make flower crowns for everyone.',
+      element: 'Flower power means helping things grow and making everything bloom! 🌼',
+      food: 'Honey-dipped berries. Yum!' },
+    { key: 'earth', name: 'Earth Tribe', emoji: '🪨', body: 0x9a7450, belly: 0xe2cfa2, wing: 0x7a9a52, horn: 0xf2ead8, bg: '#ead9bd',
+      names: ['Chief Boulder', 'Pebble', 'Moss', 'Clay', 'Rocky'],
+      greet: ['Well hello, NAME! Pull up a rock and sit a while. 🪨', 'Hey NAME! Did you see our big stone arches?'],
+      chat: ['I found a shiny crystal in the canyon today!', 'We dig tunnels and build tall stone towers.', 'Slow and steady, that\'s the Earth Tribe way.', 'Listen... can you hear the mountains humming?'],
+      tribe: 'We\'re the Earth Tribe! We live in the canyons and we\'re super strong.',
+      element: 'Earth dragons are strong and steady. We can lift giant boulders!',
+      food: 'Crunchy carrots and sweet potatoes from the canyon gardens!' },
+    { key: 'fire', name: 'Fire Tribe', emoji: '🔥', body: 0xe0533a, belly: 0xffc46b, wing: 0xff9a4a, horn: 0x3d2b2b, bg: '#ffd0b8',
+      names: ['Chief Blaze', 'Ember', 'Cinder', 'Flare', 'Ash'],
+      greet: ['Hey NAME! Toasty day, isn\'t it? 🔥', 'Welcome, NAME! Careful, the rocks are warm!'],
+      chat: ['I can blow smoke rings! Well... almost.', 'The volcano rumbles when it\'s happy.', 'We keep the whole land warm at night.', 'Want to roast marshmallows by the lava later?'],
+      tribe: 'We\'re the Fire Tribe! We live by the volcano and keep everyone cozy and warm.',
+      element: 'Fire is warm and bright. We use it for light and for roasting marshmallows! 🍡',
+      food: 'Spicy peppers! The hotter the better!' },
+    { key: 'lightning', name: 'Lightning Tribe', emoji: '⚡', body: 0x6a5acd, belly: 0xfff27a, wing: 0xa496ff, horn: 0xffe14a, bg: '#e2dcff',
+      names: ['Chief Thunder', 'Volt', 'Bolt', 'Zap', 'Flash'],
+      greet: ['Zap! Hi NAME! ⚡', 'Whoa, you made it through the storm clouds, NAME!'],
+      chat: ['I can fly super fast. ZOOM!', 'Every flash of lightning is a dragon saying hello!', 'The crystals glow when a storm comes.', 'Thunder is just the sky clapping for us!'],
+      tribe: 'We are the Lightning Tribe! We\'re the fastest flyers in the whole land.',
+      element: 'Lightning is quick and bright! We make the crystals glow.',
+      food: 'Sparkle fruit! It makes your scales tingle!' },
+    { key: 'sky', name: 'Sky Tribe', emoji: '☁️', body: 0x8ccaff, belly: 0xffffff, wing: 0xe2f3ff, horn: 0xffffff, bg: '#d8eeff',
+      names: ['Chief Nimbus', 'Breeze', 'Gale', 'Zephyr', 'Skye'],
+      greet: ['Hi NAME! The breeze is perfect for flying today! ☁️', 'Whoosh! Oh, hello NAME!'],
+      chat: ['I raced a cloud this morning. The cloud lost!', 'From up here you can see every tribe!', 'Have you tried flying really high? Hold Space!', 'Our islands float because they\'re full of happy thoughts.'],
+      tribe: 'We\'re the Sky Tribe! We live on the floating islands up in the clouds.',
+      element: 'Sky dragons ride the wind. We can glide for hours and hours!',
+      food: 'Cloud puffs! They taste like cotton candy.' },
+    { key: 'water', name: 'Water Tribe', emoji: '💧', body: 0x35b2c6, belly: 0xc8f4ff, wing: 0x7ad6e6, horn: 0xe0fbff, bg: '#cdf3f8',
+      names: ['Chief Marina', 'Splash', 'Ripple', 'Coral', 'Tide'],
+      greet: ['Splash! Hi NAME! Want to swim? 💧', 'Hello NAME! The waves say hi too!'],
+      chat: ['I saw a sea turtle wave at me today!', 'We can swim deep and fly high!', 'The waterfall makes the best splashing sounds.', 'Shells are like treasure. I collect the pink ones!'],
+      tribe: 'We\'re the Water Tribe! We live on the islands in the sparkly sea.',
+      element: 'Water dragons can swim and make rainbows with our splashes! 🌈',
+      food: 'Seaweed snacks and fishy crackers!' }
+  ];
+  var TRIBE = {};
+  TRIBES.forEach(function (t, i) {
+    TRIBE[t.key] = t;
+    t.angle = i * Math.PI / 3;
+    t.home = { x: Math.cos(t.angle) * 255, z: Math.sin(t.angle) * 255 };
+  });
+
+  /* ---------- Powers ---------- */
+  var POWERS = {
+    flower: { name: 'Petal Storm', emoji: '🌸', desc: 'A swirl of petals and a burst of flowers.', cd: 4 },
+    earth: { name: 'Rock Wall', emoji: '🪨', desc: 'Giant rocks burst up out of the ground.', cd: 5 },
+    fire: { name: 'Fire Breath', emoji: '🔥', desc: 'Breathe a big, bright stream of fire.', cd: 3 },
+    lightning: { name: 'Lightning Shot', emoji: '⚡', desc: 'Shoot a bolt of lightning ahead of you.', cd: 3 },
+    sky: { name: 'Whirlwind Boost', emoji: '🌪️', desc: 'Spin up a whirlwind and zoom super fast.', cd: 6 },
+    water: { name: 'Tsunami', emoji: '🌊', desc: 'Summon a giant wave that rolls across the land.', cd: 6 }
+  };
+  var MAX_POWERS = 3;
+
+  /* ---------- Save ---------- */
+  var KEY = 'dragonCity.v1';
+  var COLORS = ['#ff8fb8', '#ff7a5c', '#ffc94a', '#7ed67a', '#56c7d6', '#6f8cff', '#a77bff', '#9a7450', '#f4f4f4', '#4a4a5a'];
+  var state = null;
+  try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
+  function fresh() { return { name: '', color: COLORS[6], tribe: 'sky', hearts: {}, friends: [], following: [], learned: [], equipped: [], visited: {} }; }
+  if (!state || typeof state !== 'object') state = fresh();
+  function fill(s) { var f = fresh(); for (var k in f) if (s[k] == null) s[k] = f[k]; return s; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  /* ---------- Three.js setup ---------- */
+  var canvas = $('dc-canvas'), game = $('dc-game');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  var scene = new THREE.Scene();
+  var SKY = new THREE.Color(0x9fd3ff);
+  scene.background = SKY.clone();
+  scene.fog = new THREE.Fog(0xa8d6ff, 170, 640);
+  var camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1400);
+  var hemi = new THREE.HemisphereLight(0xeaf4ff, 0x6f8f5a, 0.62); scene.add(hemi);
+  var sun = new THREE.DirectionalLight(0xfff0d0, 0.72); sun.position.set(120, 200, 80); scene.add(sun);
+  var MATS = {};
+  function mat(c, opts) {
+    var k = c + (opts ? JSON.stringify(opts) : '');
+    if (!MATS[k]) { var o = { color: c }; if (opts) for (var p in opts) o[p] = opts[p]; MATS[k] = new THREE.MeshLambertMaterial(o); }
+    return MATS[k];
+  }
+  function basic(c, opts) { var o = { color: c }; if (opts) for (var p in opts) o[p] = opts[p]; return new THREE.MeshBasicMaterial(o); }
+  var SPH = new THREE.SphereGeometry(1, 16, 12), CONE = new THREE.ConeGeometry(1, 1, 10), CYL = new THREE.CylinderGeometry(1, 1, 1, 10), BOX = new THREE.BoxGeometry(1, 1, 1);
+  function mesh(geo, m, x, y, z, sx, sy, sz, parent) {
+    var o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.scale.set(sx || 1, sy == null ? (sx || 1) : sy, sz == null ? (sx || 1) : sz);
+    (parent || scene).add(o); return o;
+  }
+  function resize() {
+    var w = game.clientWidth, h = game.clientHeight;
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+  }
+
+  /* ---------- Terrain ---------- */
+  function n2(x, z) { return Math.sin(x * 0.031) * Math.cos(z * 0.027) + 0.5 * Math.sin(x * 0.067 + z * 0.041) + 0.25 * Math.cos(x * 0.13 - z * 0.11); }
+  function weights(x, z) {
+    var a = Math.atan2(z, x), w = [], sum = 0;
+    for (var i = 0; i < 6; i++) {
+      var d = Math.abs(((a - TRIBES[i].angle) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+      var v = Math.max(0, 1 - d / (Math.PI / 3 * 0.95)); v = v * v * v; w.push(v); sum += v;
+    }
+    for (var j = 0; j < 6; j++) w[j] /= sum || 1;
+    return w;
+  }
+  var VOLCANO = { x: Math.cos(TRIBE.fire.angle) * 330, z: Math.sin(TRIBE.fire.angle) * 330 };
+  function biomeH(k, x, z) {
+    var n = n2(x, z), H = TRIBES[k].home, r = Math.hypot(x - H.x, z - H.z);
+    switch (TRIBES[k].key) {
+      case 'flower': return 3 + 3 * n;
+      case 'earth': { var t = 8 + (n + 1.4) * 9; return Math.floor(t / 6) * 6 + (t % 6) * 0.15 + (r < 30 ? 0 : 0); }
+      case 'fire': {
+        var rv = Math.hypot(x - VOLCANO.x, z - VOLCANO.z), base = 4 + 2.5 * n;
+        var cone = Math.max(0, 78 - rv * 0.72);
+        if (rv < 16) cone = 78 - 16 * 0.72 - (16 - rv) * 0.9;
+        return base + cone;
+      }
+      case 'lightning': return 15 + 4 * n + 5 * Math.abs(Math.sin(x * 0.05) * Math.cos(z * 0.06));
+      case 'sky': return 5 + 3 * n;
+      case 'water': {
+        var b = -11 + 3 * n;
+        if (r < 40) b = lerp(4 + n * 0.5, b, smooth(24, 40, r));
+        ISLETS.forEach(function (s) { var d = Math.hypot(x - s.x, z - s.z); if (d < s.r) b = Math.max(b, lerp(s.h, -6, smooth(s.r * 0.45, s.r, d))); });
+        return b;
+      }
+    }
+    return 3;
+  }
+  var ISLETS = [];
+  (function () {
+    var H = TRIBE.water.home, a0 = TRIBE.water.angle;
+    for (var i = 0; i < 7; i++) { var a = a0 + rand(-0.45, 0.45), r = rand(150, 380); ISLETS.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: rand(10, 18), h: rand(2, 5) }); }
+  })();
+  function heightAt(x, z) {
+    var w = weights(x, z), h = 0;
+    for (var i = 0; i < 6; i++) if (w[i] > 0.001) h += w[i] * biomeH(i, x, z);
+    var r0 = Math.hypot(x, z), c = smooth(85, 45, r0);
+    h = h * (1 - c) + 3 * c;
+    h += Math.max(0, r0 - 410) * 1.4;
+    return h;
+  }
+  var BIOME_COL = {
+    flower: [0x9adf6e, 0x7ccd5a], earth: [0xcf9e62, 0xb9844c], fire: [0x6e5248, 0x8a3e2c],
+    lightning: [0x67638a, 0x7d72a8], sky: [0xb4e8a2, 0x9cdc8c], water: [0xe9d8a2, 0x8fd07a]
+  };
+  function colorAt(x, z, h) {
+    var w = weights(x, z), col = new THREE.Color(0, 0, 0), tmp = new THREE.Color();
+    for (var i = 0; i < 6; i++) {
+      if (w[i] < 0.001) continue;
+      var k = TRIBES[i].key, pal = BIOME_COL[k], c;
+      if (k === 'water') c = h > 2.2 ? pal[1] : pal[0];
+      else if (k === 'earth') c = (Math.floor(h / 6) % 2) ? pal[0] : pal[1];
+      else if (k === 'fire') c = h > 40 ? pal[1] : pal[0];
+      else c = (n2(x * 3, z * 3) > 0.6) ? pal[1] : pal[0];
+      tmp.setHex(c); col.r += tmp.r * w[i]; col.g += tmp.g * w[i]; col.b += tmp.b * w[i];
+    }
+    var r0 = Math.hypot(x, z), c2 = smooth(85, 45, r0);
+    tmp.setHex(0xa7e08a); col.lerp(tmp, c2);
+    if (h > 70 && r0 > 405) col.lerp(tmp.setHex(0xffffff), 0.8);
+    else if (r0 > 405) col.lerp(tmp.setHex(0x9a8f9a), smooth(405, 430, r0));
+    if (h < 0.6) col.lerp(tmp.setHex(0xe9d8a2), 0.7);
+    var sp = (Math.sin(x * 1.7) * Math.cos(z * 1.3) + 1) * 0.04; col.offsetHSL(0, 0, sp - 0.04);
+    return col;
+  }
+  (function buildTerrain() {
+    var SIZE = 920, SEG = 200;
+    var g = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); g.rotateX(-Math.PI / 2);
+    var pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i), h = heightAt(x, z); pos.setY(i, h);
+      var c = colorAt(x, z, h); cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3)); g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    var water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE, 1, 1), new THREE.MeshPhongMaterial({ color: 0x2f8fd0, transparent: true, opacity: 0.82, shininess: 80, specular: 0x88bbdd }));
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.2; scene.add(water);
+  })();
+
+  /* ---------- Floating islands (sky) ---------- */
+  var ISLANDS = [];
+  function floatingIsland(x, y, z, r) {
+    var g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    mesh(CYL, mat(0x8fdc7a), 0, 0, 0, r, 1.6, r, g);
+    var under = mesh(new THREE.ConeGeometry(1, 1, 9), mat(0x9a7a5a), 0, -r * 0.55 - 0.8, 0, r * 0.95, r * 1.1, r * 0.95, g); under.rotation.x = Math.PI;
+    mesh(SPH, mat(0x8a6a4c), r * 0.3, -r * 0.9, 0, r * 0.25, r * 0.35, r * 0.25, g);
+    for (var i = 0; i < Math.round(r / 3); i++) { var a = rand(0, 6.28), d = rand(0, r * 0.8); mesh(SPH, mat(pick([0xffffff, 0xfff3a8, 0xffc2e0])), Math.cos(a) * d, 1, Math.sin(a) * d, 0.35); }
+    ISLANDS.push({ x: x, z: z, top: y + 0.8, r: r });
+    return g;
+  }
+
+  /* ---------- Scenery ---------- */
+  function sector(key, rMin, rMax, spread) {
+    var t = TRIBE[key], a = t.angle + rand(-spread, spread), r = rand(rMin, rMax);
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+  }
+  function tree(x, z, leaf, trunk, s) {
+    var y = heightAt(x, z); s = s || 1;
+    mesh(CYL, mat(trunk || 0x8a6142), x, y + 2.2 * s, z, 0.45 * s, 4.4 * s, 0.45 * s);
+    mesh(SPH, mat(leaf), x, y + 5.6 * s, z, 2.6 * s, 2.2 * s, 2.6 * s);
+    mesh(SPH, mat(leaf), x + 1.3 * s, y + 4.8 * s, z + 0.6 * s, 1.6 * s);
+  }
+  function banner(t) {
+    var H = t.home, y = groundAt(H.x, H.z, 999);
+    var g = new THREE.Group(); g.position.set(H.x, y, H.z); scene.add(g);
+    for (var i = 0; i < 10; i++) { var a = i / 10 * Math.PI * 2; mesh(SPH, mat(0xb8b0a8), Math.cos(a) * 9, 0.4, Math.sin(a) * 9, 1, 0.7, 1, g); }
+    mesh(CYL, mat(0x7a5a3a), 0, 7, 0, 0.35, 14, 0.35, g);
+    var flag = mesh(new THREE.PlaneGeometry(5, 3), new THREE.MeshLambertMaterial({ color: t.body, side: THREE.DoubleSide }), 2.6, 12.3, 0, 1, 1, 1, g);
+    flag.userData.flag = true;
+    var sp = textSprite(t.emoji + ' ' + t.name, { bg: 'rgba(255,255,255,.9)', fg: '#4a3f4f', size: 34 }); sp.position.set(0, 17, 0); sp.scale.set(12, 2.4, 1); g.add(sp);
+    FLAGS.push(flag);
+  }
+  var FLAGS = [];
+  function buildScenery() {
+    var i, p, y;
+    // clouds everywhere
+    for (i = 0; i < 70; i++) {
+      var cg = new THREE.Group(), cr = rand(20, 420), ca = rand(0, 6.28);
+      cg.position.set(Math.cos(ca) * cr, rand(55, 115), Math.sin(ca) * cr);
+      for (var k = 0; k < 5; k++) mesh(SPH, mat(0xffffff, { transparent: true, opacity: 0.92 }), rand(-6, 6), rand(-1, 1.5), rand(-3, 3), rand(3, 5.5), rand(2.4, 3.4), rand(3, 4.5), cg);
+      scene.add(cg); CLOUDS.push(cg);
+    }
+    // Dragon Circle in the middle
+    for (i = 0; i < 12; i++) { var a = i / 12 * Math.PI * 2; mesh(BOX, mat(0xc9c0cf), Math.cos(a) * 32, 5, Math.sin(a) * 32, 3, 10, 2).rotation.y = -a; }
+    mesh(CYL, mat(0xe9e1d8), 0, 3.4, 0, 14, 0.8, 14);
+    var crystal = mesh(new THREE.OctahedronGeometry(1, 0), mat(0xc9a8ff, { emissive: 0x5a3aa8 }), 0, 12, 0, 3.4, 6, 3.4); crystal.userData.spin = true; SPINNERS.push(crystal);
+    var cs = textSprite('✨ Dragon Circle', { bg: 'rgba(255,255,255,.9)', fg: '#4a3f4f', size: 34 }); cs.position.set(0, 21, 0); cs.scale.set(11, 2.2, 1); scene.add(cs);
+
+    // Flower meadow
+    for (i = 0; i < 260; i++) {
+      p = sector('flower', 70, 400, 0.5); y = heightAt(p.x, p.z);
+      mesh(CYL, mat(0x4f9a3c), p.x, y + 0.6, p.z, 0.08, 1.2, 0.08);
+      var fc = pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff, 0xff9a6b, 0x7fc8ff]);
+      mesh(SPH, mat(fc), p.x, y + 1.3, p.z, 0.45, 0.3, 0.45); mesh(SPH, mat(0xffe27a), p.x, y + 1.42, p.z, 0.18);
+    }
+    for (i = 0; i < 36; i++) { p = sector('flower', 80, 400, 0.5); tree(p.x, p.z, pick([0xffb7d5, 0xffd1e6, 0xf6a6c8]), 0x8a6142, rand(0.8, 1.3)); }
+    // Earth canyons
+    for (i = 0; i < 26; i++) {
+      p = sector('earth', 90, 390, 0.48); y = heightAt(p.x, p.z); var mh = rand(10, 26), mr = rand(6, 12);
+      mesh(new THREE.CylinderGeometry(1, 1.15, 1, 8), mat(pick([0xc98e55, 0xb77a45, 0xd9a670])), p.x, y + mh / 2 - 1, p.z, mr, mh, mr);
+      mesh(new THREE.CylinderGeometry(1, 1, 1, 8), mat(0x8fbf62), p.x, y + mh - 0.6, p.z, mr * 0.98, 0.6, mr * 0.98);
+    }
+    for (i = 0; i < 40; i++) { p = sector('earth', 80, 400, 0.5); y = heightAt(p.x, p.z); mesh(new THREE.DodecahedronGeometry(1, 0), mat(0x9e9080), p.x, y + 0.8, p.z, rand(1, 3)).rotation.set(rand(0, 3), rand(0, 3), 0); }
+    for (i = 0; i < 3; i++) {
+      p = sector('earth', 160, 340, 0.35); y = heightAt(p.x, p.z);
+      var arch = new THREE.Mesh(new THREE.TorusGeometry(12, 3, 8, 16, Math.PI), mat(0xc0844f)); arch.position.set(p.x, y - 1, p.z); arch.rotation.y = rand(0, 3); scene.add(arch);
+    }
+    // Fire: lava, dark rocks, smoke
+    var lava = mesh(new THREE.CylinderGeometry(1, 1, 1, 20), basic(0xff7a2a), VOLCANO.x, 69, VOLCANO.z, 11, 0.6, 11);
+    LAVA.push(lava);
+    for (i = 0; i < 8; i++) { p = sector('fire', 110, 210, 0.4); y = heightAt(p.x, p.z); LAVA.push(mesh(new THREE.CylinderGeometry(1, 1, 1, 14), basic(0xff8a3a), p.x, y + 0.3, p.z, rand(3, 6), 0.5, rand(3, 6))); }
+    for (i = 0; i < 50; i++) { p = sector('fire', 80, 400, 0.5); y = heightAt(p.x, p.z); mesh(new THREE.DodecahedronGeometry(1, 0), mat(pick([0x3d302c, 0x4e3a33, 0x2f2626])), p.x, y + 0.6, p.z, rand(1, 3.2)).rotation.set(rand(0, 3), rand(0, 3), 0); }
+    for (i = 0; i < 6; i++) { var sm = mesh(SPH, mat(0xbdb3b0, { transparent: true, opacity: 0.6 }), VOLCANO.x + rand(-4, 4), 76 + i * 6, VOLCANO.z + rand(-4, 4), 4 + i); SMOKE.push(sm); }
+    // Lightning: crystals and storm clouds
+    for (i = 0; i < 46; i++) {
+      p = sector('lightning', 80, 400, 0.5); y = heightAt(p.x, p.z); var chh = rand(5, 16);
+      var cr2 = mesh(new THREE.ConeGeometry(1, 1, 5), mat(pick([0xb79bff, 0xffe14a, 0x9ad0ff]), { emissive: 0x2a2060 }), p.x, y + chh / 2, p.z, rand(1.2, 2.4), chh, rand(1.2, 2.4));
+      cr2.rotation.z = rand(-0.2, 0.2); CRYSTALS.push(cr2);
+    }
+    for (i = 0; i < 16; i++) {
+      var sg = new THREE.Group(); p = sector('lightning', 90, 400, 0.5); sg.position.set(p.x, rand(70, 95), p.z);
+      for (var q = 0; q < 6; q++) mesh(SPH, mat(0x6d6a80, { transparent: true, opacity: 0.9 }), rand(-8, 8), rand(-1, 2), rand(-5, 5), rand(4, 7), rand(3, 4), rand(4, 6), sg);
+      scene.add(sg); STORMS.push(sg);
+    }
+    // Sky: floating islands
+    var SH = TRIBE.sky.home;
+    floatingIsland(SH.x, 70, SH.z, 26);
+    for (i = 0; i < 12; i++) { p = sector('sky', 90, 400, 0.5); floatingIsland(p.x, rand(40, 95), p.z, rand(7, 15)); }
+    for (i = 0; i < 26; i++) { p = sector('sky', 80, 400, 0.5); tree(p.x, p.z, pick([0xa6e3a0, 0xc8f0c0]), 0x9a7a5a, rand(0.7, 1.1)); }
+    // Water: island palms, rocks
+    ISLETS.concat([{ x: TRIBE.water.home.x, z: TRIBE.water.home.z, r: 30 }]).forEach(function (s) {
+      for (var k2 = 0; k2 < 3; k2++) {
+        var a2 = rand(0, 6.28), d2 = rand(0, s.r * 0.35), px = s.x + Math.cos(a2) * d2, pz = s.z + Math.sin(a2) * d2, py = heightAt(px, pz);
+        if (py < 1) continue;
+        var trunk = mesh(CYL, mat(0xb08a5a), px, py + 3, pz, 0.35, 6, 0.35); trunk.rotation.z = rand(-0.2, 0.2);
+        for (var l = 0; l < 5; l++) { var leaf = mesh(SPH, mat(0x4fbf6a), px + Math.cos(l * 1.25) * 1.6, py + 6, pz + Math.sin(l * 1.25) * 1.6, 2, 0.25, 0.7); leaf.rotation.y = -l * 1.25; }
+      }
+    });
+    for (i = 0; i < 30; i++) { p = sector('water', 90, 400, 0.5); y = heightAt(p.x, p.z); if (y < -3) mesh(new THREE.DodecahedronGeometry(1, 0), mat(0x8a9aa8), p.x, 0.4, p.z, rand(1, 2.6)); }
+    // tribe banners
+    TRIBES.forEach(banner);
+  }
+  var CLOUDS = [], SPINNERS = [], LAVA = [], SMOKE = [], CRYSTALS = [], STORMS = [];
+
+  function groundAt(x, z, y) {
+    var t = Math.max(heightAt(x, z), 0.2);
+    for (var i = 0; i < ISLANDS.length; i++) {
+      var s = ISLANDS[i];
+      if (Math.hypot(x - s.x, z - s.z) < s.r && y >= s.top - 3) t = Math.max(t, s.top);
+    }
+    return t;
+  }
+
+  /* ---------- Text sprites ---------- */
+  function roundRect(x, X, Y, W, H, R) { x.beginPath(); x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath(); }
+  function textSprite(text, o) {
+    o = o || {};
+    var c = document.createElement('canvas'); c.width = 512; c.height = 100; var x = c.getContext('2d');
+    x.font = '700 ' + (o.size || 40) + 'px Quicksand, sans-serif';
+    var w = Math.min(500, x.measureText(text).width + 40);
+    x.fillStyle = o.bg || 'rgba(255,255,255,.85)'; roundRect(x, 256 - w / 2, 14, w, 72, 36); x.fill();
+    x.fillStyle = o.fg || '#4a3f4f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 52);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+    sp.renderOrder = 10; return sp;
+  }
+  function bubbleSprite(text) {
+    var c = document.createElement('canvas'); c.width = 640; c.height = 220; var x = c.getContext('2d');
+    x.font = '700 34px Quicksand, sans-serif';
+    var words = text.split(' '), lines = [''], i;
+    for (i = 0; i < words.length; i++) {
+      var t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + words[i] : words[i];
+      if (x.measureText(t).width > 560 && lines[lines.length - 1]) { if (lines.length === 3) { lines[2] += '…'; break; } lines.push(words[i]); } else lines[lines.length - 1] = t;
+    }
+    var h = 30 + lines.length * 44;
+    x.fillStyle = 'rgba(255,255,255,.96)'; roundRect(x, 20, 10, 600, h, 30); x.fill();
+    x.beginPath(); x.moveTo(300, 10 + h); x.lineTo(320, 10 + h + 26); x.lineTo(340, 10 + h); x.fill();
+    x.fillStyle = '#4a3f4f'; x.textAlign = 'center'; x.textBaseline = 'top';
+    lines.forEach(function (l, k) { x.fillText(l, 320, 26 + k * 44); });
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+    sp.scale.set(9, 9 * 220 / 640, 1); sp.renderOrder = 11; return sp;
+  }
+
+  /* ---------- Dragons (built from shapes, no downloads) ---------- */
+  // A smooth tube that gets thinner or thicker along a curve: used for necks, tails, horns and wing bones
+  function taperedTube(points, radii, radial, sx, sy, segs) {
+    radial = radial || 12; sx = sx || 1; sy = sy || 1;
+    var curve = new THREE.CatmullRomCurve3(points), n = segs || Math.max(8, points.length * 6);
+    var pos = [], idx = [], up = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), Bv = new THREE.Vector3();
+    for (var i = 0; i <= n; i++) {
+      var u = i / n, p = curve.getPointAt(u), T = curve.getTangentAt(u).normalize();
+      var rf = u * (radii.length - 1), r0 = Math.floor(rf), r = lerp(radii[r0], radii[Math.min(radii.length - 1, r0 + 1)], rf - r0);
+      N.crossVectors(T, Math.abs(T.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : up).normalize(); Bv.crossVectors(N, T).normalize();
+      for (var j = 0; j <= radial; j++) {
+        var a = j / radial * Math.PI * 2, c = Math.cos(a) * r * sx, s = Math.sin(a) * r * sy;
+        pos.push(p.x + N.x * c + Bv.x * s, p.y + N.y * c + Bv.y * s, p.z + N.z * c + Bv.z * s);
+      }
+    }
+    for (i = 0; i < n; i++) for (j = 0; j < radial; j++) { var a1 = i * (radial + 1) + j, b1 = a1 + radial + 1; idx.push(a1, b1, a1 + 1, b1, b1 + 1, a1 + 1); }
+    // round caps
+    var s0 = curve.getPointAt(0), s1 = curve.getPointAt(1), base = pos.length / 3;
+    pos.push(s0.x, s0.y, s0.z, s1.x, s1.y, s1.z);
+    for (j = 0; j < radial; j++) { idx.push(base, j + 1, j); var e = n * (radial + 1); idx.push(base + 1, e + j, e + j + 1); }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  function V(x, y, z) { return new THREE.Vector3(x, y, z); }
+  function lighter(hex, t) { var c = new THREE.Color(hex); c.lerp(new THREE.Color(0xffffff), t); return c.getHex(); }
+  function fanGeo(center, outline) {
+    var pos = [center.x, center.y, center.z], idx = [];
+    outline.forEach(function (p) { pos.push(p.x, p.y, p.z); });
+    for (var i = 1; i < outline.length; i++) idx.push(0, i, i + 1);
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  var DG = null; // shared dragon geometries (made once, used by every dragon)
+  function dragonGeos() {
+    if (DG) return DG;
+    DG = {};
+    DG.body = taperedTube([V(0, -0.05, -1.7), V(0, 0.05, -0.7), V(0, 0.1, 0.3), V(0, 0.35, 1.2), V(0, 0.95, 1.85), V(0, 1.6, 2.2), V(0, 1.95, 2.4)], [0.5, 0.82, 0.9, 0.78, 0.46, 0.34, 0.3], 16, 1, 0.92, 48);
+    DG.belly = taperedTube([V(0, -0.32, -1.5), V(0, -0.24, -0.5), V(0, -0.2, 0.4), V(0, 0.08, 1.25), V(0, 0.72, 1.95), V(0, 1.35, 2.35)], [0.32, 0.6, 0.66, 0.56, 0.3, 0.22], 14, 1, 0.75, 40);
+    DG.tail = [];
+    var tr = [0.5, 0.4, 0.3, 0.2, 0.12, 0.06];
+    for (var i = 0; i < 5; i++) DG.tail.push(taperedTube([V(0, 0, 0), V(0, -0.03, -0.5), V(0, -0.06, -1)], [tr[i], (tr[i] + tr[i + 1]) / 2, tr[i + 1]], 12, 1, 0.92, 8));
+    DG.cranium = new THREE.SphereGeometry(1, 20, 16);
+    DG.snout = taperedTube([V(0, 0.02, 0.05), V(0, -0.02, 0.55), V(0, -0.1, 1.05)], [0.4, 0.32, 0.22], 14, 1.05, 0.78, 12);
+    DG.jaw = taperedTube([V(0, -0.26, 0.05), V(0, -0.3, 0.5), V(0, -0.33, 0.92)], [0.3, 0.24, 0.14], 12, 1, 0.55, 10);
+    DG.horn = taperedTube([V(0, 0, 0), V(0.06, 0.28, -0.25), V(0.1, 0.4, -0.65), V(0.06, 0.34, -1.0)], [0.12, 0.09, 0.055, 0.01], 10, 1, 1, 16);
+    DG.smallHorn = taperedTube([V(0, 0, 0), V(0.05, 0.12, -0.2), V(0.04, 0.12, -0.4)], [0.06, 0.04, 0.005], 8, 1, 1, 8);
+    DG.spike = new THREE.ConeGeometry(1, 1, 8);
+    DG.upperArm = taperedTube([V(0, 0, 0), V(0.3, -0.35, 0.1), V(0.35, -0.7, 0.2)], [0.2, 0.15, 0.12], 10, 1, 1, 8);
+    DG.thigh = taperedTube([V(0, 0.1, 0), V(0.05, -0.3, 0.25), V(0.08, -0.7, 0.05)], [0.42, 0.3, 0.16], 12, 1, 1, 10);
+    DG.shin = taperedTube([V(0, 0, 0), V(0, -0.22, -0.1), V(0, -0.42, 0.05)], [0.15, 0.13, 0.12], 10, 1, 1, 8);
+    DG.foot = new THREE.SphereGeometry(1, 12, 10);
+    DG.claw = new THREE.ConeGeometry(1, 1, 6);
+    // wing: arm bone, finger bones and a scalloped skin between them
+    var sh = V(0, 0, 0), el = V(1.3, 0.35, -0.15), wr = V(2.5, 0.55, 0.1);
+    var tips = [V(4.3, 0.3, -0.7), V(3.9, 0.15, -1.8), V(2.9, 0.05, -2.45), V(1.6, -0.02, -2.25)];
+    DG.wingArm = taperedTube([sh, el, wr], [0.13, 0.1, 0.08], 8, 1, 1, 12);
+    DG.fingers = tips.map(function (t) { return taperedTube([wr, wr.clone().lerp(t, 0.5).add(V(0, 0.08, 0)), t], [0.07, 0.05, 0.015], 6, 1, 1, 10); });
+    var outline = [sh, el, wr, tips[0]];
+    for (i = 1; i < tips.length; i++) { var mid = tips[i - 1].clone().lerp(tips[i], 0.5).lerp(wr, 0.22); outline.push(mid, tips[i]); }
+    outline.push(tips[3].clone().lerp(V(0.25, -0.05, -1.5), 0.5).lerp(wr, 0.15), V(0.25, -0.05, -1.5), sh);
+    DG.membrane = fanGeo(V(1.8, 0.2, -1.0), outline);
+    DG.wingClaw = new THREE.ConeGeometry(1, 1, 6);
+    DG.wrist = wr;
+    DG.finFan = fanGeo(V(0, 0.1, 0), [V(0, 0, 0.35), V(0, 0.5, 0.15), V(0, 0.42, -0.1), V(0, 0.62, -0.35), V(0, 0.3, -0.5), V(0, 0, -0.45)]);
+    DG.earFin = fanGeo(V(0, 0, 0), [V(0, 0.15, 0.1), V(0.42, 0.32, -0.3), V(0.3, 0.12, -0.35), V(0.48, 0.05, -0.55), V(0, -0.12, -0.12)]);
+    return DG;
+  }
+  var SPINE = [[1.78, 2.2, 0.12], [1.48, 1.95, 0.15], [1.2, 1.55, 0.17], [0.98, 0.85, 0.21], [0.96, 0.25, 0.23], [0.84, -0.4, 0.21], [0.68, -1.0, 0.18], [0.48, -1.5, 0.15]];
+  function makeDragon(o) {
+    var G = dragonGeos();
+    var B = new THREE.MeshPhongMaterial({ color: o.body, shininess: 28, specular: 0x333333, side: THREE.DoubleSide });
+    var Bl = new THREE.MeshPhongMaterial({ color: o.belly, shininess: 12, specular: 0x111111, side: THREE.DoubleSide });
+    var W = new THREE.MeshPhongMaterial({ color: o.wing, emissive: new THREE.Color(o.wing).multiplyScalar(0.38), side: THREE.DoubleSide, shininess: 8, transparent: true, opacity: 0.94 });
+    var Hn = new THREE.MeshPhongMaterial({ color: o.horn, shininess: 50, specular: 0x555555, side: THREE.DoubleSide });
+    var Cl = mat(0xfffaf0);
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    var add = function (geo, m, parent, x, y, z, sx, sy, sz) { return mesh(geo, m, x, y, z, sx, sy, sz, parent || g); };
+    add(G.body, B); add(G.belly, Bl);
+    var i;
+    // dorsal spikes along the back and neck
+    var spikes = [];
+    SPINE.forEach(function (s) { var sp = add(G.spike, Hn, g, 0, s[0] + s[2] * 0.8, s[1], s[2], s[2] * 2.4, s[2] * 1.5); sp.rotation.x = -0.5; spikes.push(sp); });
+    // head
+    var head = new THREE.Group(); head.position.set(0, 2.0, 2.4); head.rotation.x = 0.12; g.add(head);
+    add(G.cranium, B, head, 0, 0.08, 0, 0.5, 0.44, 0.56);
+    add(G.snout, B, head, 0, 0, 0.15);
+    add(G.jaw, Bl, head, 0, 0, 0.15);
+    [-1, 1].forEach(function (s) {
+      add(SPH, mat(0xffffff), head, s * 0.3, 0.17, 0.32, 0.17, 0.19, 0.12);
+      add(SPH, mat(o.eye || 0xffb02a), head, s * 0.35, 0.17, 0.38, 0.11, 0.14, 0.07);
+      add(BOX, basic(0x1a1420), head, s * 0.39, 0.17, 0.41, 0.02, 0.17, 0.03);
+      add(SPH, basic(0xffffff), head, s * 0.36, 0.24, 0.43, 0.03, 0.03, 0.02);
+      var brow = add(SPH, Hn, head, s * 0.28, 0.33, 0.3, 0.16, 0.05, 0.14); brow.rotation.z = s * 0.35;
+      add(SPH, basic(0x3a2a30), head, s * 0.11, 0.03, 1.13, 0.05, 0.035, 0.03);
+      var hr = add(G.horn, Hn, head, s * 0.2, 0.34, -0.1); hr.scale.x = s;
+      var hr2 = add(G.smallHorn, Hn, head, s * 0.36, 0.22, -0.2); hr2.scale.x = s; hr2.rotation.z = -s * 0.5;
+      var ear = add(G.earFin, W, head, s * 0.38, 0.05, -0.15); ear.scale.x = s;
+      for (var c = 0; c < 3; c++) { var ck = add(G.spike, Hn, head, s * (0.42 - c * 0.02), -0.12 - c * 0.08, -0.25 - c * 0.08, 0.04, 0.16, 0.04); ck.rotation.z = s * 1.9; }
+      add(SPH, mat(0xff9ab8), head, s * 0.36, -0.06, 0.62, 0.09, 0.05, 0.08);
+    });
+    // tail: a chain of segments so it can sway
+    var tail = [], parent = g, tp = V(0, -0.05, -1.6);
+    for (i = 0; i < G.tail.length; i++) {
+      var seg = new THREE.Group(); seg.position.copy(i ? V(0, -0.06, -1) : tp); parent.add(seg);
+      add(G.tail[i], B, seg); var jr = [0.5, 0.4, 0.3, 0.2, 0.12][i]; add(SPH, B, seg, 0, 0, 0, jr * 1.02, jr * 0.94, jr * 1.02);
+      var ts = add(G.spike, Hn, seg, 0, 0.42 - i * 0.07, -0.45, 0.16 - i * 0.025, 0.4 - i * 0.06, 0.2 - i * 0.03); ts.rotation.x = -0.5;
+      tail.push(seg); parent = seg;
+    }
+    var tip = new THREE.Group(); tip.position.set(0, -0.06, -1); parent.add(tip);
+    // legs
+    var legs = [];
+    [-1, 1].forEach(function (s) {
+      var fl = new THREE.Group(); fl.position.set(s * 0.5, -0.2, 0.95); g.add(fl);
+      var ua = add(G.upperArm, B, fl); ua.scale.x = s; add(SPH, B, fl, 0, 0, 0, 0.24, 0.24, 0.24);
+      add(G.foot, B, fl, s * 0.35, -0.75, 0.32, 0.16, 0.1, 0.22);
+      for (var c2 = -1; c2 <= 1; c2++) { var cl = add(G.claw, Cl, fl, s * 0.35 + c2 * 0.08, -0.78, 0.52, 0.035, 0.12, 0.035); cl.rotation.x = Math.PI / 2; }
+      legs.push(fl);
+      var bl = new THREE.Group(); bl.position.set(s * 0.6, -0.05, -0.95); g.add(bl);
+      var th = add(G.thigh, B, bl); th.scale.x = s; add(SPH, B, bl, 0, 0.05, 0, 0.44, 0.42, 0.44);
+      var shn = add(G.shin, B, bl, s * 0.08, -0.7, 0.05);
+      add(G.foot, B, bl, s * 0.08, -1.12, 0.22, 0.2, 0.11, 0.3);
+      for (c2 = -1; c2 <= 1; c2++) { var cl2 = add(G.claw, Cl, bl, s * 0.08 + c2 * 0.1, -1.15, 0.5, 0.04, 0.14, 0.04); cl2.rotation.x = Math.PI / 2; }
+      legs.push(bl);
+    });
+    // wings
+    var wings = [];
+    [-1, 1].forEach(function (s) {
+      var pivot = new THREE.Group(); pivot.position.set(s * 0.5, 0.62, 0.65); g.add(pivot);
+      var inner = new THREE.Group(); inner.scale.set(s * 1.15, 1, 1.1); pivot.add(inner);
+      add(G.membrane, W, inner); add(G.wingArm, Hn, inner);
+      G.fingers.forEach(function (f) { add(f, Hn, inner); });
+      var wc = add(G.wingClaw, Cl, inner, G.wrist.x, G.wrist.y + 0.12, G.wrist.z + 0.05, 0.05, 0.18, 0.05); wc.rotation.x = -0.4;
+      wings.push({ pivot: pivot, s: s });
+    });
+    // tribe extras
+    var extra = [];
+    switch (o.tribe) {
+      case 'flower':
+        for (i = 0; i < 6; i++) { var a = i / 6 * Math.PI * 2; add(SPH, mat(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff])), head, Math.cos(a) * 0.38, 0.45, Math.sin(a) * 0.3 - 0.05, 0.12, 0.09, 0.12); }
+        for (i = 0; i < 5; i++) { var pa = i / 5 * Math.PI * 2; add(SPH, mat(0xff7eb6), tip, Math.cos(pa) * 0.18, 0, Math.sin(pa) * 0.18 - 0.1, 0.14, 0.05, 0.14); }
+        add(SPH, mat(0xffe27a), tip, 0, 0.03, -0.1, 0.1, 0.06, 0.1); break;
+      case 'fire':
+        var f1 = add(CONE, basic(0xff7a2a, { transparent: true, opacity: 0.9 }), tip, 0, 0.25, -0.1, 0.22, 0.75, 0.22), f2 = add(CONE, basic(0xffd24a), tip, 0, 0.18, -0.1, 0.12, 0.45, 0.12);
+        extra.push(f1, f2); break;
+      case 'sky':
+        [[0.35, 1.2, -0.2], [-0.3, 1.15, 0.3], [0.1, 1.25, -0.9]].forEach(function (p) { add(SPH, mat(0xffffff), g, p[0], p[1], p[2], 0.3, 0.2, 0.3); });
+        add(SPH, mat(0xffffff), tip, 0, 0, -0.1, 0.32, 0.22, 0.36); add(SPH, mat(0xffffff), tip, 0.18, 0.08, -0.2, 0.22, 0.16, 0.22); break;
+      case 'lightning':
+        [[0.55, 0.1, -0.7], [0.72, -0.15, 0.7], [0.62, -0.4, -0.7]].forEach(function (p) { var z = add(BOX, basic(0xffe14a), head, 0, p[0], p[1] - 0.1, 0.05, 0.32, 0.14); z.rotation.x = p[2]; });
+        var bt = add(BOX, basic(0xffe14a), tip, 0, 0.1, -0.15, 0.06, 0.5, 0.22); bt.rotation.x = 0.7; var bt2 = add(BOX, basic(0xffe14a), tip, 0, -0.15, -0.35, 0.06, 0.45, 0.2); bt2.rotation.x = -0.7; break;
+      case 'earth':
+        spikes.forEach(function (sp) { sp.geometry = new THREE.DodecahedronGeometry(1, 0); sp.material = mat(0x8a8a7a); sp.scale.multiplyScalar(0.55); sp.position.y -= 0.15; });
+        add(new THREE.DodecahedronGeometry(1, 0), mat(0x8a8a7a), tip, 0, 0, -0.2, 0.36, 0.32, 0.4); break;
+      case 'water':
+        var fin = add(G.finFan, W, g, 0, 0.85, 0.1, 1, 1.4, 2.4);
+        add(G.finFan, W, tip, 0, -0.25, 0, 1, 1.3, 1.4).rotation.x = -0.4;
+        add(G.finFan, W, tip, 0, 0.2, 0, 1, -1.3, 1.4).rotation.x = 0.4; break;
+    }
+    root.userData = { body: g, head: head, wings: wings, tail: tail, legs: legs, extra: extra, flap: rand(0, 6) };
+    return root;
+  }
+  function animDragon(d, dt, flapSpeed, flying) {
+    var u = d.userData; u.flap += dt * flapSpeed;
+    var f = Math.sin(u.flap);
+    u.wings.forEach(function (w) {
+      w.pivot.rotation.z = w.s * (flying ? f * 0.7 + 0.12 : 0.35);
+      w.pivot.rotation.y = flying ? w.s * f * 0.12 : -w.s * 1.05;
+      w.pivot.rotation.x = flying ? 0 : -0.25;
+    });
+    u.tail.forEach(function (t, i) { t.rotation.y = Math.sin(u.flap * 0.45 - i * 0.7) * 0.14; t.rotation.x = flying ? 0.04 : -0.05 + (i === 0 ? 0.12 : 0); });
+    u.body.position.y = flying ? -f * 0.12 : 0;
+    u.head.rotation.x = 0.12 + Math.sin(u.flap * 0.3) * 0.05;
+    u.legs.forEach(function (l, i) { l.rotation.x = flying ? (i % 2 ? 0.9 : 0.6) : 0; });
+    u.extra.forEach(function (e, i) { e.scale.y = (i ? 0.45 : 0.75) * (1 + Math.sin(u.flap * 3 + i) * 0.25); });
+  }
+
+  /* ---------- Player ---------- */
+  var player = { obj: null, pos: new THREE.Vector3(0, 8, 20), yaw: Math.PI, speed: 0, vy: 0, bank: 0, pitch: 0, flying: true, boostUntil: 0, tag: null };
+  function playerColors() {
+    var c = new THREE.Color(state.color).getHex(), t = TRIBE[state.tribe];
+    return { body: c, belly: lighter(c, 0.6), wing: lighter(c, 0.3), horn: t.horn === 0x3d2b2b ? 0xfff3d6 : t.horn, tribe: state.tribe, eye: 0x7ad0ff };
+  }
+  function buildPlayer() {
+    if (player.obj) scene.remove(player.obj);
+    player.obj = makeDragon(playerColors()); scene.add(player.obj);
+    player.tag = textSprite((state.name || 'You') + ' (you)', { bg: 'rgba(183,155,255,.92)', fg: '#ffffff', size: 36 });
+    player.tag.scale.set(6, 1.2, 1); player.tag.position.set(0, 4, 0.6); player.obj.add(player.tag);
+  }
+
+  /* ---------- NPC dragons ---------- */
+  var npcs = [];
+  function npcById(id) { for (var i = 0; i < npcs.length; i++) if (npcs[i].id === id) return npcs[i]; return null; }
+  function buildNPCs() {
+    TRIBES.forEach(function (t) {
+      t.names.forEach(function (nm, i) {
+        var tint = i === 0 ? t.body : new THREE.Color(t.body).offsetHSL(rand(-0.03, 0.03), rand(-0.1, 0.05), rand(-0.08, 0.08)).getHex();
+        var obj = makeDragon({ body: tint, belly: t.belly, wing: t.wing, horn: t.horn, tribe: t.key });
+        if (i === 0) { obj.scale.setScalar(1.35); var crown = new THREE.Group(); crown.position.set(0, 0.5, 0.05); obj.userData.head.add(crown); mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.14, 12, 1, true), new THREE.MeshPhongMaterial({ color: 0xffd54a, shininess: 90, side: THREE.DoubleSide }), 0, 0, 0, 1, 1, 1, crown); for (var ci = 0; ci < 5; ci++) { var ca = ci / 5 * Math.PI * 2; mesh(CONE, mat(0xffd54a), Math.cos(ca) * 0.28, 0.14, Math.sin(ca) * 0.28, 0.06, 0.16, 0.06, crown); mesh(SPH, basic(pick([0xff6f91, 0x6ec6ff, 0x8fd694])), Math.cos(ca) * 0.29, 0.02, Math.sin(ca) * 0.29, 0.04, 0.04, 0.04, crown); } }
+        scene.add(obj);
+        var tag = textSprite(t.emoji + ' ' + nm, { size: 34 }); tag.scale.set(6, 1.2, 1); tag.position.set(0, 3.9, 0.5); obj.add(tag);
+        var H = t.home, sky = t.key === 'sky';
+        var n = { id: t.key + i, name: nm, tribe: t, obj: obj, chief: i === 0,
+          center: { x: H.x + rand(-30, 30), z: H.z + rand(-30, 30) }, radius: rand(12, 38), ang: rand(0, 6.28), angSpeed: rand(0.15, 0.35) * (Math.random() < 0.5 ? -1 : 1),
+          alt: sky ? rand(76, 95) : rand(10, 28), mode: i === 0 ? 'rest' : (Math.random() < 0.5 ? 'fly' : 'rest'), modeUntil: rand(10, 30), bubble: null, bubbleUntil: 0,
+          pos: new THREE.Vector3(), yaw: 0 };
+        if (i === 0) n.center = { x: H.x + 4, z: H.z + 4 };
+        if (n.mode === 'rest') { n.restSpot = restSpot(n); n.pos.set(n.restSpot.x, n.restSpot.y, n.restSpot.z); }
+        else n.pos.set(n.center.x + Math.cos(n.ang) * n.radius, n.alt, n.center.z + Math.sin(n.ang) * n.radius);
+        npcs.push(n);
+      });
+    });
+  }
+  function restSpot(n) {
+    var x = n.center.x + rand(-10, 10), z = n.center.z + rand(-10, 10);
+    if (n.tribe.key === 'sky') { var H = n.tribe.home; x = H.x + rand(-14, 14); z = H.z + rand(-14, 14); }
+    if (n.tribe.key === 'water') { var W = n.tribe.home; x = W.x + rand(-14, 14); z = W.z + rand(-14, 14); }
+    return { x: x, z: z, y: groundAt(x, z, 999) + 1.15 };
+  }
+  var tmpV = new THREE.Vector3();
+  function updateNPC(n, dt, t) {
+    var flying = true, flap = 6;
+    if (chatWith === n) {
+      flying = n.mode === 'fly';
+      var dx = player.pos.x - n.pos.x, dz = player.pos.z - n.pos.z; n.yaw = turnTo(n.yaw, Math.atan2(dx, dz), dt * 4);
+      if (flying) n.pos.y = lerp(n.pos.y, player.pos.y, dt);
+    } else if (isFollowing(n)) {
+      // friends fly beside you (right, left, then above) so they never block your view
+      var idx = state.following.indexOf(n.id), SLOTS = [[11, 3, 1], [-11, 3, 1], [0, 2, 8]], sl = SLOTS[idx] || SLOTS[0];
+      var sx = Math.cos(player.yaw), sz = -Math.sin(player.yaw), fdx = Math.sin(player.yaw), fdz = Math.cos(player.yaw);
+      var fx = player.pos.x - sx * sl[0] + fdx * sl[1], fz = player.pos.z - sz * sl[0] + fdz * sl[1];
+      tmpV.set(fx, Math.max(player.pos.y + sl[2], groundAt(fx, fz, player.pos.y) + 2), fz);
+      var d = n.pos.distanceTo(tmpV);
+      if (d > 120) n.pos.copy(tmpV);
+      n.pos.lerp(tmpV, clamp(dt * 2.2, 0, 1));
+      n.yaw = turnTo(n.yaw, player.yaw, dt * 3); flying = true; flap = 7 + Math.min(d, 20) * 0.3;
+    } else {
+      n.modeUntil -= dt;
+      if (n.modeUntil <= 0) {
+        n.mode = n.mode === 'fly' ? 'rest' : 'fly'; n.modeUntil = rand(14, 34);
+        if (n.chief) { n.mode = 'rest'; }
+        if (n.mode === 'rest') n.restSpot = restSpot(n);
+      }
+      if (n.mode === 'fly') {
+        n.ang += n.angSpeed * dt;
+        var tx = n.center.x + Math.cos(n.ang) * n.radius, tz = n.center.z + Math.sin(n.ang) * n.radius;
+        var ty = Math.max(n.alt + Math.sin(t * 0.5 + n.radius) * 3, groundAt(tx, tz, n.alt) + 6);
+        var vx = tx - n.pos.x, vz = tz - n.pos.z;
+        n.pos.x = lerp(n.pos.x, tx, clamp(dt * 1.5, 0, 1)); n.pos.z = lerp(n.pos.z, tz, clamp(dt * 1.5, 0, 1)); n.pos.y = lerp(n.pos.y, ty, clamp(dt * 0.8, 0, 1));
+        if (Math.abs(vx) + Math.abs(vz) > 0.01) n.yaw = turnTo(n.yaw, Math.atan2(vx, vz), dt * 3);
+      } else {
+        var r = n.restSpot, ddx = r.x - n.pos.x, ddz = r.z - n.pos.z, dist = Math.hypot(ddx, ddz);
+        if (dist > 0.6 || n.pos.y > r.y + 0.3) {
+          n.pos.x += ddx * clamp(dt * 0.8, 0, 1); n.pos.z += ddz * clamp(dt * 0.8, 0, 1); n.pos.y = lerp(n.pos.y, r.y, clamp(dt * 0.9, 0, 1));
+          if (dist > 1) n.yaw = turnTo(n.yaw, Math.atan2(ddx, ddz), dt * 3);
+        } else { flying = false; n.pos.y = r.y; n.yaw += Math.sin(t * 0.3 + n.radius) * dt * 0.2; }
+      }
+    }
+    n.obj.position.copy(n.pos); n.obj.rotation.y = n.yaw;
+    var vis = n.pos.distanceTo(camera.position) < 330; n.obj.visible = vis;
+    if (vis) animDragon(n.obj, dt, flap, flying);
+    if (n.bubble && t > n.bubbleUntil) { n.obj.remove(n.bubble); n.bubble = null; }
+  }
+  function turnTo(a, b, k) { var d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * clamp(k, 0, 1); }
+  function say(n, text) {
+    if (n.bubble) n.obj.remove(n.bubble);
+    n.bubble = bubbleSprite(text); n.bubble.position.set(0, 6.2, 0.5); n.obj.add(n.bubble); n.bubbleUntil = clock.elapsedTime + 6;
+  }
+  function isFollowing(n) { return state.following.indexOf(n.id) > -1; }
+  function hearts(n) { return state.hearts[n.id] || 0; }
+  function isFriend(n) { return state.friends.indexOf(n.id) > -1; }
+
+  /* ---------- News ---------- */
+  function news(text, color) {
+    var box = $('dc-news'), d = document.createElement('div'); d.className = 'dc-newsitem'; d.textContent = text;
+    if (color) d.style.borderLeftColor = color;
+    box.appendChild(d); while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(function () { d.style.opacity = '0'; setTimeout(function () { if (d.parentNode) d.remove(); }, 600); }, Math.max(4500, text.length * 70));
+  }
+  function fillName(s) { return s.replace(/NAME/g, state.name || 'friend'); }
+
+  /* ---------- Chat ---------- */
+  var chatWith = null, chatUsed = {}, askedFriend = false;
+  var JOKES = ['What do you call a dragon with no wings? A walk-agon! 😂', 'Why are dragons bad at hide and seek? Their tails always stick out! 🐉', 'What\'s a dragon\'s favorite game? Hide and go flame! 🔥', 'Why did the dragon bring a pillow to the cloud? For a nap in the sky! ☁️'];
+  var UNKNOWN = ['Hmm, I\'m not sure what that means, but it sounds fun! 😄', 'Ooh, tell me more!', 'That\'s so interesting! I\'ve never heard that before.', 'Hehe, you\'re funny!'];
+  function openChat(n) {
+    chatWith = n; chatUsed = {}; askedFriend = false; keys = {};
+    var t = n.tribe, av = $('dc-avatar'); av.textContent = t.emoji; av.style.background = t.bg;
+    $('dc-chatname').textContent = n.name; $('dc-chattribe').textContent = t.name + (isFriend(n) ? ' · 💛 Friend' : '');
+    $('dc-log').innerHTML = ''; drawHearts();
+    $('dc-chat').hidden = false;
+    var first = isFriend(n) ? pick(['Hi again, NAME! I\'m so happy to see my friend! 💛', 'NAME! Yay, it\'s you!', 'Hey buddy! Where should we fly today?']) : hearts(n) >= 2 ? pick(['Oh hi NAME! Back to visit me?', 'NAME! Good to see you again!']) : pick(t.greet);
+    theySay(fillName(first)); renderOptions();
+    if (!window.matchMedia || !window.matchMedia('(hover: none)').matches) setTimeout(function () { $('dc-sayinput').focus(); }, 50);
+  }
+  function closeChat() {
+    if (!chatWith) return;
+    $('dc-chat').hidden = true; chatWith = null; keys = {}; $('dc-sayinput').blur();
+  }
+  function logMsg(cls, text) { var l = $('dc-log'), d = document.createElement('div'); d.className = 'dc-msg ' + cls; d.textContent = text; l.appendChild(d); l.scrollTop = l.scrollHeight; }
+  function theySay(text) { logMsg('them', text); if (chatWith) say(chatWith, text); }
+  function drawHearts() {
+    var h = hearts(chatWith), s = ''; for (var i = 0; i < 5; i++) s += i < h ? '💛' : '🤍';
+    $('dc-hearts').textContent = s;
+  }
+  function addHeart(intent) {
+    if (chatUsed['h_' + intent]) return; chatUsed['h_' + intent] = true;
+    var n = chatWith, h = Math.min(5, hearts(n) + 1); if (h === hearts(n)) return;
+    state.hearts[n.id] = h; save(); drawHearts();
+  }
+  function becomeFriends() {
+    var n = chatWith; if (isFriend(n)) return;
+    state.friends.push(n.id); state.hearts[n.id] = 5; save(); drawHearts();
+    $('dc-chattribe').textContent = n.tribe.name + ' · 💛 Friend';
+    logMsg('note', '💛 You and ' + n.name + ' are now friends!');
+    news('💛 You made a new friend: ' + n.tribe.emoji + ' ' + n.name + '!', '#ffc94a');
+    var pk = n.tribe.key;
+    if (state.learned.indexOf(pk) === -1) {
+      state.learned.push(pk);
+      if (state.equipped.length < MAX_POWERS) state.equipped.push(pk);
+      save(); drawPowerBar();
+      var P = POWERS[pk];
+      setTimeout(function () {
+        if (chatWith !== n) return;
+        theySay('Since we\'re friends, I\'ll teach you the ' + n.tribe.name + ' power: ' + P.emoji + ' ' + P.name + '!');
+        logMsg('note', '✨ You learned ' + P.emoji + ' ' + P.name + '!' + (state.equipped.indexOf(pk) > -1 ? ' Press ' + (state.equipped.indexOf(pk) + 1) + ' to use it.' : ' Open ✨ Powers to carry it.'));
+        news('✨ New power: ' + P.emoji + ' ' + P.name + '!', '#b79bff');
+      }, 900);
+    }
+    hud();
+  }
+  var OPTIONS = {
+    greet: ['Hi! Nice to meet you! 😊', 'Hello there! 👋'],
+    name: ['What\'s your name?'],
+    how: ['How are you today?'],
+    tribe: ['What\'s your tribe like?', 'Tell me about your tribe!'],
+    element: ['What\'s your tribe\'s power?'],
+    compliment: ['I love your wings! ✨', 'Your scales are so pretty!', 'You\'re really cool!'],
+    food: ['What\'s your favorite snack?'],
+    joke: ['Tell me a joke! 😄'],
+    where: ['Where do the other tribes live?'],
+    askFriend: ['Will you be my friend? 💛'],
+    fly: ['Fly with me! 🐉'],
+    stay: ['You can go home now. Bye for now!']
+  };
+  function renderOptions() {
+    var box = $('dc-options'); box.innerHTML = ''; var n = chatWith; if (!n) return;
+    var pool = ['greet', 'name', 'how', 'tribe', 'element', 'compliment', 'food', 'joke', 'where'].filter(function (k) { return !chatUsed[k]; });
+    var picks = [];
+    if (!isFriend(n) && hearts(n) >= 3) picks.push('askFriend');
+    if (isFriend(n)) picks.push(isFollowing(n) ? 'stay' : 'fly');
+    while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * Math.min(pool.length, 4)), 1)[0]);
+    picks.forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn'; b.textContent = pick(OPTIONS[k]);
+      b.addEventListener('click', function () { respond(k, b.textContent); }); box.appendChild(b);
+    });
+  }
+  function showYesNo(question) {
+    var box = $('dc-options'); box.innerHTML = '';
+    [['Yes! Let\'s be friends! 💛', true], ['Maybe later', false]].forEach(function (o) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn' + (o[1] ? ' dc-main' : ''); b.textContent = o[0];
+      b.addEventListener('click', function () {
+        logMsg('me', o[0]);
+        if (o[1]) { theySay(fillName('Hooray! Best day ever! 💛')); becomeFriends(); }
+        else theySay('That\'s okay! I\'ll be right here if you change your mind. 😊');
+        setTimeout(renderOptions, 300);
+      });
+      box.appendChild(b);
+    });
+  }
+  function intentOf(text) {
+    var s = ' ' + text.toLowerCase().replace(/[^a-z0-9?' ]/g, ' ') + ' ';
+    function has() { for (var i = 0; i < arguments.length; i++) if (s.indexOf(arguments[i]) > -1) return true; return false; }
+    if (has(' bye', 'goodbye', 'see you', 'see ya', 'gotta go')) return 'bye';
+    if (has('be friends', 'be my friend', 'best friend', 'friend?', ' friends ', ' friend ')) return 'askFriend';
+    if (has('fly with', 'follow me', 'come with', 'lets fly', 'let s fly', ' race', 'adventure')) return 'fly';
+    if (has('go home', 'stay here', 'stop following')) return 'stay';
+    if (has('your name', 'who are you', 'whats your name', 'what s your name')) return 'name';
+    if (has('how are you', 'how r u', 'how do you feel', 'whats up', 'what s up')) return 'how';
+    if (has('joke', 'funny', 'laugh')) return 'joke';
+    if (has('eat', 'food', 'snack', 'hungry', 'yummy')) return 'food';
+    if (has('other tribe', 'where', 'map', 'lost', 'help', 'how do i')) return 'where';
+    if (has('power', 'magic', 'fire', 'water', 'lightning', 'earth', 'flower', ' sky', 'element', 'breathe')) return 'element';
+    if (has('tribe', 'home', 'live', 'family')) return 'tribe';
+    if (has('love', 'like your', 'cool', 'awesome', 'pretty', 'beautiful', 'cute', 'amazing', 'nice', 'great', 'best')) return 'compliment';
+    if (has('thank')) return 'thanks';
+    if (has(' hi ', 'hello', ' hey', 'howdy', 'hiya', 'greetings', 'good morning')) return 'greet';
+    if (has(' yes ', ' yeah ', ' yay ', ' ok ', ' okay ', ' sure ')) return 'yes';
+    if (s.indexOf('?') > -1) return 'question';
+    return 'unknown';
+  }
+  function respond(intent, text) {
+    var n = chatWith; if (!n) return;
+    logMsg('me', text);
+    chatUsed[intent] = true;
+    var t = n.tribe, reply;
+    setTimeout(function () {
+      if (chatWith !== n) return;
+      switch (intent) {
+        case 'greet': reply = pick(['Hi hi! 😊', 'Hello, NAME! I\'m so glad you came by!', 'Hey there! What a nice day for flying!']); addHeart('greet'); break;
+        case 'name': reply = 'I\'m ' + n.name + ' of the ' + t.name + '! ' + (n.chief ? 'I\'m the chief here. ' : '') + 'And you\'re NAME. What a great name!'; addHeart('name'); break;
+        case 'how': reply = pick(['I\'m great! Thanks for asking! 😊', 'Super! Flying always makes me happy.', 'A little sleepy, but happy you\'re here!']); addHeart('how'); break;
+        case 'tribe': reply = t.tribe; addHeart('tribe'); break;
+        case 'element': reply = t.element; addHeart('element'); break;
+        case 'food': reply = t.food; addHeart('food'); break;
+        case 'compliment': reply = pick(['Aww, thank you! You\'re so kind! 💛', 'That made my scales sparkle! Thanks!', 'Hehe, you\'re making me blush!']); addHeart('compliment'); break;
+        case 'joke': reply = pick(JOKES); addHeart('joke'); break;
+        case 'thanks': reply = 'You\'re welcome! 😊'; break;
+        case 'where': reply = 'The Flower, Earth, Fire, Lightning, Sky and Water tribes live all around the Dragon Circle. Follow the colorful flags, or tap 🗺️ Fly to!'; addHeart('where'); break;
+        case 'yes': reply = pick(['Yay! 😄', 'Awesome!', 'Hooray!']); break;
+        case 'question': reply = pick(['Good question! I\'ll have to think about that one. 🤔', 'Hmm, I\'m not sure! Maybe Chief ' + t.names[0].replace('Chief ', '') + ' knows.', 'Ooh, I wonder that too!']); break;
+        case 'askFriend':
+          if (isFriend(n)) reply = 'We already are friends, silly! 💛';
+          else if (hearts(n) >= 3) { reply = 'Yes! I\'d love to be your friend, NAME! 💛'; theySay(fillName(reply)); becomeFriends(); renderOptions(); return; }
+          else reply = 'Hmm, let\'s chat a little more first! I like getting to know dragons before we\'re friends.';
+          break;
+        case 'fly':
+          if (!isFriend(n)) reply = 'Let\'s get to know each other first, then we can fly together!';
+          else if (isFollowing(n)) reply = 'I\'m already flying with you! Wheee!';
+          else if (state.following.length >= 3) reply = 'You already have 3 friends flying with you! Send one home first.';
+          else { state.following.push(n.id); save(); reply = 'Let\'s go! I\'ll fly right behind you! 🐉'; logMsg('note', '🐉 ' + n.name + ' is flying with you!'); hud(); }
+          break;
+        case 'stay':
+          if (isFollowing(n)) { state.following.splice(state.following.indexOf(n.id), 1); save(); hud(); reply = 'Okay! I\'ll fly back home. See you soon! 👋'; } else reply = 'I\'m already home! 😊';
+          break;
+        case 'bye': theySay(fillName(pick(['Bye NAME! Come back soon! 👋', 'See you later, NAME!', 'Fly safe, NAME! 💨']))); setTimeout(closeChat, 900); return;
+        default: reply = pick(UNKNOWN);
+      }
+      theySay(fillName(reply));
+      if (!isFriend(n) && hearts(n) >= 4 && !askedFriend && intent !== 'askFriend') {
+        askedFriend = true;
+        setTimeout(function () { if (chatWith !== n || isFriend(n)) return; theySay(fillName('NAME, I really like talking with you! Do you want to be friends? 💛')); showYesNo(); }, 900);
+      } else renderOptions();
+    }, 350);
+  }
+  $('dc-say').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('dc-sayinput').value.replace(/\s+/g, ' ').trim(); if (!v || !chatWith) return;
+    $('dc-sayinput').value = ''; respond(intentOf(v), v);
+  });
+  $('dc-bye').addEventListener('click', function () { if (chatWith) { logMsg('me', 'Bye! 👋'); theySay(fillName('Bye NAME! 👋')); setTimeout(closeChat, 500); } });
+
+  /* ---------- Talking prompt ---------- */
+  var nearNPC = null;
+  function updatePrompt() {
+    nearNPC = null; var best = 14;
+    if (!chatWith) npcs.forEach(function (n) { if (isFollowing(n)) return; var d = n.pos.distanceTo(player.pos); if (d < best) { best = d; nearNPC = n; } });
+    var p = $('dc-prompt');
+    if (nearNPC && started && !anyModal()) { p.hidden = false; p.textContent = '💬 Press E to talk to ' + nearNPC.tribe.emoji + ' ' + nearNPC.name; }
+    else p.hidden = true;
+  }
+  $('dc-prompt').addEventListener('click', function () { if (nearNPC) openChat(nearNPC); });
+  $('dc-talk-touch').addEventListener('click', function () { if (nearNPC) openChat(nearNPC); });
+
+  /* ---------- Ambient chatter ---------- */
+  var nextChatter = 8;
+  function chatter(t) {
+    if (t < nextChatter || chatWith || !started) return;
+    nextChatter = t + rand(9, 16);
+    var near = npcs.filter(function (n) { return n.pos.distanceTo(player.pos) < 60; });
+    if (!near.length) return;
+    var n = pick(near), line;
+    if (isFollowing(n)) line = pick(['This is so much fun, NAME! 💨', 'Wheee! Look how high we are!', 'Let\'s visit another tribe!', 'You\'re a great flyer, NAME!']);
+    else if (isFriend(n)) line = pick(['Hi friend! 💛', 'NAME! Come say hi!', 'Wanna fly together? Come talk to me!']);
+    else if (Math.random() < 0.35) line = pick(['Hey you! Come say hello!', 'Hi there, new dragon!', 'Ooh, who\'s that flying by?']);
+    else line = pick(n.tribe.chat);
+    line = fillName(line); say(n, line); news(n.tribe.emoji + ' ' + n.name + ': ' + line);
+  }
+
+  /* ---------- Where am I ---------- */
+  var lastWhere = '';
+  function whereKey(x, z) {
+    if (Math.hypot(x, z) < 80) return 'circle';
+    var w = weights(x, z), b = 0; for (var i = 1; i < 6; i++) if (w[i] > w[b]) b = i; return TRIBES[b].key;
+  }
+  function checkWhere() {
+    var k = whereKey(player.pos.x, player.pos.z);
+    if (k === lastWhere) return; lastWhere = k;
+    if (k === 'circle') { $('dc-where').textContent = '📍 Dragon Circle'; return; }
+    var t = TRIBE[k]; $('dc-where').textContent = '📍 ' + t.name + ' lands';
+    if (!state.visited[k]) {
+      state.visited[k] = true; save();
+      news(t.emoji + ' ' + t.names[0] + ': ' + fillName('Welcome to the ' + t.name + ' lands, NAME! Come find me by our flag!'), '#ffc94a');
+    }
+  }
+
+  /* ---------- Powers ---------- */
+  var cooldown = {}, effects = [];
+  function drawPowerBar() {
+    var bar = $('dc-powerbar'); bar.innerHTML = '';
+    for (var i = 0; i < MAX_POWERS; i++) {
+      var k = state.equipped[i], b = document.createElement('button'); b.type = 'button'; b.className = 'dc-pw' + (k ? '' : ' empty');
+      b.innerHTML = '<small>' + (i + 1) + '</small><span></span><i></i>';
+      b.querySelector('span').textContent = k ? POWERS[k].emoji : '🔒';
+      b.title = k ? POWERS[k].name : 'Make friends to learn powers';
+      (function (idx) { b.addEventListener('click', function () { usePower(idx); }); })(i);
+      bar.appendChild(b);
+    }
+  }
+  function usePower(i) {
+    var k = state.equipped[i]; if (!k || !started || anyModal()) { if (!k && started) news('🔒 Make a friend in a tribe to learn its power!'); return; }
+    var now = clock.elapsedTime; if ((cooldown[k] || 0) > now) return;
+    cooldown[k] = now + POWERS[k].cd;
+    FX[k]();
+    var near = npcs.filter(function (n) { return n !== chatWith && n.pos.distanceTo(player.pos) < 45; });
+    if (near.length && Math.random() < 0.8) { var n = pick(near), l = fillName(pick(['Wow, NAME! That was amazing!', 'Whoa! Do it again!', 'So cool! ✨', 'Ooh, ' + POWERS[k].name + '! Nice one!'])); setTimeout(function () { say(n, l); }, 600); }
+  }
+  function fwd() { return new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); }
+  function headPos() { var f = fwd(); return player.pos.clone().add(f.clone().multiplyScalar(3)).add(new THREE.Vector3(0, 1.3, 0)); }
+  function addFx(obj, life, update) { scene.add(obj); effects.push({ obj: obj, t: 0, life: life, update: update }); }
+  var FX = {
+    fire: function () {
+      for (var i = 0; i < 26; i++) (function (i) {
+        var m = new THREE.Mesh(SPH, basic(pick([0xff7a2a, 0xffb02a, 0xffe14a]), { transparent: true }));
+        var start = headPos(), dir = fwd().add(new THREE.Vector3(rand(-0.15, 0.15), rand(-0.12, 0.08), rand(-0.15, 0.15))).normalize();
+        m.position.copy(start); m.scale.setScalar(0.4);
+        addFx(m, 0.9, function (e, dt) { var d = e.t / e.life; if (e.t < i * 0.02) { e.obj.visible = false; return; } e.obj.visible = true; e.obj.position.addScaledVector(dir, dt * 34); e.obj.scale.setScalar(0.4 + d * 2.2); e.obj.material.opacity = 1 - d; });
+      })(i);
+    },
+    lightning: function () {
+      var start = headPos(), end = start.clone().add(fwd().multiplyScalar(60)); end.y = Math.max(groundAt(end.x, end.z, end.y), end.y - 6);
+      var pts = [], seg = 12;
+      for (var i = 0; i <= seg; i++) { var p = start.clone().lerp(end, i / seg); if (i && i < seg) p.add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5))); pts.push(p); }
+      var g = new THREE.Group();
+      for (i = 0; i < seg; i++) {
+        var a = pts[i], b = pts[i + 1], len = a.distanceTo(b), c = new THREE.Mesh(CYL, basic(i % 2 ? 0xfff6a0 : 0xffffff, { transparent: true }));
+        c.position.copy(a).lerp(b, 0.5); c.scale.set(0.4, len, 0.4); c.lookAt(b); c.rotateX(Math.PI / 2); g.add(c);
+      }
+      var flash = new THREE.Mesh(SPH, basic(0xfff6a0, { transparent: true, opacity: 0.8 })); flash.position.copy(end); g.add(flash);
+      addFx(g, 0.5, function (e) { var d = e.t / e.life; g.children.forEach(function (c) { c.material.opacity = 1 - d; }); flash.scale.setScalar(1 + d * 8); });
+      flashSky(0.5);
+    },
+    water: function () {
+      var f = fwd(), side = new THREE.Vector3(f.z, 0, -f.x), g = new THREE.Group();
+      for (var i = -6; i <= 6; i++) {
+        var w = new THREE.Mesh(SPH, new THREE.MeshLambertMaterial({ color: i % 2 ? 0x4fb8e8 : 0x7fd3f5, transparent: true, opacity: 0.85 }));
+        w.position.copy(side.clone().multiplyScalar(i * 2.4)); w.scale.set(2.2, 4.5, 2.6); g.add(w);
+        var foam = new THREE.Mesh(SPH, basic(0xffffff, { transparent: true, opacity: 0.9 })); foam.position.copy(w.position).add(new THREE.Vector3(0, 4.2, 0)).addScaledVector(f, 0.8); foam.scale.set(1.6, 0.8, 1.6); g.add(foam);
+      }
+      var p0 = player.pos.clone().addScaledVector(f, 8); g.position.set(p0.x, groundAt(p0.x, p0.z, 0), p0.z); g.lookAt(g.position.clone().add(f));
+      addFx(g, 2.6, function (e, dt) {
+        var d = e.t / e.life; g.position.addScaledVector(f, dt * 26);
+        g.position.y = groundAt(g.position.x, g.position.z, 0); g.scale.set(1 + d, Math.sin(Math.min(1, d * 3) * Math.PI / 2) * (1.6 - d), 1);
+        g.children.forEach(function (c) { c.material.opacity = 0.9 * (1 - d * d); });
+      });
+    },
+    flower: function () {
+      var c = player.pos.clone();
+      for (var i = 0; i < 40; i++) (function () {
+        var m = new THREE.Mesh(SPH, basic(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff, 0xff9a6b]), { transparent: true })), a0 = rand(0, 6.28), r0 = rand(2, 6), h0 = rand(-1, 3), sp = rand(2, 4);
+        m.scale.set(0.35, 0.12, 0.35);
+        addFx(m, 2.2, function (e) { var a = a0 + e.t * sp, r = r0 + e.t * 6; e.obj.position.set(c.x + Math.cos(a) * r, c.y + h0 + e.t * 3, c.z + Math.sin(a) * r); e.obj.rotation.set(e.t * 5, a, 0); e.obj.material.opacity = 1 - e.t / e.life; });
+      })();
+      for (i = 0; i < 18; i++) (function () {
+        var a = rand(0, 6.28), r = rand(4, 16), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = groundAt(x, z, 999), g = new THREE.Group();
+        mesh(CYL, mat(0x4f9a3c), 0, 0.8, 0, 0.1, 1.6, 0.1, g); mesh(SPH, mat(pick([0xff7eb6, 0xffd34d, 0xc39bff, 0xffffff])), 0, 1.8, 0, 0.6, 0.35, 0.6, g); mesh(SPH, mat(0xffe27a), 0, 1.95, 0, 0.22, 0.2, 0.22, g);
+        g.position.set(x, y, z); g.scale.setScalar(0.01);
+        addFx(g, 8, function (e) { var s = e.t < 0.6 ? e.t / 0.6 : e.t > 7 ? (8 - e.t) : 1; e.obj.scale.setScalar(Math.max(0.01, s * 1.4)); });
+      })();
+    },
+    earth: function () {
+      var f = fwd();
+      for (var i = 0; i < 7; i++) (function (i) {
+        var side = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar((i - 3) * 3.2), p = player.pos.clone().addScaledVector(f, 14).add(side), y = groundAt(p.x, p.z, -99);
+        var r = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), mat(pick([0x9e9080, 0x8a7a6a, 0xb0a090]))); r.scale.set(2, rand(4, 7), 2); r.rotation.set(rand(-0.2, 0.2), rand(0, 3), rand(-0.2, 0.2));
+        var hgt = r.scale.y;
+        addFx(r, 5, function (e) { var up = e.t < 0.4 ? e.t / 0.4 : e.t > 4.3 ? Math.max(0, (5 - e.t) / 0.7) : 1; e.obj.position.set(p.x, y - hgt + up * hgt * 1.4, p.z); });
+        for (var k = 0; k < 4; k++) (function () { var d = new THREE.Mesh(SPH, mat(0xb8a890, { transparent: true })), v = new THREE.Vector3(rand(-3, 3), rand(5, 9), rand(-3, 3)); d.scale.setScalar(0.3); addFx(d, 1, function (e, dt) { v.y -= dt * 18; e.obj.position.set(p.x + v.x * e.t, y + v.y * e.t + 1, p.z + v.z * e.t); e.obj.material.opacity = 1 - e.t; }); })();
+      })(i);
+      shake = 0.5;
+    },
+    sky: function () {
+      player.boostUntil = clock.elapsedTime + 3;
+      var g = new THREE.Group();
+      for (var i = 0; i < 4; i++) { var t = new THREE.Mesh(new THREE.TorusGeometry(2 + i * 0.9, 0.18, 6, 20), basic(0xffffff, { transparent: true, opacity: 0.7 })); t.rotation.x = Math.PI / 2; t.position.y = i * 1.4 - 2; g.add(t); }
+      addFx(g, 3, function (e) { g.position.copy(player.pos); g.rotation.y = e.t * 12; g.children.forEach(function (c) { c.material.opacity = 0.7 * (1 - e.t / e.life); }); });
+      news('🌪️ Whoosh! Super speed!');
+    }
+  };
+  var shake = 0, skyFlash = 0;
+  function flashSky(a) { skyFlash = Math.max(skyFlash, a); }
+  function updateEffects(dt) {
+    for (var i = effects.length - 1; i >= 0; i--) {
+      var e = effects[i]; e.t += dt; e.update(e, dt);
+      if (e.t >= e.life) { scene.remove(e.obj); effects.splice(i, 1); }
+    }
+    var bar = $('dc-powerbar').children, now = clock.elapsedTime;
+    for (var k = 0; k < bar.length; k++) { var key = state.equipped[k], left = key ? Math.max(0, (cooldown[key] || 0) - now) / POWERS[key].cd : 0; bar[k].querySelector('i').style.height = (left * 100) + '%'; }
+  }
+
+  /* ---------- Storm lightning (Lightning lands) ---------- */
+  var nextStorm = 3;
+  function storms(t) {
+    if (t < nextStorm) return; nextStorm = t + rand(3, 7);
+    var s = pick(STORMS), x = s.position.x + rand(-6, 6), z = s.position.z + rand(-6, 6), top = s.position.y - 2, bot = heightAt(x, z);
+    var g = new THREE.Group(), prev = new THREE.Vector3(x, top, z);
+    for (var i = 1; i <= 8; i++) {
+      var p = new THREE.Vector3(x + rand(-3, 3), lerp(top, bot, i / 8), z + rand(-3, 3)); if (i === 8) p.set(x, bot, z);
+      var c = new THREE.Mesh(CYL, basic(0xfff6a0, { transparent: true })); c.position.copy(prev).lerp(p, 0.5); c.scale.set(0.35, prev.distanceTo(p), 0.35); c.lookAt(p); c.rotateX(Math.PI / 2); g.add(c); prev = p;
+    }
+    addFx(g, 0.35, function (e) { g.children.forEach(function (c) { c.material.opacity = 1 - e.t / e.life; }); });
+    if (whereKey(player.pos.x, player.pos.z) === 'lightning') flashSky(0.35);
+  }
+
+  /* ---------- Input ---------- */
+  var keys = {};
+  var KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'rise', ShiftLeft: 'sink', ShiftRight: 'sink', KeyC: 'sink' };
+  function typing(e) { var t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'); }
+  addEventListener('keydown', function (e) {
+    if (typing(e)) { if (e.key === 'Escape') closeChat(); return; }
+    if (e.key === 'Escape') { closeModals(); return; }
+    if (!started) return;
+    if (chatWith) return;
+    if (e.code === 'KeyE' && nearNPC && !anyModal()) { e.preventDefault(); openChat(nearNPC); return; }
+    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { usePower(+e.code.slice(5) - 1); return; }
+    var k = KEYMAP[e.code]; if (k && !anyModal()) { keys[k] = true; e.preventDefault(); }
+  });
+  addEventListener('keyup', function (e) { var k = KEYMAP[e.code]; if (k) keys[k] = false; });
+  addEventListener('blur', function () { keys = {}; });
+  document.querySelectorAll('.dc-tb[data-k]').forEach(function (b) {
+    var k = b.getAttribute('data-k');
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); keys[k] = true; });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { keys[k] = false; }); });
+  });
+
+  /* ---------- Player movement ---------- */
+  function movePlayer(dt) {
+    if (anyModal() || !started) { keys = {}; }
+    var boost = clock.elapsedTime < player.boostUntil, maxSp = boost ? 70 : 36;
+    if (keys.up) player.speed = Math.min(maxSp, player.speed + dt * (boost ? 60 : 22));
+    else if (keys.down) player.speed = Math.max(-6, player.speed - dt * 30);
+    else player.speed = boost ? Math.min(maxSp, player.speed + dt * 40) : player.speed * Math.pow(0.55, dt);
+    var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    player.yaw += turn * dt * 1.9;
+    var vy = (keys.rise ? 1 : 0) - (keys.sink ? 1 : 0);
+    player.vy = lerp(player.vy, vy * 16, clamp(dt * 4, 0, 1));
+    var f = fwd();
+    player.pos.addScaledVector(f, player.speed * dt);
+    player.pos.y += player.vy * dt;
+    var g = groundAt(player.pos.x, player.pos.z, player.pos.y) + 1.15;
+    if (player.pos.y < g) { player.pos.y = g; if (player.vy < 0) player.vy = 0; }
+    player.pos.y = Math.min(player.pos.y, 170);
+    var r0 = Math.hypot(player.pos.x, player.pos.z);
+    if (r0 > 440) { player.pos.x *= 440 / r0; player.pos.z *= 440 / r0; if (!edgeWarned) { edgeWarned = true; news('🏔️ The mountains are the edge of Dragon City. Turn around!'); setTimeout(function () { edgeWarned = false; }, 6000); } }
+    player.flying = player.pos.y > g + 0.4 || Math.abs(player.speed) > 4 || keys.rise;
+    player.bank = lerp(player.bank, turn * Math.min(1, Math.abs(player.speed) / 20) * 0.5, clamp(dt * 4, 0, 1));
+    player.pitch = lerp(player.pitch, -player.vy * 0.025, clamp(dt * 4, 0, 1));
+    var o = player.obj; o.position.copy(player.pos); o.rotation.set(0, player.yaw, 0);
+    o.userData.body.rotation.z = -player.bank; o.userData.body.rotation.x = player.flying ? player.pitch : 0;
+    animDragon(o, dt, player.flying ? (keys.up || keys.rise ? 11 : 6) : 3, player.flying);
+  }
+  var edgeWarned = false;
+
+  /* ---------- Camera ---------- */
+  var camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), first = true;
+  function updateCamera(dt) {
+    var back = 13 + Math.max(0, player.speed) * 0.08;
+    var want = new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * back, player.pos.y + 4.8, player.pos.z - Math.cos(player.yaw) * back);
+    var gmin = groundAt(want.x, want.z, want.y) + 2; if (want.y < gmin) want.y = gmin;
+    if (chatWith) { var n = chatWith.pos, mid = player.pos.clone().lerp(n, 0.5), side = new THREE.Vector3(n.z - player.pos.z, 0, -(n.x - player.pos.x)).normalize(); want.copy(mid).addScaledVector(side, 10).add(new THREE.Vector3(0, 4, 0)); }
+    if (first) { camPos.copy(want); first = false; }
+    camPos.lerp(want, clamp(dt * 3.5, 0, 1));
+    var look = chatWith ? player.pos.clone().lerp(chatWith.pos, 0.5).add(new THREE.Vector3(0, 1.5, 0)) : player.pos.clone().addScaledVector(fwd(), 6).add(new THREE.Vector3(0, 1.5, 0));
+    camLook.lerp(look, clamp(dt * 5, 0, 1));
+    camera.position.copy(camPos);
+    if (shake > 0) { shake -= dt; camera.position.x += rand(-0.4, 0.4); camera.position.y += rand(-0.4, 0.4); }
+    camera.lookAt(camLook);
+  }
+
+  /* ---------- Modals ---------- */
+  var MODALS = ['dc-start', 'dc-chat', 'dc-friends', 'dc-powers', 'dc-travel'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { if (chatWith) closeChat(); MODALS.forEach(function (m) { if (m !== 'dc-start' || started) $(m).hidden = true; }); keys = {}; }
+
+  function renderFriends() {
+    var list = $('dc-friendlist'); list.innerHTML = '';
+    $('dc-friends-sub').textContent = state.friends.length ? 'You have ' + state.friends.length + ' dragon ' + (state.friends.length === 1 ? 'friend' : 'friends') + '. Up to 3 can fly with you.' : 'No friends yet! Fly to a tribe, talk to the dragons and be kind. 💛';
+    state.friends.forEach(function (id) {
+      var n = npcById(id); if (!n) return;
+      var row = document.createElement('div'); row.className = 'dc-friend';
+      row.innerHTML = '<span class="dc-avatar"></span><div><b></b><small></small></div>';
+      row.querySelector('.dc-avatar').textContent = n.tribe.emoji; row.querySelector('.dc-avatar').style.background = n.tribe.bg;
+      row.querySelector('b').textContent = n.name; row.querySelector('small').textContent = n.tribe.name + (isFollowing(n) ? ' · 🐉 Flying with you' : '');
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn';
+      if (isFollowing(n)) { b.textContent = '🏠 Send home'; b.onclick = function () { state.following.splice(state.following.indexOf(id), 1); save(); hud(); renderFriends(); }; }
+      else { b.textContent = '🐉 Fly with me'; b.disabled = state.following.length >= 3; b.onclick = function () { state.following.push(id); n.pos.copy(player.pos).add(new THREE.Vector3(0, 3, -6)); save(); hud(); renderFriends(); news('🐉 ' + n.name + ' is flying with you!'); }; }
+      row.appendChild(b);
+      var tb = document.createElement('button'); tb.type = 'button'; tb.className = 'dc-btn'; tb.textContent = '💬';
+      tb.title = 'Talk'; tb.disabled = n.pos.distanceTo(player.pos) > 40; tb.onclick = function () { closeModals(); openChat(n); };
+      row.appendChild(tb); list.appendChild(row);
+    });
+  }
+  $('dc-friends-btn').addEventListener('click', function () { if (!started) return; closeModals(); renderFriends(); $('dc-friends').hidden = false; });
+  $('dc-friends-close').addEventListener('click', closeModals);
+
+  function renderPowers() {
+    var list = $('dc-powerlist'); list.innerHTML = '';
+    TRIBES.forEach(function (t) {
+      var k = t.key, P = POWERS[k], have = state.learned.indexOf(k) > -1, on = state.equipped.indexOf(k) > -1;
+      var row = document.createElement('div'); row.className = 'dc-power' + (have ? '' : ' locked');
+      row.innerHTML = '<span class="dc-picon"></span><div><b></b><small></small></div>';
+      row.querySelector('.dc-picon').textContent = have ? P.emoji : '🔒';
+      row.querySelector('b').textContent = P.name;
+      row.querySelector('small').textContent = have ? P.desc : 'Make a friend in the ' + t.name + ' to learn this.';
+      if (have) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn' + (on ? ' on' : '');
+        b.textContent = on ? '✔ Carrying (' + (state.equipped.indexOf(k) + 1) + ')' : 'Carry';
+        b.disabled = !on && state.equipped.length >= MAX_POWERS;
+        b.onclick = function () { if (on) state.equipped.splice(state.equipped.indexOf(k), 1); else state.equipped.push(k); save(); drawPowerBar(); renderPowers(); };
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    });
+  }
+  $('dc-powers-btn').addEventListener('click', function () { if (!started) return; closeModals(); renderPowers(); $('dc-powers').hidden = false; });
+  $('dc-powers-close').addEventListener('click', closeModals);
+
+  var PLACES = [{ label: '✨ Dragon Circle', x: 0, z: 22, yaw: Math.PI }].concat(TRIBES.map(function (t) { var a = t.angle; return { label: t.emoji + ' ' + t.name, x: t.home.x - Math.cos(a) * 30, z: t.home.z - Math.sin(a) * 30, yaw: Math.atan2(Math.cos(a), Math.sin(a)), sky: t.key === 'sky' }; }));
+  function travelTo(p) {
+    player.pos.set(p.x, Math.max(groundAt(p.x, p.z, 999) + 12, p.sky ? 82 : 0), p.z); player.yaw = p.yaw; player.speed = 0; first = true;
+    state.following.forEach(function (id, i) { var n = npcById(id); if (n) n.pos.copy(player.pos).add(new THREE.Vector3(0, 2, -6 - i * 4)); });
+    closeModals();
+  }
+  $('dc-travel-btn').addEventListener('click', function () {
+    if (!started) return; closeModals(); var box = $('dc-travellist'); box.innerHTML = '';
+    PLACES.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn'; b.textContent = p.label; b.onclick = function () { travelTo(p); }; box.appendChild(b); });
+    $('dc-travel').hidden = false;
+  });
+  $('dc-travel-close').addEventListener('click', closeModals);
+
+  /* ---------- Start / customize ---------- */
+  var started = false, draft = null;
+  function renderStart() {
+    var sw = $('dc-colors'); sw.innerHTML = '';
+    COLORS.forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-sw' + (c === draft.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'color ' + c); b.onclick = function () { draft.color = c; renderStart(); }; sw.appendChild(b); });
+    var tr = $('dc-tribes'); tr.innerHTML = '';
+    TRIBES.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn' + (t.key === draft.tribe ? ' on' : ''); b.textContent = t.emoji + ' ' + t.name.replace(' Tribe', ''); b.onclick = function () { draft.tribe = t.key; renderStart(); }; tr.appendChild(b); });
+  }
+  function openStart(edit) {
+    draft = { name: state.name, color: state.color, tribe: state.tribe };
+    $('dc-name').value = draft.name; $('dc-start-err').textContent = '';
+    $('dc-start-title').textContent = edit ? '🎨 My dragon' : state.name ? '🐉 Welcome back, ' + state.name + '!' : '🐉 Make your dragon';
+    $('dc-start-sub').textContent = edit ? 'Change your name, color or home tribe.' : state.name ? 'Your friends missed you! Change anything you like, then fly.' : 'Pick a name, a color and the tribe you hatched in.';
+    $('dc-go').textContent = edit ? '✔ Save' : state.name ? '✨ Keep flying!' : '✨ Start flying!';
+    $('dc-start-close').hidden = !edit;
+    renderStart(); $('dc-start').hidden = false;
+  }
+  $('dc-go').addEventListener('click', function () {
+    var nm = $('dc-name').value.replace(/\s+/g, ' ').trim();
+    if (!nm) { $('dc-start-err').textContent = 'Please give your dragon a name!'; return; }
+    var isNew = !state.name;
+    var tribeChanged = state.tribe !== draft.tribe;
+    state.name = nm.slice(0, 12); state.color = draft.color; state.tribe = draft.tribe;
+    if (isNew) TRIBE[state.tribe].names.forEach(function (x, i) { state.hearts[state.tribe + i] = Math.max(state.hearts[state.tribe + i] || 0, 1); });
+    save(); buildPlayer(); $('dc-start').hidden = true; drawPowerBar(); hud();
+    if (!started) {
+      started = true;
+      news(isNew ? '🐉 Welcome to Dragon City, ' + state.name + '! Hold W or ⬆️ to fly. Visit the tribes and make friends!' : '🐉 Welcome back, ' + state.name + '!', '#b79bff');
+      if (isNew) setTimeout(function () { news('💡 Tip: fly close to a dragon and press E (or tap 💬) to talk.'); }, 5000);
+    } else if (tribeChanged) news('🏡 You\'re now part of the ' + TRIBE[state.tribe].name + '!');
+  });
+  $('dc-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('dc-go').click(); });
+  $('dc-custom-btn').addEventListener('click', function () { if (!started) return; closeModals(); openStart(true); });
+  $('dc-start-close').addEventListener('click', function () { $('dc-start').hidden = true; });
+
+  function hud() { $('dc-fcount').textContent = state ? state.friends.length : 0; }
+
+  /* ---------- Full screen ---------- */
+  $('dc-fs-btn').addEventListener('click', function () {
+    var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl || game.classList.contains('dc-fake-fs')) {
+      if (fsEl) (document.exitFullscreen || document.webkitExitFullscreen).call(document); game.classList.remove('dc-fake-fs');
+    } else {
+      var req = game.requestFullscreen || game.webkitRequestFullscreen;
+      if (req) { try { var r = req.call(game); if (r && r.catch) r.catch(function () { game.classList.add('dc-fake-fs'); }); } catch (e) { game.classList.add('dc-fake-fs'); } }
+      else game.classList.add('dc-fake-fs');
+    }
+  });
+
+  /* ---------- Main loop ---------- */
+  var clock = new THREE.Clock();
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+    resize();
+    if (player.obj) movePlayer(dt);
+    npcs.forEach(function (n) { updateNPC(n, dt, t); });
+    if (started) { checkWhere(); chatter(t); }
+    storms(t); updatePrompt(); updateEffects(dt);
+    FLAGS.forEach(function (f, i) { f.rotation.y = Math.sin(t * 2 + i) * 0.25; });
+    SPINNERS.forEach(function (s) { s.rotation.y += dt * 0.6; s.position.y = 12 + Math.sin(t) * 0.8; });
+    CLOUDS.forEach(function (c, i) { c.position.x += Math.sin(i) * dt * 0.8; });
+    LAVA.forEach(function (l, i) { l.material.color.setHSL(0.06 + Math.sin(t * 2 + i) * 0.02, 1, 0.55); });
+    SMOKE.forEach(function (s, i) { s.position.y = 76 + ((t * 3 + i * 6) % 36); s.material.opacity = 0.6 * (1 - ((t * 3 + i * 6) % 36) / 36); });
+    CRYSTALS.forEach(function (c, i) { if (i % 3 === 0) c.material.emissive.setHSL(0.72, 0.6, 0.12 + Math.sin(t * 2 + i) * 0.08); });
+    skyFlash = Math.max(0, skyFlash - dt * 1.8);
+    var stormy = whereKey(player.pos.x, player.pos.z) === 'lightning' ? 1 : 0;
+    stormT = lerp(stormT, stormy, clamp(dt, 0, 1));
+    scene.background.setRGB(lerp(0.62, 0.42, stormT) + skyFlash, lerp(0.83, 0.42, stormT) + skyFlash, lerp(1, 0.58, stormT) + skyFlash);
+    scene.fog.color.copy(scene.background);
+    hemi.intensity = 0.62 - stormT * 0.12 + skyFlash;
+    if (player.obj) updateCamera(dt);
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+  var stormT = 0;
+
+  fill(state);
+  buildScenery();
+  buildNPCs();
+  buildPlayer(); hud(); drawPowerBar();
+  openStart(false);
+  window.__dc = { player: player, npcs: npcs, openChat: openChat, respond: respond, intentOf: intentOf, usePower: usePower, getState: function () { return state; }, travelTo: travelTo, PLACES: PLACES, camera: camera, renderer: renderer, scene: scene };
+  requestAnimationFrame(loop);
+})();
+</script>
+{% endraw %}
