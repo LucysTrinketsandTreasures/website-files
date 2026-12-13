@@ -14,6 +14,7 @@ permalink: /games/dragon-city/
     <div class="dc-hud">
       <span class="dc-chip" id="dc-where">📍 Dragon Circle</span>
       <span class="dc-chip">💛 <span id="dc-fcount">0</span> friends</span>
+      <button class="dc-hbtn" id="dc-save-btn" type="button">💾 <span id="dc-save-label">Save</span></button>
       <button class="dc-hbtn" id="dc-land-btn" type="button">🛬 Land</button>
       <button class="dc-hbtn" id="dc-friends-btn" type="button">🐉 <span class="dc-hide-sm">Friends</span></button>
       <button class="dc-hbtn" id="dc-powers-btn" type="button">✨ <span class="dc-hide-sm">Powers</span></button>
@@ -268,7 +269,11 @@ permalink: /games/dragon-city/
   function fresh() { return { name: '', color: COLORS[6], tribe: 'sky', hearts: {}, friends: [], following: [], learned: [], equipped: [], visited: {} }; }
   if (!state || typeof state !== 'object') state = fresh();
   function fill(s) { var f = fresh(); for (var k in f) if (s[k] == null) s[k] = f[k]; return s; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function save() {
+    // also remember where you are, so you start in the same spot next time
+    if (started && player && player.obj) state.pos = { x: +player.pos.x.toFixed(1), y: +player.pos.y.toFixed(1), z: +player.pos.z.toFixed(1), yaw: +player.yaw.toFixed(2) };
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+  }
 
   /* ---------- Three.js setup ---------- */
   var canvas = $('dc-canvas'), game = $('dc-game');
@@ -1309,6 +1314,7 @@ permalink: /games/dragon-city/
     if (isNew) TRIBE[state.tribe].names.forEach(function (x, i) { state.hearts[state.tribe + i] = Math.max(state.hearts[state.tribe + i] || 0, 1); });
     save(); buildPlayer(); $('dc-start').hidden = true; drawPowerBar(); hud();
     if (!started) {
+      if (!isNew && state.pos) { player.pos.set(state.pos.x, state.pos.y, state.pos.z); player.yaw = state.pos.yaw; first = true; }
       started = true;
       news(isNew ? '🐉 Welcome to Dragon City, ' + state.name + '! Hold W or ⬆️ to fly. Visit the tribes and make friends!' : '🐉 Welcome back, ' + state.name + '!', '#b79bff');
       if (isNew) setTimeout(function () { news('💡 Tip: fly close to a dragon and press E (or tap 💬) to talk. Press F (or 🛬) to land and walk.'); }, 5000);
@@ -1318,6 +1324,13 @@ permalink: /games/dragon-city/
   $('dc-custom-btn').addEventListener('click', function () { if (!started) return; closeModals(); openStart(true); });
   $('dc-start-close').addEventListener('click', function () { $('dc-start').hidden = true; });
 
+  $('dc-save-btn').addEventListener('click', function () {
+    if (!started) return;
+    var ok = save(), lab = $('dc-save-label');
+    news(ok ? '💾 Game saved! Your dragon, friends, powers and spot in the world are all saved.' : '😕 Saving didn\'t work in this browser.');
+    lab.textContent = ok ? 'Saved ✓' : 'Save'; setTimeout(function () { lab.textContent = 'Save'; }, 2000); this.blur();
+  });
+  setInterval(function () { if (started) save(); }, 30000);
   function hud() { $('dc-fcount').textContent = state ? state.friends.length : 0; }
 
   /* ---------- Full screen ---------- */
