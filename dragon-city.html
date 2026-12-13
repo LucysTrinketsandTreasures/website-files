@@ -14,13 +14,14 @@ permalink: /games/dragon-city/
     <div class="dc-hud">
       <span class="dc-chip" id="dc-where">📍 Dragon Circle</span>
       <span class="dc-chip">💛 <span id="dc-fcount">0</span> friends</span>
+      <button class="dc-hbtn" id="dc-land-btn" type="button">🛬 Land</button>
       <button class="dc-hbtn" id="dc-friends-btn" type="button">🐉 <span class="dc-hide-sm">Friends</span></button>
       <button class="dc-hbtn" id="dc-powers-btn" type="button">✨ <span class="dc-hide-sm">Powers</span></button>
       <button class="dc-hbtn" id="dc-travel-btn" type="button">🗺️ <span class="dc-hide-sm">Fly to</span></button>
       <button class="dc-hbtn" id="dc-custom-btn" type="button">🎨 <span class="dc-hide-sm">My dragon</span></button>
       <button class="dc-hbtn" id="dc-fs-btn" type="button">⛶ <span class="dc-hide-sm">Full screen</span></button>
     </div>
-    <div class="dc-help dc-hide-sm">Fly: <b>W</b>/<b>↑</b> · Turn: <b>A</b>/<b>D</b> · Up: <b>Space</b> · Down: <b>Shift</b> · Talk: <b>E</b> · Powers: <b>1 2 3</b></div>
+    <div class="dc-help dc-hide-sm">Fly: <b>W</b>/<b>↑</b> · Turn: <b>A</b>/<b>D</b> · Up: <b>Space</b> · Down: <b>Shift</b> · Land / fly: <b>F</b> · Talk: <b>E</b> · Powers: <b>1 2 3</b></div>
     <div class="dc-news" id="dc-news" aria-live="polite"></div>
     <div class="dc-prompt" id="dc-prompt" hidden></div>
 
@@ -36,6 +37,7 @@ permalink: /games/dragon-city/
       <div class="dc-pad2">
         <button type="button" data-k="rise" class="dc-tb">🔼</button>
         <button type="button" data-k="sink" class="dc-tb">🔽</button>
+        <button type="button" id="dc-land-touch" class="dc-tb">🛬</button>
         <button type="button" id="dc-talk-touch" class="dc-tb">💬</button>
       </div>
     </div>
@@ -685,7 +687,7 @@ permalink: /games/dragon-city/
     root.userData = { body: g, head: head, wings: wings, tail: tail, legs: legs, extra: extra, flap: rand(0, 6) };
     return root;
   }
-  function animDragon(d, dt, flapSpeed, flying) {
+  function animDragon(d, dt, flapSpeed, flying, walkSpeed) {
     var u = d.userData; u.flap += dt * flapSpeed;
     var f = Math.sin(u.flap);
     u.wings.forEach(function (w) {
@@ -694,14 +696,16 @@ permalink: /games/dragon-city/
       w.pivot.rotation.x = flying ? 0 : -0.25;
     });
     u.tail.forEach(function (t, i) { t.rotation.y = Math.sin(u.flap * 0.45 - i * 0.7) * 0.14; t.rotation.x = flying ? 0.04 : -0.05 + (i === 0 ? 0.12 : 0); });
-    u.body.position.y = flying ? -f * 0.12 : 0;
+    var stepping = !flying && walkSpeed > 0.3;
+    u.body.position.y = flying ? -f * 0.12 : stepping ? Math.abs(Math.sin(u.flap)) * 0.08 : 0;
     u.head.rotation.x = 0.12 + Math.sin(u.flap * 0.3) * 0.05;
-    u.legs.forEach(function (l, i) { l.rotation.x = flying ? (i % 2 ? 0.9 : 0.6) : 0; });
+    // legs: front-left, back-left, front-right, back-right; opposite corners step together
+    u.legs.forEach(function (l, i) { l.rotation.x = flying ? (i % 2 ? 0.9 : 0.6) : stepping ? Math.sin(u.flap + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 : 0; });
     u.extra.forEach(function (e, i) { e.scale.y = (i ? 0.45 : 0.75) * (1 + Math.sin(u.flap * 3 + i) * 0.25); });
   }
 
   /* ---------- Player ---------- */
-  var player = { obj: null, pos: new THREE.Vector3(0, 8, 20), yaw: Math.PI, speed: 0, vy: 0, bank: 0, pitch: 0, flying: true, boostUntil: 0, tag: null };
+  var player = { walking: false, landing: false, takeoff: false, obj: null, pos: new THREE.Vector3(0, 8, 20), yaw: Math.PI, speed: 0, vy: 0, bank: 0, pitch: 0, flying: true, boostUntil: 0, tag: null };
   function playerColors() {
     var c = new THREE.Color(state.color).getHex(), t = TRIBE[state.tribe];
     return { body: c, belly: lighter(c, 0.6), wing: lighter(c, 0.3), horn: t.horn === 0x3d2b2b ? 0xfff3d6 : t.horn, tribe: state.tribe, eye: 0x7ad0ff };
@@ -744,7 +748,7 @@ permalink: /games/dragon-city/
   }
   var tmpV = new THREE.Vector3();
   function updateNPC(n, dt, t) {
-    var flying = true, flap = 6;
+    var flying = true, flap = 6, walkSp = 0;
     if (chatWith === n) {
       flying = n.mode === 'fly';
       var dx = player.pos.x - n.pos.x, dz = player.pos.z - n.pos.z; n.yaw = turnTo(n.yaw, Math.atan2(dx, dz), dt * 4);
@@ -754,11 +758,11 @@ permalink: /games/dragon-city/
       var idx = state.following.indexOf(n.id), SLOTS = [[11, 3, 1], [-11, 3, 1], [0, 2, 8]], sl = SLOTS[idx] || SLOTS[0];
       var sx = Math.cos(player.yaw), sz = -Math.sin(player.yaw), fdx = Math.sin(player.yaw), fdz = Math.cos(player.yaw);
       var fx = player.pos.x - sx * sl[0] + fdx * sl[1], fz = player.pos.z - sz * sl[0] + fdz * sl[1];
-      tmpV.set(fx, Math.max(player.pos.y + sl[2], groundAt(fx, fz, player.pos.y) + 2), fz);
+      tmpV.set(fx, player.walking ? groundAt(fx, fz, player.pos.y) + 1.15 : Math.max(player.pos.y + sl[2], groundAt(fx, fz, player.pos.y) + 2), fz);
       var d = n.pos.distanceTo(tmpV);
       if (d > 120) n.pos.copy(tmpV);
       n.pos.lerp(tmpV, clamp(dt * 2.2, 0, 1));
-      n.yaw = turnTo(n.yaw, player.yaw, dt * 3); flying = true; flap = 7 + Math.min(d, 20) * 0.3;
+      n.yaw = turnTo(n.yaw, player.yaw, dt * 3); flying = !(player.walking && d < 6); flap = flying ? 7 + Math.min(d, 20) * 0.3 : 2 + Math.abs(player.speed) * 0.9; walkSp = flying ? 0 : Math.abs(player.speed);
     } else {
       n.modeUntil -= dt;
       if (n.modeUntil <= 0) {
@@ -783,7 +787,7 @@ permalink: /games/dragon-city/
     }
     n.obj.position.copy(n.pos); n.obj.rotation.y = n.yaw;
     var vis = n.pos.distanceTo(camera.position) < 330; n.obj.visible = vis;
-    if (vis) animDragon(n.obj, dt, flap, flying);
+    if (vis) animDragon(n.obj, dt, flap, flying, walkSp);
     if (n.bubble && t > n.bubbleUntil) { n.obj.remove(n.bubble); n.bubble = null; }
   }
   function turnTo(a, b, k) { var d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * clamp(k, 0, 1); }
@@ -976,6 +980,8 @@ permalink: /games/dragon-city/
   }
   $('dc-prompt').addEventListener('click', function () { if (nearNPC) openChat(nearNPC); });
   $('dc-talk-touch').addEventListener('click', function () { if (nearNPC) openChat(nearNPC); });
+  $('dc-land-btn').addEventListener('click', function () { toggleLand(); this.blur(); });
+  $('dc-land-touch').addEventListener('click', toggleLand);
 
   /* ---------- Ambient chatter ---------- */
   var nextChatter = 8;
@@ -1137,6 +1143,7 @@ permalink: /games/dragon-city/
     if (!started) return;
     if (chatWith) return;
     if (e.code === 'KeyE' && nearNPC && !anyModal()) { e.preventDefault(); openChat(nearNPC); return; }
+    if (e.code === 'KeyF' && !anyModal()) { toggleLand(); return; }
     if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { usePower(+e.code.slice(5) - 1); return; }
     var k = KEYMAP[e.code]; if (k && !anyModal()) { keys[k] = true; e.preventDefault(); }
   });
@@ -1151,36 +1158,59 @@ permalink: /games/dragon-city/
   /* ---------- Player movement ---------- */
   function movePlayer(dt) {
     if (anyModal() || !started) { keys = {}; }
-    var boost = clock.elapsedTime < player.boostUntil, maxSp = boost ? 70 : 36;
-    if (keys.up) player.speed = Math.min(maxSp, player.speed + dt * (boost ? 60 : 22));
-    else if (keys.down) player.speed = Math.max(-6, player.speed - dt * 30);
-    else player.speed = boost ? Math.min(maxSp, player.speed + dt * 40) : player.speed * Math.pow(0.55, dt);
+    var boost = clock.elapsedTime < player.boostUntil;
+    var g0 = groundAt(player.pos.x, player.pos.z, player.pos.y) + 1.15;
+    // you're walking whenever your feet are on the ground and you aren't taking off
+    var walking = player.pos.y <= g0 + 0.05 && !keys.rise && !player.takeoff;
+    if (player.landing && walking) { player.landing = false; news('🐾 You landed! Walk with W and A/D. Press Space (or F) to fly again.'); }
+    var maxSp = walking ? (boost ? 22 : 11) : (boost ? 70 : 36);
+    if (keys.up) player.speed = Math.min(maxSp, player.speed + dt * (walking ? 30 : boost ? 60 : 22));
+    else if (keys.down) player.speed = Math.max(walking ? -5 : -6, player.speed - dt * 30);
+    else player.speed = boost ? Math.min(maxSp, player.speed + dt * 40) : player.speed * Math.pow(walking ? 0.02 : 0.55, dt);
+    if (player.speed > maxSp) player.speed = lerp(player.speed, maxSp, clamp(dt * 3, 0, 1));
     var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    player.yaw += turn * dt * 1.9;
-    var vy = (keys.rise ? 1 : 0) - (keys.sink ? 1 : 0);
-    player.vy = lerp(player.vy, vy * 16, clamp(dt * 4, 0, 1));
+    player.yaw += turn * dt * (walking ? 2.4 : 1.9);
+    var vy = (keys.rise || player.takeoff ? 1 : 0) - (keys.sink || player.landing ? 1 : 0);
+    player.vy = lerp(player.vy, vy * (player.landing ? 26 : 16), clamp(dt * 4, 0, 1));
+    if (player.takeoff && player.pos.y > g0 + 5) player.takeoff = false;
     var f = fwd();
     player.pos.addScaledVector(f, player.speed * dt);
-    player.pos.y += player.vy * dt;
     var g = groundAt(player.pos.x, player.pos.z, player.pos.y) + 1.15;
-    if (player.pos.y < g) { player.pos.y = g; if (player.vy < 0) player.vy = 0; }
+    if (walking) {
+      // stick to the ground and follow hills up and down
+      if (g > player.pos.y + 2.5) { player.pos.addScaledVector(f, -player.speed * dt); player.speed = 0; g = g0; }
+      player.pos.y = g; player.vy = 0;
+    } else {
+      player.pos.y += player.vy * dt;
+      if (player.pos.y < g) { player.pos.y = g; if (player.vy < 0) player.vy = 0; }
+    }
     player.pos.y = Math.min(player.pos.y, 170);
     var r0 = Math.hypot(player.pos.x, player.pos.z);
     if (r0 > 440) { player.pos.x *= 440 / r0; player.pos.z *= 440 / r0; if (!edgeWarned) { edgeWarned = true; news('🏔️ The mountains are the edge of Dragon City. Turn around!'); setTimeout(function () { edgeWarned = false; }, 6000); } }
-    player.flying = player.pos.y > g + 0.4 || Math.abs(player.speed) > 4 || keys.rise;
-    player.bank = lerp(player.bank, turn * Math.min(1, Math.abs(player.speed) / 20) * 0.5, clamp(dt * 4, 0, 1));
-    player.pitch = lerp(player.pitch, -player.vy * 0.025, clamp(dt * 4, 0, 1));
+    player.walking = walking;
+    player.flying = !walking;
+    $('dc-land-btn').textContent = walking ? '🛫 Fly' : '🛬 Land';
+    player.bank = lerp(player.bank, walking ? 0 : turn * Math.min(1, Math.abs(player.speed) / 20) * 0.5, clamp(dt * 4, 0, 1));
+    player.pitch = lerp(player.pitch, walking ? 0 : -player.vy * 0.025, clamp(dt * 4, 0, 1));
+    // lean with the slope while walking
+    var ahead = groundAt(player.pos.x + f.x * 1.5, player.pos.z + f.z * 1.5, player.pos.y), behind = groundAt(player.pos.x - f.x * 1.5, player.pos.z - f.z * 1.5, player.pos.y);
+    var slope = walking ? clamp(Math.atan2(ahead - behind, 3), -0.45, 0.45) : 0;
     var o = player.obj; o.position.copy(player.pos); o.rotation.set(0, player.yaw, 0);
-    o.userData.body.rotation.z = -player.bank; o.userData.body.rotation.x = player.flying ? player.pitch : 0;
-    animDragon(o, dt, player.flying ? (keys.up || keys.rise ? 11 : 6) : 3, player.flying);
+    o.userData.body.rotation.z = -player.bank; o.userData.body.rotation.x = walking ? -slope : player.pitch;
+    animDragon(o, dt, walking ? 2 + Math.abs(player.speed) * 0.9 : (keys.up || keys.rise ? 11 : 6), !walking, walking ? Math.abs(player.speed) : 0);
+  }
+  function toggleLand() {
+    if (!started || anyModal()) return;
+    if (player.walking) { player.takeoff = true; player.landing = false; }
+    else { player.landing = true; player.takeoff = false; }
   }
   var edgeWarned = false;
 
   /* ---------- Camera ---------- */
   var camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), first = true;
   function updateCamera(dt) {
-    var back = 13 + Math.max(0, player.speed) * 0.08;
-    var want = new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * back, player.pos.y + 4.8, player.pos.z - Math.cos(player.yaw) * back);
+    var back = player.walking ? 10 : 13 + Math.max(0, player.speed) * 0.08;
+    var want = new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * back, player.pos.y + (player.walking ? 3.6 : 4.8), player.pos.z - Math.cos(player.yaw) * back);
     var gmin = groundAt(want.x, want.z, want.y) + 2; if (want.y < gmin) want.y = gmin;
     if (chatWith) { var n = chatWith.pos, mid = player.pos.clone().lerp(n, 0.5), side = new THREE.Vector3(n.z - player.pos.z, 0, -(n.x - player.pos.x)).normalize(); want.copy(mid).addScaledVector(side, 10).add(new THREE.Vector3(0, 4, 0)); }
     if (first) { camPos.copy(want); first = false; }
@@ -1281,7 +1311,7 @@ permalink: /games/dragon-city/
     if (!started) {
       started = true;
       news(isNew ? '🐉 Welcome to Dragon City, ' + state.name + '! Hold W or ⬆️ to fly. Visit the tribes and make friends!' : '🐉 Welcome back, ' + state.name + '!', '#b79bff');
-      if (isNew) setTimeout(function () { news('💡 Tip: fly close to a dragon and press E (or tap 💬) to talk.'); }, 5000);
+      if (isNew) setTimeout(function () { news('💡 Tip: fly close to a dragon and press E (or tap 💬) to talk. Press F (or 🛬) to land and walk.'); }, 5000);
     } else if (tribeChanged) news('🏡 You\'re now part of the ' + TRIBE[state.tribe].name + '!');
   });
   $('dc-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('dc-go').click(); });
