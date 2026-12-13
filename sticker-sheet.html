@@ -1,0 +1,144 @@
+---
+permalink: /games/sticker-sheet/
+---
+{% raw %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sticker Sheet | Trinkets & Treasures</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fdfbf6;--ink:#4a4150;--purple:#d4b8f0;--purple-d:#9c6fc9}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:0 12px 30px;background:var(--bg);color:var(--ink);font-family:'Quicksand',sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+  a.back{display:inline-block;margin:14px;color:var(--purple-d);text-decoration:none;font-weight:700}
+  h1{font-family:'Dancing Script',cursive;font-size:3rem;margin:0}
+  p.sub{margin:4px 0 14px}
+  .card{background:#fff;max-width:440px;margin:0 auto;padding:14px;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+  canvas{display:block;width:100%;aspect-ratio:360/460;border-radius:14px;touch-action:none;cursor:crosshair;box-shadow:inset 0 0 0 2px #eee}
+  .pal{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:10px 0;max-height:150px;overflow:auto;padding:4px}
+  .st{font:inherit;font-size:1.5rem;border:2px solid #f0e8f7;background:#fff;border-radius:10px;padding:2px 0;cursor:pointer;line-height:1.3}
+  .st.on{border-color:var(--purple-d);background:#f3ecfa}
+  .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .pill{font:inherit;border:2px solid var(--purple);background:#fff;color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer;font-weight:700}
+  .pill:hover:not([disabled]){background:#efe3fa}
+  .pill[disabled]{opacity:.4;cursor:not-allowed}
+  .pill.main{background:var(--purple)}
+  .sw{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #e6dcef;cursor:pointer;padding:0}
+  .status{min-height:1.5em;font-weight:700;color:var(--purple-d)}
+  .help{font-size:.9rem;opacity:.8;margin-top:6px}
+</style>
+</head>
+<body>
+<a class="back" href="../">← Back to Games</a>
+<h1>Sticker Sheet</h1>
+<p class="sub">Decorate a page with stickers, then save it as a picture!</p>
+<div class="card">
+  <canvas id="c" width="360" height="460"></canvas>
+  <div class="status" id="status" aria-live="polite">Pick a sticker below, then tap the page.</div>
+  <div class="row" id="edit">
+    <button class="pill" id="big" disabled>Bigger</button>
+    <button class="pill" id="small" disabled>Smaller</button>
+    <button class="pill" id="rot" disabled>Rotate</button>
+    <button class="pill" id="front" disabled>To front</button>
+    <button class="pill" id="del" disabled>Remove</button>
+  </div>
+  <div class="pal" id="pal"></div>
+  <div class="row" id="bgs"></div>
+  <div class="row"><button class="pill" id="clear">Clear page</button><button class="pill main" id="save">Save picture</button></div>
+  <div class="help">Tap a sticker on the page to select it, then drag it around or use the buttons.</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const W=360,H=460;
+const cv=$('c'),ctx=cv.getContext('2d');
+(function(){const d=window.devicePixelRatio||1;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)})();
+const FONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const EM=['🐶','🐱','🐰','🦊','🐸','🐥','🐹','🐼','🐷','🦄','🐢','🦋','💎','🔑','🧶','📿','🔮','👑','💍','🎀','🌸','🌷','🌼','🍀','⭐','✨','💜','💖','🌈','☁️','🫧','🍓','🍒','🧁','🍭','🎈','🎁','🎨','🌙','☀️'];
+const BGS=['#ffffff','#fff0f5','#f3e8fb','#e1f3ff','#e4f7df','#fff4d1','#2f2a3a'];
+let stickers=[],armed=null,sel=-1,bg=BGS[1],drag=null,moved=false;
+function mkPal(){
+  const p=$('pal');p.innerHTML='';
+  EM.forEach(e=>{
+    const b=document.createElement('button');b.className='st'+(armed===e?' on':'');b.textContent=e;b.setAttribute('aria-label','Sticker '+e);
+    b.onclick=()=>{armed=(armed===e)?null:e;mkPal();$('status').textContent=armed?'Now tap the page to place '+armed:'Tap a sticker on the page to select it.'};
+    p.appendChild(b);
+  });
+  const g=$('bgs');g.innerHTML='';
+  BGS.forEach(c=>{
+    const b=document.createElement('button');b.className='sw';b.style.background=c;b.setAttribute('aria-label','Paper color');
+    b.onclick=()=>{bg=c};g.appendChild(b);
+  });
+}
+function buttons(){
+  ['big','small','rot','front','del'].forEach(id=>{$(id).disabled=sel<0});
+}
+function pos(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function hit(p){
+  for(let i=stickers.length-1;i>=0;i--){
+    const s=stickers[i];
+    if(Math.abs(p.x-s.x)<s.s*.55&&Math.abs(p.y-s.y)<s.s*.55)return i;
+  }
+  return -1;
+}
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();const p=pos(e);
+  try{cv.setPointerCapture(e.pointerId)}catch(x){}
+  const h=hit(p);moved=false;
+  if(h>=0){
+    sel=h;drag={dx:stickers[h].x-p.x,dy:stickers[h].y-p.y};
+  }else if(armed){
+    stickers.push({e:armed,x:p.x,y:p.y,s:64,r:0});sel=stickers.length-1;drag=null;
+    $('status').textContent='Placed! Tap the page to add more, or tap the sticker to move it.';
+  }else{sel=-1;drag=null}
+  buttons();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag||sel<0)return;
+  const p=pos(e),s=stickers[sel];
+  s.x=Math.max(0,Math.min(W,p.x+drag.dx));s.y=Math.max(0,Math.min(H,p.y+drag.dy));moved=true;
+});
+function end(){drag=null}
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+$('big').onclick=()=>{if(sel>=0)stickers[sel].s=Math.min(200,stickers[sel].s+14)};
+$('small').onclick=()=>{if(sel>=0)stickers[sel].s=Math.max(24,stickers[sel].s-14)};
+$('rot').onclick=()=>{if(sel>=0)stickers[sel].r+=Math.PI/12};
+$('front').onclick=()=>{if(sel>=0){const s=stickers.splice(sel,1)[0];stickers.push(s);sel=stickers.length-1}};
+$('del').onclick=()=>{if(sel>=0){stickers.splice(sel,1);sel=-1;buttons()}};
+$('clear').onclick=()=>{
+  if(stickers.length&&!window._cc){window._cc=1;$('clear').textContent='Really clear? Tap again';setTimeout(()=>{window._cc=0;$('clear').textContent='Clear page'},2500);return}
+  stickers=[];sel=-1;window._cc=0;$('clear').textContent='Clear page';buttons();$('status').textContent='Fresh page! Pick a sticker.';
+};
+function render(showSel){
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle=bg==='#2f2a3a'?'rgba(255,255,255,.08)':'rgba(120,90,160,.08)';ctx.lineWidth=1;
+  for(let x=20;x<W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  for(let y=20;y<H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+  stickers.forEach((s,i)=>{
+    ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.r);
+    ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=6;ctx.shadowOffsetY=2;
+    ctx.fillStyle='#000';ctx.font=s.s+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.e,0,0);
+    ctx.shadowColor='transparent';
+    if(showSel&&i===sel){
+      ctx.strokeStyle='#9c6fc9';ctx.lineWidth=2;ctx.setLineDash([6,4]);
+      ctx.strokeRect(-s.s*.58,-s.s*.58,s.s*1.16,s.s*1.16);
+    }
+    ctx.restore();
+  });
+}
+$('save').onclick=()=>{
+  try{
+    render(false);
+    const a=document.createElement('a');a.download='my-sticker-sheet.png';a.href=cv.toDataURL('image/png');
+    document.body.appendChild(a);a.click();a.remove();
+    $('status').textContent='Picture saved! Check your downloads.';
+  }catch(e){$('status').textContent='Sorry, saving did not work here.'}
+};
+function frame(){render(true);requestAnimationFrame(frame)}
+mkPal();buttons();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
+{% endraw %}
