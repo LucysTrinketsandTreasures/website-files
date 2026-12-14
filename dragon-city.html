@@ -1016,7 +1016,7 @@ permalink: /games/dragon-city/
           else if (ew) reply = 'Our egg is still getting warm and cozy! It hatches in ' + eggLabel(ew).replace('🥚 ', '') + '. 🥚';
           else if (littleCount() >= MAX_LITTLE) reply = 'Wow, you already have so many little dragons to take care of! Let\'s wait until they\'re a bit older. 🐣';
           else if (Math.random() < 0.25) { reply = pick(['Hmm, not right now, I\'m a little busy. Ask me again later? 😊', 'Maybe later! I want to finish my nap first. 😴']); chatUsed.egg = false; }
-          else { reply = pick(['Yes! I\'d love to! 🥚💛 Look, here it is!', 'Ooh, YES! A dragon egg! 🥚 Let\'s keep it warm together!']); setTimeout(function () { if (chatWith === n && !eggWith(n)) { spawnEgg(n); logMsg('note', '🥚 A dragon egg appeared! It will hatch in 5 minutes.'); } }, 400); }
+          else { reply = pick(['Yes! I\'d love to! 🥚💛 Look, here it is!', 'Ooh, YES! A dragon egg! 🥚 Let\'s keep it warm together!']); setTimeout(function () { if (chatWith === n && !eggWith(n)) { var c = spawnEgg(n); logMsg('note', c === 1 ? '🥚 A dragon egg appeared! It will hatch in 5 minutes.' : '🥚 ' + c + ' dragon eggs appeared! They\'ll hatch in about 5 minutes.'); } }, 400); }
           break;
         case 'stay':
           if (isFollowing(n)) { state.following.splice(state.following.indexOf(n.id), 1); save(); hud(); reply = 'Okay! I\'ll fly back home. See you soon! 👋'; } else reply = 'I\'m already home! 😊';
@@ -1408,12 +1408,18 @@ permalink: /games/dragon-city/
     news('🪺 You carefully moved your egg\'s nest! ' + (EGG_MOVES - e.moves) + (EGG_MOVES - e.moves === 1 ? ' move' : ' moves') + ' left.');
     return '';
   }
+  // when a friend says yes, a clutch of 1 to 6 eggs appears (as many as you have room for)
   function spawnEgg(n) {
-    // the nest appears on the ground between you and your friend
-    var x = (player.pos.x + n.pos.x) / 2 + 2, z = (player.pos.z + n.pos.z) / 2 + 2, y = groundAt(x, z, Math.min(player.pos.y, n.pos.y));
-    var e = { id: 'egg' + Date.now(), with: n.id, x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), c1: new THREE.Color(state.color).getHex(), c2: n.tribe.body, tribe: Math.random() < 0.5 ? n.tribe.key : state.tribe, at: Date.now() };
-    state.eggs.push(e); save(); makeEgg(e);
-    news('🥚 You and ' + n.name + ' have a dragon egg! It will hatch in 5 minutes.', '#ffc94a');
+    var room = Math.max(1, MAX_LITTLE - littleCount()), count = 1 + Math.floor(Math.random() * Math.min(6, room));
+    var cx = (player.pos.x + n.pos.x) / 2 + 2, cz = (player.pos.z + n.pos.z) / 2 + 2, now = Date.now();
+    for (var k = 0; k < count; k++) {
+      var a = k / count * Math.PI * 2 + 0.4, r = count === 1 ? 0 : 2.6 + (k % 2) * 0.4, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, y = groundAt(x, z, Math.min(player.pos.y, n.pos.y));
+      var e = { id: 'egg' + now + '_' + k, with: n.id, x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), c1: new THREE.Color(state.color).getHex(), c2: n.tribe.body, tribe: Math.random() < 0.5 ? n.tribe.key : state.tribe, at: now + k * 1500 };
+      state.eggs.push(e); makeEgg(e);
+    }
+    save();
+    news(count === 1 ? '🥚 You and ' + n.name + ' have a dragon egg! It will hatch in 5 minutes.' : '🥚 Wow! You and ' + n.name + ' have ' + count + ' dragon eggs! They\'ll hatch in about 5 minutes.', '#ffc94a');
+    return count;
   }
   function makeBabyObj(b, i) {
     var o = makeDragon({ body: b.color, belly: lighter(b.color, 0.6), wing: lighter(b.color, 0.3), horn: 0xfff3d6, tribe: b.tribe, eye: 0x7ad0ff });
@@ -1777,7 +1783,7 @@ permalink: /games/dragon-city/
       var lx = -1.9, lz = -1.6, c = Math.cos(player.yaw), s = Math.sin(player.yaw);
       player.pos.x = e.x - (lx * c + lz * s); player.pos.z = e.z - (-lx * s + lz * c); g = groundAt(player.pos.x, player.pos.z, player.pos.y) + 1.15;
       player.hugEgg = e;
-      news('🥚💛 You curled up around your egg to keep it warm. It will hatch twice as fast while you hug it!');
+      news('🥚💛 You curled up around your eggs to keep them warm. They\'ll hatch twice as fast while you hug them!');
     }
     player.pos.y = g; player.speed = 0; player.vy = 0; player.landing = false; player.takeoff = false;
     player.pose = k; player.poseT = 0;
@@ -1848,7 +1854,8 @@ permalink: /games/dragon-city/
         W[0].pivot.rotation.set(-0.2, -0.55 * e, -0.15 * e); // the wing closest to the egg covers it like a blanket h.rotation.z = 0.2 * e;
         var eg = player.hugEgg;
         if (eg && state.eggs.indexOf(eg) > -1) {
-          eg.at -= dt * 1000; // hugging keeps the egg warm, so it hatches twice as fast
+          // hugging keeps the eggs warm, so the whole clutch hatches twice as fast
+          state.eggs.forEach(function (o) { if (Math.hypot(o.x - eg.x, o.z - eg.z) < 7) o.at -= dt * 1000; });
           if (t > poseHeartAt) {
             poseHeartAt = t + 0.7;
             var hm = textSprite('💛', { bg: 'rgba(255,255,255,0)', size: 60 }), sx = eg.x + rand(-1, 1), sz = eg.z + rand(-1, 1);
