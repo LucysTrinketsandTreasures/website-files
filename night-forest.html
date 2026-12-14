@@ -1,0 +1,280 @@
+---
+layout: default
+title: Night Forest
+permalink: /games/night-forest/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#b79bff;--z3-accent2:#6a7aff;--z3-main:#6a6aff">
+  <h1 class="z3-title">Night Forest</h1>
+  <p class="z3-sub">Catch fireflies and help lost little animals get home!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Night Forest 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">✨ <span id="flies">0</span> fireflies</span>
+      <span class="z3-chip">💛 <span id="helped">0</span> helped</span>
+      <span class="z3-chip">💭 <span id="left">0</span> still lost</span>
+      <button class="z3-hbtn" id="find-btn" type="button">🧭 <span class="z3-hide-sm">Hint</span></button>
+      <button class="z3-hbtn" id="log-btn" type="button">📒 <span class="z3-hide-sm">Forest log</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Move: <b>W A S D</b> · Up / jump: <b>Space</b> · Down: <b>C</b> · Fast: <b>Shift</b> · Help: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="jump" class="z3-tb">⬆️</button>
+        <button type="button" data-k="sink" class="z3-tb">⬇️</button>
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🦉 Night Forest</h2>
+        <p class="z3-small">Explore a glowing forest at night. Catch fireflies, and help lost little animals find their way home by following the lanterns.</p>
+        <p class="z3-label">Be an…</p>
+        <div class="z3-row"><button class="z3-btn" id="pick-owl" type="button">🦉 Owl (can fly)</button><button class="z3-btn" id="pick-fox" type="button">🦊 Fox (can jump)</button></div>
+        <label class="z3-label" for="mname">Your name</label>
+        <input id="mname" class="z3-input" maxlength="12" placeholder="Like Hazel" autocomplete="off">
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🌙 Into the forest!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="logm" hidden>
+      <div class="z3-card">
+        <h2>📒 Forest log</h2>
+        <p class="z3-small" id="log-sub"></p>
+        <div id="loglist"></div>
+        <div class="z3-row"><button class="z3-btn" id="log-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0x141a3a, 0x1c2450), scene = W.scene, camera = W.camera;
+  scene.fog.near = 25; scene.fog.far = 130; W.hemi.color.setHex(0x8aa0ff); W.hemi.groundColor.setHex(0x1a2a30); W.hemi.intensity = 0.42; W.sun.color.setHex(0xbfd0ff); W.sun.intensity = 0.35; W.sun.position.set(-60, 120, -40);
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'nightForest.v1';
+  var state = Z.load(KEY, function () { return { me: null, flies: 0, helped: 0, nights: 0, log: {} }; });
+  function save() { return Z.store(KEY, state); }
+
+  /* ---------- Glow sprites (soft lights without real lights) ---------- */
+  var glowTex = (function () { var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  function glow(color, size, op) { var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: color, transparent: true, opacity: op == null ? 0.8 : op, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; }
+
+  /* ---------- The forest ---------- */
+  var EDGE = 120, colliders = [];
+  function groundY(x, z) { return Math.sin(x * 0.04) * 1.4 + Math.cos(z * 0.05) * 1.2 + Math.sin((x - z) * 0.09) * 0.5; }
+  function blocked(x, z, r) { if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true; return colliders.some(function (c) { return Math.hypot(x - c.x, z - c.z) < c.r + r; }); }
+  var mushrooms = [], flowers = [];
+  (function build() {
+    var g = new THREE.PlaneGeometry(EDGE * 2 + 80, EDGE * 2 + 80, 90, 90); g.rotateX(-Math.PI / 2); var pos = g.attributes.position, col = [];
+    for (var i = 0; i < pos.count; i++) { var x = pos.getX(i), z = pos.getZ(i); pos.setY(i, groundY(x, z)); var c = new THREE.Color(0x2e5a3e); c.offsetHSL(rand(-0.02, 0.02), 0, rand(-0.03, 0.03)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    // moon and stars
+    var moon = mk(Z.SPHG, new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false }), -120, 110, -200, 12, 12, 12); scene.add(moon); var mg = glow(0xfff2c0, 90, 0.35); mg.material.fog = false; mg.position.copy(moon.position); scene.add(mg);
+    var sg = new THREE.BufferGeometry(), sp = []; for (i = 0; i < 700; i++) { var a = rand(0, 6.28), e = rand(0.15, 1.4), r = 380; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); } sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, fog: false, transparent: true })); scene.add(stars);
+    // trees: tall pines and round trees
+    for (i = 0; i < 260; i++) { var tx = rand(-EDGE, EDGE), tz = rand(-EDGE, EDGE); if (Math.hypot(tx, tz) < 12 || blocked(tx, tz, 3)) continue; tree(tx, tz); }
+    // glowing mushrooms and flowers
+    var MC = [0x7affe0, 0xb08aff, 0x6ac8ff, 0xff8ad8];
+    for (i = 0; i < 120; i++) { var mx = rand(-EDGE, EDGE), mz = rand(-EDGE, EDGE); if (blocked(mx, mz, 1)) continue; var cm = pick(MC), grp = new THREE.Group(); grp.position.set(mx, groundY(mx, mz), mz); scene.add(grp);
+      for (var k = 0; k < 3; k++) { var ox = rand(-0.8, 0.8), oz = rand(-0.8, 0.8), h = rand(0.4, 1.1); grp.add(mk(Z.CYLG, lam(0xe8f0f0, { emissive: 0x304040 }), ox, h / 2, oz, 0.1, h, 0.1)); grp.add(mk(new THREE.SphereGeometry(0.4, 12, 8, 0, 6.29, 0, Math.PI / 2), lam(cm, { emissive: cm, emissiveIntensity: 0.7 }), ox, h, oz, 1, 0.8, 1)); }
+      var gl = glow(cm, 4, 0.5); gl.position.y = 0.8; grp.add(gl); mushrooms.push({ g: grp, gl: gl, ph: rand(0, 6) }); }
+    for (i = 0; i < 220; i++) { var fxp = rand(-EDGE, EDGE), fzp = rand(-EDGE, EDGE); if (blocked(fxp, fzp, 1)) continue; var fc = pick([0xbfe8ff, 0xffd6f2, 0xfff2b0]); var fl = mk(Z.SPHG, lam(fc, { emissive: fc, emissiveIntensity: 0.5 }), fxp, groundY(fxp, fzp) + 0.3, fzp, 0.16, 0.1, 0.16); scene.add(fl); }
+    // a stream with glowing stones
+    for (i = 0; i < 40; i++) { var sx = -EDGE + i * 6, sz = Math.sin(i * 0.4) * 18 + 40; var wtr = mk(new THREE.CircleGeometry(4, 12), new THREE.MeshLambertMaterial({ color: 0x1a3060, emissive: 0x0a1028, transparent: true, opacity: 0.85 }), sx, groundY(sx, sz) + 0.08, sz); wtr.rotation.x = -Math.PI / 2; scene.add(wtr); if (i % 3 === 0) { var st = mk(new THREE.DodecahedronGeometry(0.5, 0), lam(0x9ad8ff, { emissive: 0x3a7aaa }), sx + 3, groundY(sx, sz) + 0.3, sz + 3); scene.add(st); } }
+  })();
+  var stars;
+  function tree(x, z) { var s = rand(0.9, 1.6), y = groundY(x, z); if (Math.random() < 0.6) { scene.add(mk(Z.CYLG, lam(0x3a2a22), x, y + 1.2 * s, z, 0.3 * s, 2.4 * s, 0.3 * s)); for (var k = 0; k < 3; k++) scene.add(mk(new THREE.ConeGeometry((2.4 - k * 0.6) * s, 3.2 * s, 8), lam(pick([0x1e4a36, 0x24563e, 0x1a4030])), x, y + (3 + k * 1.8) * s, z)); } else { scene.add(mk(Z.CYLG, lam(0x3a2a22), x, y + 1.6 * s, z, 0.35 * s, 3.2 * s, 0.35 * s)); scene.add(mk(Z.SPHG, lam(pick([0x24563e, 0x2a6040])), x, y + 4.4 * s, z, 2.6 * s, 2.3 * s, 2.6 * s)); } colliders.push({ x: x, z: z, r: 0.5 * s, h: 9 * s }); }
+
+  /* ---------- Fireflies ---------- */
+  var flies = [];
+  function spawnFly() { var x = rand(-EDGE, EDGE), z = rand(-EDGE, EDGE), g = glow(pick([0xfff27a, 0xd8ff7a, 0xffe08a]), 1.6, 0.9); var core = mk(Z.SPHG, new THREE.MeshBasicMaterial({ color: 0xffffa0 }), 0, 0, 0, 0.08, 0.08, 0.08); g.add(core); var f = { g: g, home: new THREE.Vector3(x, groundY(x, z) + rand(1, 4), z), ph: rand(0, 6) }; g.position.copy(f.home); scene.add(g); flies.push(f); }
+  for (var f0 = 0; f0 < 90; f0++) spawnFly();
+
+  /* ---------- Lost babies and their dens ---------- */
+  var DENS = [
+    { type: 'bunny', name: 'Bunny burrow', emoji: '🐰' }, { type: 'deer', name: 'Deer meadow', emoji: '🦌' }, { type: 'fox', name: 'Fox den', emoji: '🦊' }, { type: 'owl', name: 'Owl tree', emoji: '🦉' },
+    { type: 'raccoon', name: 'Raccoon log', emoji: '🦝' }, { type: 'squirrel', name: 'Squirrel drey', emoji: '🐿️' }, { type: 'bear', name: 'Bear cave', emoji: '🐻' }, { type: 'mouse', name: 'Mouse hole', emoji: '🐭' }
+  ];
+  var dens = [], babies = [];
+  function buildDen(d, i) {
+    var a = i / DENS.length * Math.PI * 2 + 0.3, r = rand(55, 95), x = Math.cos(a) * r, z = Math.sin(a) * r, y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    if (d.type === 'bear') { var cave = mk(new THREE.SphereGeometry(1, 16, 10, 0, 6.29, 0, Math.PI / 2), lam(0x5a5a66), 0, 0, 0, 5, 4, 5); g.add(cave); g.add(mk(new THREE.CircleGeometry(1.8, 16, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 0, 0.02, 4.85)); }
+    else if (d.type === 'owl' || d.type === 'squirrel') { g.add(mk(Z.CYLG, lam(0x4a3428), 0, 3, 0, 1.2, 6, 1.2)); g.add(mk(Z.SPHG, lam(0x24563e), 0, 7, 0, 3.4, 2.6, 3.4)); g.add(mk(Z.CYLG, new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 0, 3.6, 1.15, 0.5, 0.1, 0.7)).rotation.x = Math.PI / 2; }
+    else if (d.type === 'raccoon') { var lg = mk(Z.CYLG, lam(0x5a4030), 0, 0.8, 0, 0.9, 5, 0.9); lg.rotation.z = Math.PI / 2; g.add(lg); g.add(mk(Z.CYLG, new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 2.52, 0.8, 0, 0.7, 0.05, 0.7)).rotation.z = Math.PI / 2; }
+    else if (d.type === 'deer') { for (var k = 0; k < 14; k++) { var aa = k / 14 * 6.28; g.add(mk(Z.CONEG, lam(0x4a7a4a), Math.cos(aa) * 3, 0.6, Math.sin(aa) * 3, 0.3, 1.2, 0.3)); } g.add(mk(Z.CYLG, lam(0x6a9a5a), 0, 0.05, 0, 3, 0.1, 3)); }
+    else { g.add(mk(new THREE.SphereGeometry(1, 14, 8, 0, 6.29, 0, Math.PI / 2), lam(0x6a5038), 0, 0, 0, 2.2, 1.2, 2.2)); g.add(mk(new THREE.CircleGeometry(d.type === 'mouse' ? 0.4 : 0.8, 14, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 0, 0.02, 2.15)); }
+    // lantern on a post
+    var lx = 3.5; g.add(mk(Z.CYLG, lam(0x3a2a22), lx, 1.3, 2.5, 0.1, 2.6, 0.1)); var lan = mk(Z.BOXG, lam(0xffd27a, { emissive: 0xffb84a }), lx, 2.8, 2.5, 0.5, 0.6, 0.5); g.add(lan); var lg2 = glow(0xffc870, 6, 0.6); lg2.position.set(lx, 2.8, 2.5); g.add(lg2);
+    var sign = Z.textSprite(d.emoji + ' ' + d.name, 32); sign.position.set(0, 6.5, 2); sign.scale.set(6, 1.2, 1); g.add(sign);
+    // the parent waiting at home
+    var L = Z.randomLook(d.type), pa = { type: d.type, color: L.color, breed: L.breed }, pm = Z.makeAnimal(pa); pm.position.set(-1.5, d.type === 'owl' ? 3.4 : 0, 3); if (d.type === 'owl') pm.position.set(0, 3.6, 1.6); g.add(pm);
+    colliders.push({ x: x, z: z, r: d.type === 'bear' ? 5 : 2.4, h: 6 });
+    return { d: d, g: g, x: x, z: z, y: y, parent: pm, look: L, lantern: lan, lglow: lg2, sign: sign };
+  }
+  DENS.forEach(function (d, i) { dens.push(buildDen(d, i)); });
+  function spawnBabies() {
+    babies.forEach(function (b) { scene.remove(b.m); }); babies = [];
+    dens.forEach(function (den) {
+      for (var t = 0; t < 40; t++) { var x = rand(-EDGE + 8, EDGE - 8), z = rand(-EDGE + 8, EDGE - 8); if (blocked(x, z, 2) || Math.hypot(x - den.x, z - den.z) < 45 || Math.hypot(x, z) < 15) continue;
+        var a = { type: den.d.type, color: den.look.color, breed: den.look.breed, name: pick(Z.NAMES) }, m = Z.makeAnimal(a, true); m.scale.multiplyScalar(0.95); m.position.set(x, groundY(x, z), z); scene.add(m);
+        var bub = Z.textSprite('💭 ' + den.d.emoji + '?', 34); bub.position.y = Z.tagHeight(m) / m.scale.y + 0.4; bub.scale.set(2.6 / m.scale.x, 0.52 / m.scale.y, 1); m.add(bub);
+        var gl = glow(0xbfe0ff, 3, 0.35); gl.position.y = 0.6 / m.scale.y; m.add(gl);
+        babies.push({ a: a, m: m, den: den, bub: bub, following: false, home: false, yaw: 0 }); break; }
+    });
+  }
+
+  /* ---------- You: owl or fox ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 0, 0), yaw: 0, y: 0, vy: 0, fly: false }, jarGlow = null, myLight = null;
+  function buildMe() {
+    if (me.obj) scene.remove(me.obj); me.obj = Z.makeAnimal(state.me); me.obj.scale.multiplyScalar(1.3); scene.add(me.obj); me.fly = state.me.type === 'owl';
+    var tag = Z.textSprite(state.me.name + ' ' + Z.kindEmoji(state.me), 30); tag.position.y = Z.tagHeight(me.obj) / me.obj.scale.y + 0.4; tag.scale.set(4 / me.obj.scale.x, 0.8 / me.obj.scale.y, 1); me.obj.add(tag);
+    // a little firefly jar that glows brighter with more fireflies
+    var jar = new THREE.Group(); jar.position.set(0.5, 0.8, -0.2); me.obj.add(jar);
+    jar.add(mk(Z.CYLG, new THREE.MeshPhongMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.35, shininess: 90 }), 0, 0, 0, 0.18, 0.32, 0.18)); jar.add(mk(Z.CYLG, lam(0x8a5a3a), 0, 0.18, 0, 0.19, 0.06, 0.19));
+    jarGlow = glow(0xfff27a, 1.4, 0.5); jar.add(jarGlow);
+    if (!myLight) { myLight = new THREE.PointLight(0xfff0b0, 0.6, 14, 1.6); scene.add(myLight); }
+  }
+  function move(dt, t) {
+    var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = me.fly ? (keys.run ? 16 : 9) : (keys.run ? 13 : 7);
+    me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.4;
+    var nx = me.pos.x + Math.sin(me.yaw) * f * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * f * sp * dt, gy = groundY(nx, nz);
+    var hit = colliders.some(function (c) { return Math.hypot(nx - c.x, nz - c.z) < c.r + 0.6 && me.y < (c.h || 9) + gy; });
+    if (!hit && Math.abs(nx) < EDGE && Math.abs(nz) < EDGE) { me.pos.x = nx; me.pos.z = nz; }
+    var g0 = groundY(me.pos.x, me.pos.z);
+    if (me.fly) { var vy = (keys.jump ? 1 : 0) - (keys.sink ? 1 : 0); me.y = Z.clamp(me.y + vy * 7 * dt, g0, g0 + 22); if (!vy && me.y > g0 + 0.05 && !keys.up) me.y = Math.max(g0, me.y - dt * 0.6); }
+    else { if (keys.jump && me.y <= g0 + 0.01) me.vy = 7.5; me.vy -= 22 * dt; me.y = Math.max(g0, me.y + me.vy * dt); if (me.y === g0) me.vy = 0; }
+    me.obj.position.set(me.pos.x, me.y, me.pos.z); me.obj.rotation.y = me.yaw;
+    Z.animatePet(me.obj, t, me.fly && me.y > g0 + 0.3 ? 2 : f ? (keys.run ? 2 : 1) : 0, null);
+    myLight.position.set(me.pos.x, me.y + 3, me.pos.z); myLight.distance = 12 + Math.min(30, state.flies * 0.4); myLight.intensity = 0.5 + Math.min(0.8, state.flies * 0.01);
+    jarGlow.scale.setScalar(1 + Math.min(3, state.flies * 0.05)); jarGlow.material.opacity = 0.4 + Math.sin(t * 4) * 0.1;
+  }
+
+  /* ---------- Helping ---------- */
+  var near = null, MAX_FOLLOW = 3;
+  function findNear() {
+    near = null; var best = 4;
+    babies.forEach(function (b) { if (b.following || b.home) return; var d = Math.hypot(b.m.position.x - me.pos.x, b.m.position.z - me.pos.z); if (d < best && me.y - groundY(me.pos.x, me.pos.z) < 4) { best = d; near = b; } });
+  }
+  function act() {
+    if (!near || anyModal()) return; var b = near;
+    if (babies.filter(function (x) { return x.following; }).length >= MAX_FOLLOW) { news('🌙 You\'re already leading 3 little ones. Take them home first!'); return; }
+    b.following = true; b.bub.visible = false;
+    news('💛 "I\'m lost! Can you help me find my ' + b.den.d.name.toLowerCase() + '?" ' + b.a.name + ' the baby ' + b.den.d.type + ' is following you. Look for the ' + b.den.d.emoji + ' lantern!', '#bfe0ff');
+  }
+  function updateBabies(dt, t) {
+    var follow = babies.filter(function (b) { return b.following; });
+    babies.forEach(function (b) {
+      var m = b.m, gy;
+      if (b.home) { Z.animatePet(m, t, 0, null); return; }
+      if (b.following) {
+        var idx = follow.indexOf(b), tx = me.pos.x - Math.sin(me.yaw) * (2 + idx * 1.4), tz = me.pos.z - Math.cos(me.yaw) * (2 + idx * 1.4), d = Math.hypot(tx - m.position.x, tz - m.position.z);
+        if (d > 20) { m.position.x = tx - Math.sin(me.yaw) * 3; m.position.z = tz - Math.cos(me.yaw) * 3; d = 3; }
+        if (d > 0.3) { var a = Math.atan2(tx - m.position.x, tz - m.position.z); b.yaw = Z.turnTo(b.yaw, a, dt * 6); var sp = Math.min(d * 3, 12); m.position.x += Math.sin(a) * sp * dt; m.position.z += Math.cos(a) * sp * dt; }
+        gy = groundY(m.position.x, m.position.z); m.position.y = b.den.d.type === 'owl' ? gy + 1.2 + Math.sin(t * 4) * 0.2 : gy; m.rotation.y = b.yaw; Z.animatePet(m, t, d > 0.5 ? 1 : 0, null);
+        // home!
+        if (Math.hypot(m.position.x - b.den.x, m.position.z - b.den.z) < 12) arrive(b);
+      } else { m.rotation.y += Math.sin(t * 0.5 + m.position.x) * 0.01; Z.animatePet(m, t, 0, Math.hypot(m.position.x - me.pos.x, m.position.z - me.pos.z) < 8 ? me.pos : null); b.bub.position.y = (Z.tagHeight(m) / m.scale.y + 0.4) + Math.sin(t * 2) * 0.1; }
+    });
+  }
+  function arrive(b) {
+    b.following = false; b.home = true; var den = b.den; b.m.position.set(den.x - 0.5 + rand(-0.5, 0.5), den.d.type === 'owl' ? den.y + 3.6 : den.y, den.z + 3.4); b.m.rotation.y = 0; b.m.children.forEach(function (c) { if (c.material && c.material.map === glowTex) c.visible = false; });
+    hearts(new THREE.Vector3(den.x, den.y + 2, den.z + 3)); Z.confetti(scene, new THREE.Vector3(den.x, den.y + 3, den.z + 3), fx);
+    state.helped++; state.log[den.d.type] = (state.log[den.d.type] || 0) + 1; save(); hud();
+    news('🏡 ' + b.a.name + ' is home at the ' + den.d.name.toLowerCase() + '! The family says thank you! ⭐', '#ffd84a');
+    if (babies.every(function (x) { return x.home; })) setTimeout(dawn, 2500);
+  }
+  function hearts(pos) { for (var i = 0; i < 7; i++) (function (i) { var h = Z.textSprite('💗', 60, 'none'); h.scale.set(3, 0.6, 1); var sx = pos.x + rand(-1, 1), sz = pos.z + rand(-1, 1); scene.add(h); fx.push({ o: h, t: -i * 0.15, life: 2, up: function (e) { e.o.visible = e.t > 0; e.o.position.set(sx, pos.y + Math.max(0, e.t) * 2, sz); e.o.material.opacity = 1 - Math.max(0, e.t) / e.life; } }); })(i); }
+
+  /* ---------- Dawn: when everyone is home ---------- */
+  var dawnT = -1;
+  function dawn() { dawnT = 0; state.nights++; save(); news('🌅 Every little one is home safe! The sun is coming up. Good morning, ' + state.me.name + '! 💛', '#ffb86a'); }
+  var NIGHT = { bg: new THREE.Color(0x141a3a), fog: new THREE.Color(0x1c2450) }, SUNRISE = { bg: new THREE.Color(0xffb88a), fog: new THREE.Color(0xffc8a0) };
+  function updateDawn(dt) {
+    if (dawnT < 0) return; dawnT += dt; var k = dawnT < 6 ? dawnT / 6 : dawnT < 10 ? 1 : Math.max(0, 1 - (dawnT - 10) / 4);
+    scene.background.copy(NIGHT.bg).lerp(SUNRISE.bg, k); scene.fog.color.copy(NIGHT.fog).lerp(SUNRISE.fog, k); W.hemi.intensity = 0.42 + k * 0.5; stars.material.opacity = 1 - k;
+    if (dawnT >= 10 && dawnT - dt < 10) { news('🌙 Night falls again… more little ones need your help!'); spawnBabies(); }
+    if (dawnT >= 14) dawnT = -1;
+  }
+
+  /* ---------- HUD, modals, start ---------- */
+  function hud() { $('flies').textContent = state.flies; $('helped').textContent = state.helped; $('left').textContent = babies.filter(function (b) { return !b.home; }).length; }
+  var MODALS = ['start', 'logm'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (e.code === 'KeyE' && started && !anyModal()) { act(); return true; } if (e.key === 'Escape') { closeModals(); return true; } });
+  $('log-btn').addEventListener('click', function () {
+    closeModals(); var box = $('loglist'); box.innerHTML = '';
+    $('log-sub').textContent = '✨ ' + state.flies + ' fireflies in your jar · 💛 ' + state.helped + ' little ones helped home · 🌅 ' + state.nights + ' nights';
+    DENS.forEach(function (d) { var n = state.log[d.type] || 0, r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = n ? d.emoji : '❔'; r.querySelector('b').textContent = d.name; r.querySelector('small').textContent = n ? 'Helped ' + n + ' baby ' + d.type + (n === 1 ? '' : 's') + ' home' : 'Not yet'; box.appendChild(r); });
+    $('logm').hidden = false;
+  });
+  $('log-close').addEventListener('click', closeModals);
+  $('find-btn').addEventListener('click', function () {
+    var f = babies.filter(function (b) { return b.following; })[0];
+    if (f) { var a = Math.atan2(f.den.x - me.pos.x, f.den.z - me.pos.z); arrow.target = f.den; news('🧭 The ' + f.den.d.emoji + ' ' + f.den.d.name.toLowerCase() + ' is that way! Follow the glowing arrow.'); }
+    else { var best = null, bd = 1e9; babies.forEach(function (b) { if (b.home) return; var d = Math.hypot(b.m.position.x - me.pos.x, b.m.position.z - me.pos.z); if (d < bd) { bd = d; best = b; } }); if (best) { arrow.target = { x: best.m.position.x, z: best.m.position.z }; news('🧭 A little one is lost over there! Follow the glowing arrow.'); } }
+    arrow.t = 8; this.blur();
+  });
+  var arrow = new THREE.Group(); arrow.add(mk(Z.CONEG, lam(0xfff27a, { emissive: 0xaa9a30 }), 0, 0, 0.6, 0.35, 1, 0.35)).rotation.x = Math.PI / 2; arrow.visible = false; scene.add(arrow); arrow.t = 0;
+  Z.fullscreen($('fs-btn'), game); $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
+  var started = false, choice = null;
+  (function startCard() {
+    ['owl', 'fox'].forEach(function (t) { $('pick-' + t).addEventListener('click', function () { choice = t; $('pick-owl').classList.toggle('z3-main', t === 'owl'); $('pick-fox').classList.toggle('z3-main', t === 'fox'); }); });
+    if (state.me) { choice = state.me.type; $('pick-' + choice).classList.add('z3-main'); $('mname').value = state.me.name; $('start-title').textContent = '🌙 Welcome back, ' + state.me.name + '!'; }
+  })();
+  $('go').addEventListener('click', function () {
+    if (!choice) { $('start-err').textContent = 'Pick an owl or a fox first! 🦉🦊'; return; }
+    var nm = Z.niceName($('mname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type a name!'; return; }
+    if (!state.me || state.me.type !== choice) { var L = Z.randomLook(choice); state.me = { type: choice, color: L.color, breed: L.breed, name: nm }; } else state.me.name = nm;
+    save(); buildMe(); me.pos.set(0, 0, 0); me.y = groundY(0, 0); $('start').hidden = true; started = true; spawnBabies(); hud();
+    news('🌙 Welcome to the Night Forest, ' + nm + '! Collect glowing fireflies ✨ and help lost little animals find their way home.');
+    setTimeout(function () { news(choice === 'owl' ? '🦉 Space flies up, C flies down. Press E near a lost baby to help it.' : '🦊 Space jumps. Press E near a lost baby to help it. Tap 🧭 if you need a hint!'); }, 4500);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {}, saveT = 0;
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) move(dt, t);
+    flies.forEach(function (f, i) {
+      f.g.position.set(f.home.x + Math.sin(t * 0.7 + f.ph) * 1.5, f.home.y + Math.sin(t * 1.3 + f.ph) * 0.6, f.home.z + Math.cos(t * 0.6 + f.ph) * 1.5); f.g.material.opacity = 0.55 + Math.sin(t * 5 + f.ph) * 0.35;
+      if (started && f.g.position.distanceTo(me.obj.position) < 2.2) { scene.remove(f.g); flies.splice(i, 1); state.flies++; hud(); if (state.flies % 10 === 0) { save(); news('✨ ' + state.flies + ' fireflies! Your jar glows brighter and lights the way.'); } setTimeout(spawnFly, 5000); }
+    });
+    mushrooms.forEach(function (m) { m.gl.material.opacity = 0.35 + Math.sin(t * 1.5 + m.ph) * 0.15; });
+    dens.forEach(function (d, i) { d.lglow.material.opacity = 0.5 + Math.sin(t * 3 + i) * 0.1; Z.animatePet(d.parent, t, 0, null); });
+    if (started) {
+      updateBabies(dt, t); findNear(); var pr = $('prompt');
+      if (near && !anyModal()) { pr.hidden = false; pr.textContent = '💭 Press E to help ' + near.a.name + ' the lost baby ' + near.den.d.type; } else pr.hidden = true;
+      if (arrow.t > 0 && arrow.target) { arrow.t -= dt; arrow.visible = true; arrow.position.set(me.pos.x, me.y + 4, me.pos.z); arrow.rotation.y = Math.atan2(arrow.target.x - me.pos.x, arrow.target.z - me.pos.z); } else arrow.visible = false;
+      $('left').textContent = babies.filter(function (b) { return !b.home; }).length;
+      Z.follow(camera, camSt, new THREE.Vector3(me.pos.x, me.y, me.pos.z), me.yaw, 9, 4, dt, 1.4);
+      saveT += dt; if (saveT > 20) { saveT = 0; save(); }
+    } else { camera.position.set(Math.sin(t * 0.08) * 26, 9, Math.cos(t * 0.08) * 26); camera.lookAt(0, 2, 0); }
+    updateDawn(dt); Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, babies: function () { return babies; }, dens: dens, flies: flies, state: function () { return state; }, act: act, groundY: groundY };
+})();
+
+</script>
+{% endraw %}

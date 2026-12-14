@@ -1,0 +1,416 @@
+---
+layout: default
+title: Pet Show Champion
+permalink: /games/pet-show/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#ffc2dd;--z3-accent2:#b79bff;--z3-main:#9a7aff">
+  <h1 class="z3-title">Pet Show Champion</h1>
+  <p class="z3-sub">Train tricks, dress up, and win trophies, as the owner or the pet!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Pet Show Champion 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">🪙 <span id="coins">0</span></span>
+      <span class="z3-chip">🎓 <span id="tricks">0</span> tricks</span>
+      <button class="z3-hbtn" id="trophy-btn" type="button">🏆 <span id="trophycount">0</span> <span class="z3-hide-sm">trophies</span></button>
+      <button class="z3-hbtn" id="swap-btn" type="button">🔀 <span class="z3-hide-sm">Swap owner / pet</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Walk: <b>W A S D</b> · Run: <b>Shift</b> · Use: <b>E</b> · Do a learned trick: <b>1–8</b> · Trick arrows: <b>arrow keys</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🐕 Pet Show Champion</h2>
+        <p class="z3-small">Train tricks, dress up, and perform for the judges! You can play as the owner or as the pet.</p>
+        <p class="z3-label">Play as…</p>
+        <div class="z3-row"><button class="z3-btn" id="role-owner" type="button">🧑 The owner</button><button class="z3-btn" id="role-pet" type="button">🐾 The pet</button></div>
+        <label class="z3-label" for="youname">Owner's name</label>
+        <input id="youname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <div id="newwrap">
+          <p class="z3-label">The pet</p>
+          <div class="z3-row" id="pets"></div>
+          <div class="z3-row" id="looks"></div>
+          <label class="z3-label" for="petname">Pet's name</label>
+          <input id="petname" class="z3-input" maxlength="12" placeholder="Like Biscuit" autocomplete="off">
+        </div>
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🎭 Let's go!</button><button class="z3-btn" id="newpet" type="button">🐾 New pet</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="train" hidden>
+      <div class="z3-card">
+        <h2>🎓 Training Yard</h2>
+        <p class="z3-small" id="train-sub"></p>
+        <div id="trainlist"></div>
+        <div class="z3-row"><button class="z3-btn" id="train-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="dress" hidden>
+      <div class="z3-card">
+        <h2>🎀 Dress-up Boutique</h2>
+        <canvas id="prev" width="260" height="200" style="width:100%;max-width:260px;background:linear-gradient(#ffe8f4,#fff);border-radius:16px"></canvas>
+        <div id="dresslist"></div>
+        <div class="z3-row"><button class="z3-btn z3-main" id="dress-close" type="button">✔ Looking good!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="show" hidden>
+      <div class="z3-card">
+        <h2>🎭 Enter the Pet Show</h2>
+        <p class="z3-small" id="show-sub"></p>
+        <div class="z3-row" id="showlist"></div>
+        <div class="z3-row"><button class="z3-btn z3-main" id="show-go" type="button" disabled>🎭 Start the show</button><button class="z3-btn" id="show-close" type="button">✖ Not yet</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="trophies" hidden>
+      <div class="z3-card">
+        <h2>🏆 Trophy shelf</h2>
+        <p class="z3-small" id="trophy-sum"></p>
+        <div id="trophylist"></div>
+        <div class="z3-row"><button class="z3-btn" id="trophies-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="result" hidden>
+      <div class="z3-card">
+        <h2 id="result-title"></h2>
+        <p id="result-msg" style="font-weight:700"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="result-close" type="button">🎉 Yay!</button></div>
+      </div>
+    </div>
+    <div id="rhythm" hidden>
+      <p id="r-title"></p>
+      <div id="r-seq"></div>
+      <div class="z3-bar"><i id="r-bar"></i></div>
+      <p id="r-msg"></p>
+      <div class="z3-row"><button class="z3-btn" id="r-left" type="button">⬅️</button><button class="z3-btn" id="r-up" type="button">⬆️</button><button class="z3-btn" id="r-down" type="button">⬇️</button><button class="z3-btn" id="r-right" type="button">➡️</button></div>
+    </div>
+  </div>
+</section>
+<style>
+#prev{position:sticky;top:-4px;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+#rhythm{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(255,255,255,.95);border-radius:20px;padding:12px 18px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.15);z-index:6;min-width:300px}
+#rhythm p{margin:4px 0;font-weight:700}#r-seq{font-size:34px;letter-spacing:6px}#r-seq .rh{opacity:.35;display:inline-block;transition:transform .15s}#r-seq .rh.now{opacity:1;transform:scale(1.35)}#r-seq .rh.done{opacity:.8}
+#rhythm .z3-btn{font-size:24px;min-width:56px}
+</style>
+<script>
+(function () {
+  'use strict';
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xbfe3ff, 0xe0f2ff), scene = W.scene, camera = W.camera;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'petShowChampion.v1';
+  var state = Z.load(KEY, function () { return { role: null, you: '', pet: null, tricks: {}, outfit: {}, trophies: [], coins: 0 }; });
+  function save() { return Z.store(KEY, state); }
+  var TRICKS = [['sit', '🪑 Sit'], ['spin', '🌀 Spin'], ['jump', '⤴️ Jump'], ['roll', '🔄 Roll over'], ['wave', '👋 Wave'], ['dance', '💃 Dance'], ['bow', '🙇 Take a bow'], ['twirl', '✨ Twirl jump']];
+  var NEED = 3; // practices to learn a trick
+  function learned(k) { return (state.tricks[k] || 0) >= NEED; }
+  function tname(k) { return TRICKS.filter(function (t) { return t[0] === k; })[0][1]; }
+  function petName() { return state.pet ? state.pet.name : 'your pet'; }
+
+  /* ---------- Show grounds ---------- */
+  var judges, audience = [], colliders = [];
+  var EDGE = 70, STAGE = { x: 0, z: -34 }, YARD = { x: -30, z: 8 }, SHOP = { x: 30, z: 8 };
+  (function build() {
+    scene.add(mk(Z.BOXG, lam(0x9ed87e), 0, -0.05, 0, EDGE * 2 + 60, 0.1, EDGE * 2 + 60));
+    var path = lam(0xf2e2c0); scene.add(mk(Z.BOXG, path, 0, 0.01, -10, 6, 0.02, 46)); scene.add(mk(Z.BOXG, path, 0, 0.012, 8, 66, 0.02, 6));
+    // flower borders, trees, bunting
+    for (var i = 0; i < 260; i++) { var x = rand(-EDGE, EDGE), z = rand(-EDGE, EDGE); if (Math.abs(x) < 5 || Math.abs(z - 8) < 5 || Math.hypot(x - STAGE.x, z - STAGE.z) < 22 || Math.hypot(x - YARD.x, z - YARD.z) < 14 || Math.hypot(x - SHOP.x, z - SHOP.z) < 12) continue; scene.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff, 0xff9f68])), x, 0.25, z, 0.22, 0.14, 0.22)); }
+    for (i = 0; i < 40; i++) { var a = i / 40 * Math.PI * 2, r = EDGE + rand(-6, 6), tx = Math.cos(a) * r, tz = Math.sin(a) * r; scene.add(mk(Z.CYLG, lam(0x7a5232), tx, 1.6, tz, 0.35, 3.2, 0.35)); scene.add(mk(Z.SPHG, lam(pick([0x6cc45a, 0x5fae4a, 0x8fd06a])), tx, 4.4, tz, 2.6, 2.4, 2.6)); }
+    // the stage: a theater with curtains, lights and an audience
+    var s = new THREE.Group(); s.position.set(STAGE.x, 0, STAGE.z); scene.add(s);
+    s.add(mk(Z.CYLG, lam(0xc8925a), 0, 0.6, -2, 12, 1.2, 9));
+    s.add(mk(Z.BOXG, lam(0xb03a5a), 0, 7, -10.5, 26, 14, 1)); // backdrop
+    [-1, 1].forEach(function (sd) { var cur = mk(Z.BOXG, lam(0xd8405a), sd * 11.5, 6.5, -7, 3, 13, 0.8); s.add(cur); for (var k = 0; k < 4; k++) s.add(mk(Z.CYLG, lam(0xc0304a), sd * (10.3 + k * 0.8), 6.5, -6.5, 0.4, 13, 0.4)); });
+    s.add(mk(Z.BOXG, lam(0xd8405a), 0, 13.2, -7, 26, 1.8, 0.8)); s.add(mk(Z.BOXG, lam(0xffd84a), 0, 12.2, -6.5, 26, 0.2, 0.3));
+    var stars = [];
+    for (i = 0; i < 9; i++) { var st = Z.textSprite('⭐', 70, 'none'); st.position.set(-10 + i * 2.5, 10.5 + Math.sin(i) * 0.5, -9.8); st.scale.set(3, 0.6, 1); s.add(st); stars.push(st); }
+    var title = Z.textSprite('🏆 Pet Show Stage', 40); title.position.set(0, 15.5, -7); title.scale.set(14, 2.8, 1); s.add(title);
+    // judges' table
+    var jt = new THREE.Group(); jt.position.set(0, 0, 11); s.add(jt);
+    jt.add(mk(Z.BOXG, lam(0xffffff), 0, 1.1, 0, 12, 0.2, 2.4)); jt.add(mk(Z.BOXG, lam(0xff8fb8), 0, 0.6, 1.15, 12, 1.1, 0.1));
+    judges = [['owl', 'Judge Hoot'], ['bear', 'Judge Honey'], ['bunny', 'Judge Hops']].map(function (j, k) {
+      var L = Z.randomLook(j[0]), m = Z.makeAnimal({ type: j[0], color: L.color, breed: L.breed, name: j[1] }); var box = new THREE.Box3().setFromObject(m); var sc = 2.4 / Math.max(1, box.getSize(new THREE.Vector3()).y); m.scale.multiplyScalar(Math.min(1.6, sc));
+      m.position.set(-4 + k * 4, 1.2, -0.4); m.rotation.y = Math.PI; jt.add(m);
+      var chair = mk(Z.BOXG, lam(0x8a5a3a), -4 + k * 4, 0.6, -1.4, 1.6, 1.2, 1.2); jt.add(chair);
+      var tag = Z.textSprite(j[1], 30); tag.position.set(-4 + k * 4, 4.4, 0.4); tag.scale.set(4, 0.8, 1); jt.add(tag);
+      var card = Z.textSprite('', 60); card.position.set(-4 + k * 4, 3.4, 1); card.scale.set(2.6, 0.52, 1); card.visible = false; jt.add(card);
+      return { m: m, name: j[1], card: card, x: -4 + k * 4 };
+    });
+    // audience: rows of animals on benches
+    var crowd = ['dog', 'cat', 'pig', 'duck', 'goat', 'sheep', 'hamster', 'parrot', 'fox', 'mouse', 'cow', 'squirrel', 'raccoon', 'chicken'];
+    for (var row = 0; row < 2; row++) { s.add(mk(Z.BOXG, lam(0x9a6a3a), 0, 0.5 + row * 0.6, 20 + row * 3.4, 22, 0.4 + row * 0.6, 1.4)); for (var c = 0; c < 7; c++) { var t = crowd[(row * 7 + c) % crowd.length], L2 = Z.randomLook(t), cm = Z.makeAnimal({ type: t, color: L2.color, breed: L2.breed }); cm.position.set(-9 + c * 3, 0.8 + row * 1.2, 20 + row * 3.4); cm.rotation.y = Math.PI; s.add(cm); audience.push(cm); } }
+    // spotlights
+    [-1, 1].forEach(function (sd) { var sp = mk(new THREE.ConeGeometry(4, 12, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }), sd * 4, 7, -1); sp.rotation.z = sd * 0.35; s.add(sp); });
+    // training yard
+    var y = new THREE.Group(); y.position.set(YARD.x, 0, YARD.z); scene.add(y);
+    y.add(mk(Z.CYLG, lam(0xb8e8a0), 0, 0.03, 0, 11, 0.06, 11));
+    for (i = 0; i < 24; i++) { var aa = i / 24 * Math.PI * 2; if (Math.abs(aa) < 0.2) continue; y.add(mk(Z.BOXG, lam(0xffffff), Math.cos(aa) * 11, 0.6, Math.sin(aa) * 11, 0.25, 1.2, 0.25)); }
+    var hoop = mk(new THREE.TorusGeometry(1.6, 0.15, 8, 24), lam(0xff6b8a), -4, 2.2, -3); y.add(hoop); y.add(mk(Z.CYLG, lam(0xffffff), -4, 0.3, -3, 0.15, 0.6, 0.15));
+    [0, 1, 2, 3, 4].forEach(function (k) { y.add(mk(Z.CONEG, lam(k % 2 ? 0xffd84a : 0xff8a3a), 3 + k * 1.3, 0.45, -4, 0.35, 0.9, 0.35)); });
+    var ys = Z.textSprite('🎓 Training Yard', 38); ys.position.set(0, 4, -8); ys.scale.set(9, 1.8, 1); y.add(ys);
+    // dress-up boutique
+    var b = new THREE.Group(); b.position.set(SHOP.x, 0, SHOP.z); scene.add(b);
+    b.add(mk(Z.BOXG, lam(0xffe0ef), 0, 3, -2, 12, 6, 8)); b.add(mk(Z.BOXG, lam(0xb79bff), 0, 6.3, -2, 12.6, 0.6, 8.6));
+    for (i = 0; i < 6; i++) b.add(mk(Z.BOXG, lam(i % 2 ? 0xffffff : 0xff8fb8), -5 + i * 2, 5.6, 2.4, 2, 0.4, 1.2));
+    b.add(mk(Z.BOXG, lam(0xbfe6ff), -3, 2.6, 2.05, 3, 2.4, 0.1)); b.add(mk(Z.BOXG, lam(0xbfe6ff), 3, 2.6, 2.05, 3, 2.4, 0.1)); b.add(mk(Z.BOXG, lam(0xb05a8a), 0, 1.5, 2.05, 2, 3, 0.1));
+    var bs = Z.textSprite('🎀 Dress-up Boutique', 38); bs.position.set(0, 8, 2); bs.scale.set(10, 2, 1); b.add(bs);
+    colliders.push({ x1: SHOP.x - 6.2, x2: SHOP.x + 6.2, z1: SHOP.z - 6.2, z2: SHOP.z + 2.2 }, { x1: STAGE.x - 13.5, x2: STAGE.x + 13.5, z1: STAGE.z - 11.5, z2: STAGE.z - 6 });
+    // bunting
+    for (i = 0; i < 30; i++) { var fl = mk(new THREE.ConeGeometry(0.4, 0.9, 3), lam(pick([0xff6b8a, 0xffd84a, 0x6ec6ff, 0x8fd694, 0xb79bff])), -30 + i * 2, 7.2, -14); fl.rotation.z = Math.PI; scene.add(fl); }
+    scene.add(mk(Z.CYLG, lam(0xffffff), -31, 3.8, -14, 0.15, 7.6, 0.15)); scene.add(mk(Z.CYLG, lam(0xffffff), 30, 3.8, -14, 0.15, 7.6, 0.15));
+  })();
+  function blocked(x, z, r) { if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true; return colliders.some(function (c) { return x > c.x1 - r && x < c.x2 + r && z > c.z1 - r && z < c.z2 + r; }); }
+
+  /* ---------- You and your partner ---------- */
+  var you = { obj: null, pos: new THREE.Vector3(0, 0, 18), yaw: Math.PI }, buddy = { obj: null, pos: new THREE.Vector3(1.5, 0, 19) };
+  var petObj = null, ownerObj = null;
+  function buildPet() {
+    var m = Z.makeAnimal(state.pet); m.scale.multiplyScalar(1.3);
+    var u = m.userData, head = u.head, o = state.outfit; m.updateMatrixWorld(true);
+    if (head) {
+      var hb = new THREE.Box3().setFromObject(head), top = head.worldToLocal(new THREE.Vector3((hb.min.x + hb.max.x) / 2, hb.max.y, (hb.min.z + hb.max.z) / 2)), sz = hb.getSize(new THREE.Vector3()), ws = head.getWorldScale(new THREE.Vector3()), hw = sz.x / ws.x, hh = sz.y / ws.y;
+      var front = head.worldToLocal(new THREE.Vector3((hb.min.x + hb.max.x) / 2, (hb.min.y + hb.max.y) / 2, hb.max.z));
+      var acc = new THREE.Group(); head.add(acc);
+      if (o.hat === 'top') { acc.add(mk(Z.CYLG, lam(0x2a2630), top.x, top.y + hh * 0.05, top.z, hw * 0.6, hh * 0.08, hw * 0.6)); acc.add(mk(Z.CYLG, lam(0x2a2630), top.x, top.y + hh * 0.35, top.z, hw * 0.36, hh * 0.6, hw * 0.36)); acc.add(mk(Z.CYLG, lam(0xff6b8a), top.x, top.y + hh * 0.15, top.z, hw * 0.37, hh * 0.1, hw * 0.37)); }
+      if (o.hat === 'crown') { var cm2 = lam(0xffd84a, { emissive: 0x4a3a00 }); acc.add(mk(Z.CYLG, cm2, top.x, top.y + hh * 0.08, top.z, hw * 0.32, hh * 0.18, hw * 0.32)); for (var k = 0; k < 5; k++) { var a = k / 5 * 6.28; acc.add(mk(Z.CONEG, cm2, top.x + Math.cos(a) * hw * 0.3, top.y + hh * 0.28, top.z + Math.sin(a) * hw * 0.3, hw * 0.08, hh * 0.25, hw * 0.08)); } acc.add(mk(Z.SPHG, lam(0xff3a6a), top.x, top.y + hh * 0.1, top.z + hw * 0.32, hw * 0.06, hw * 0.06, hw * 0.06)); }
+      if (o.hat === 'party') { acc.add(mk(Z.CONEG, lam(0x6ec6ff), top.x, top.y + hh * 0.3, top.z, hw * 0.25, hh * 0.65, hw * 0.25)); acc.add(mk(Z.SPHG, lam(0xffd84a), top.x, top.y + hh * 0.65, top.z, hw * 0.08, hw * 0.08, hw * 0.08)); }
+      if (o.hat === 'flower') { for (var f = 0; f < 6; f++) { var fa = f / 6 * 6.28; acc.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff])), top.x + Math.cos(fa) * hw * 0.38, top.y, top.z + Math.sin(fa) * hw * 0.38, hw * 0.1, hw * 0.1, hw * 0.1)); } }
+      if (o.bow) { var bc = lam({ pink: 0xff7eb6, blue: 0x5aa8ff, gold: 0xffd84a }[o.bow]); var bw = new THREE.Group(); bw.position.set(top.x + hw * 0.25, top.y - hh * 0.05, top.z); acc.add(bw); bw.add(mk(Z.CONEG, bc, -hw * 0.1, 0, 0, hw * 0.09, hw * 0.18, hw * 0.09)).rotation.z = Math.PI / 2; bw.add(mk(Z.CONEG, bc, hw * 0.1, 0, 0, hw * 0.09, hw * 0.18, hw * 0.09)).rotation.z = -Math.PI / 2; bw.add(mk(Z.SPHG, bc, 0, 0, 0, hw * 0.05, hw * 0.05, hw * 0.05)); }
+      if (o.glasses) { var gl = lam(o.glasses === 'star' ? 0xffd84a : 0x2a2630); [-1, 1].forEach(function (sd) { acc.add(mk(Z.CYLG, gl, front.x + sd * hw * 0.2, front.y + hh * 0.1, front.z + 0.01, hw * 0.13, hw * 0.03, hw * 0.13)).rotation.x = Math.PI / 2; }); acc.add(mk(Z.BOXG, gl, front.x, front.y + hh * 0.1, front.z + 0.01, hw * 0.2, hw * 0.03, hw * 0.03)); }
+      if (o.neck) { var nc = lam({ bandana: 0xe8403a, bowtie: 0x6a4aff, scarf: 0x8fd694, pearls: 0xffffff }[o.neck]); var nk = new THREE.Group(); nk.position.set(front.x, front.y - hh * 0.55, front.z - hw * 0.25); acc.add(nk);
+        if (o.neck === 'bowtie') { nk.add(mk(Z.CONEG, nc, -hw * 0.12, 0, 0, hw * 0.1, hw * 0.2, hw * 0.1)).rotation.z = Math.PI / 2; nk.add(mk(Z.CONEG, nc, hw * 0.12, 0, 0, hw * 0.1, hw * 0.2, hw * 0.1)).rotation.z = -Math.PI / 2; }
+        else if (o.neck === 'pearls') { for (var p = 0; p < 9; p++) { var pa = -1.2 + p * 0.3; nk.add(mk(Z.SPHG, lam(0xffffff), Math.sin(pa) * hw * 0.4, -Math.cos(pa) * hw * 0.1, Math.cos(pa) * hw * 0.1 - hw * 0.05, hw * 0.05, hw * 0.05, hw * 0.05)); } }
+        else { nk.add(mk(new THREE.TorusGeometry(hw * 0.4, hw * 0.08, 6, 16), nc, 0, 0, -hw * 0.1)).rotation.x = Math.PI / 2; if (o.neck === 'bandana') nk.add(mk(Z.CONEG, nc, 0, -hw * 0.15, hw * 0.25, hw * 0.2, hw * 0.35, hw * 0.06)).rotation.x = Math.PI; } }
+    }
+    if (o.cape && u.torso) { var cp = mk(new THREE.PlaneGeometry(1, 1), lam({ red: 0xe8403a, purple: 0x9a6aff, star: 0x3a5ab0 }[o.cape], { side: THREE.DoubleSide }), 0, 0, 0); var tb = new THREE.Box3().setFromObject(m), ts = tb.getSize(new THREE.Vector3()); cp.scale.set(ts.x * 0.8 / m.scale.x, ts.z * 0.45 / m.scale.z, 1); cp.rotation.x = -Math.PI / 2 + 0.25; cp.position.set(0, ts.y * 0.62 / m.scale.y, -ts.z * 0.1 / m.scale.z); m.add(cp); if (o.cape === 'star') for (var s2 = 0; s2 < 6; s2++) { var sp = mk(Z.SPHG, lam(0xffd84a, { emissive: 0x5a4a00 }), rand(-0.35, 0.35), rand(-0.35, 0.35), 0.01, 0.04, 0.04, 0.02); cp.add(sp); } }
+    var tag = Z.textSprite(state.pet.name + ' ' + Z.kindEmoji(state.pet), 30); tag.position.y = Z.tagHeight(m) / m.scale.y + 0.4; tag.scale.set(4.5 / m.scale.x, 0.9 / m.scale.y, 1); m.add(tag);
+    return m;
+  }
+  function buildCast() {
+    [petObj, ownerObj].forEach(function (o) { if (o) scene.remove(o); });
+    petObj = buildPet(); scene.add(petObj);
+    ownerObj = Z.makePerson({ shirt: 0x6ec6ff, pants: 0x3a4a7a, hair: 0x6b4a2f, long: true }); scene.add(ownerObj);
+    var ot = Z.textSprite(state.role === 'owner' ? (state.you + ' (you)') : (state.you || 'Your owner'), 30); ot.position.y = 3.4; ot.scale.set(4, 0.8, 1); ownerObj.add(ot);
+    you.obj = state.role === 'owner' ? ownerObj : petObj; buddy.obj = state.role === 'owner' ? petObj : ownerObj;
+  }
+
+  /* ---------- Trick animation ---------- */
+  var trickAnim = null;
+  function doTrick(k, obj) { trickAnim = { k: k, t: 0, obj: obj || petObj, base: (obj || petObj).position.y }; }
+  function animTrick(dt) {
+    if (!trickAnim) return; var a = trickAnim, m = a.obj, t = (a.t += dt), d = 1.2, p = Math.min(1, t / d), s = Math.sin(p * Math.PI);
+    m.rotation.x = 0; m.rotation.z = 0;
+    if (a.k === 'sit') { m.rotation.x = -0.45 * s; m.position.y = a.base - 0.1 * s; }
+    if (a.k === 'spin') m.rotation.y += dt * 10;
+    if (a.k === 'jump') m.position.y = a.base + s * 1.6;
+    if (a.k === 'roll') { m.rotation.z = p * Math.PI * 2; m.position.y = a.base + s * 0.3; }
+    if (a.k === 'wave') { m.rotation.x = -0.35 * s; m.rotation.z = Math.sin(t * 14) * 0.15 * s; }
+    if (a.k === 'dance') { m.rotation.z = Math.sin(t * 12) * 0.3; m.position.y = a.base + Math.abs(Math.sin(t * 12)) * 0.3; }
+    if (a.k === 'bow') m.rotation.x = 0.4 * s;
+    if (a.k === 'twirl') { m.rotation.y += dt * 12; m.position.y = a.base + s * 1.8; }
+    if (t >= d) { m.rotation.x = 0; m.rotation.z = 0; m.position.y = a.base; trickAnim = null; }
+  }
+
+  /* ---------- Rhythm game (training and the show) ---------- */
+  var ARROWS = { left: '⬅️', up: '⬆️', right: '➡️', down: '⬇️' }, DIRS = ['left', 'up', 'right', 'down'];
+  var rhythm = null;
+  function startRhythm(trick, n, onDone) {
+    var seq = []; for (var i = 0; i < n; i++) seq.push(pick(DIRS));
+    rhythm = { trick: trick, seq: seq, i: 0, hits: 0, t: 0, beat: 1.25, onDone: onDone, flash: '' }; drawRhythm();
+    $('rhythm').hidden = false;
+  }
+  function drawRhythm(msg) {
+    var r = rhythm; if (!r) return; var box = $('r-seq'); box.innerHTML = '';
+    r.seq.forEach(function (d, i) { var s = document.createElement('span'); s.className = 'rh' + (i < r.i ? ' done' : i === r.i ? ' now' : ''); s.textContent = ARROWS[d]; box.appendChild(s); });
+    $('r-title').textContent = state.role === 'owner' ? '📣 Give the signals for ' + tname(r.trick) + '!' : '🐾 Do the moves for ' + tname(r.trick) + '!';
+    $('r-msg').textContent = msg || 'Press the arrow keys (or tap the arrows) to match!';
+    $('r-bar').style.width = Math.max(0, 100 - r.t / r.beat * 100) + '%';
+  }
+  function rhythmKey(d) {
+    var r = rhythm; if (!r) return; var ok = r.seq[r.i] === d;
+    nextBeat(ok ? (r.hits++, pick(['✨ Perfect!', '🎵 Great!', '💛 Nice!', '⭐ Super!'])) : 'Oops, that was ' + ARROWS[d] + '. Keep going!');
+  }
+  function nextBeat(msg) { var r = rhythm; r.i++; r.t = 0; if (r.i >= r.seq.length) { var res = r.hits / r.seq.length, done = r.onDone, tr = r.trick; rhythm = null; $('rhythm').hidden = true; doTrick(tr); done(res); } else drawRhythm(msg); }
+  function rhythmTick(dt) { var r = rhythm; if (!r) return; r.t += dt; if (r.t > r.beat) nextBeat('⏰ Too slow on that one. That\'s okay!'); else $('r-bar').style.width = Math.max(0, 100 - r.t / r.beat * 100) + '%'; }
+  ['left', 'up', 'right', 'down'].forEach(function (d) { $('r-' + d).addEventListener('click', function () { rhythmKey(d); }); });
+
+  /* ---------- Training ---------- */
+  function openTrain() {
+    closeModals(); var box = $('trainlist'); box.innerHTML = '';
+    $('train-sub').textContent = state.role === 'owner' ? 'Teach ' + petName() + ' a trick! Practice it ' + NEED + ' times to learn it.' : 'You\'re the pet! Practice your moves ' + NEED + ' times to learn each trick.';
+    TRICKS.forEach(function (tk) {
+      var n = Math.min(NEED, state.tricks[tk[0]] || 0), r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>';
+      r.querySelector('.z3-av').textContent = tk[1].split(' ')[0]; r.querySelector('b').textContent = tk[1].replace(/^\S+ /, ''); r.querySelector('small').textContent = n >= NEED ? '✅ Learned!' : '⭐'.repeat(n) + '☆'.repeat(NEED - n) + ' practice';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (n >= NEED ? '' : ' z3-main'); b.textContent = n >= NEED ? '🔁 Practice' : '🎓 Practice';
+      b.onclick = function () { $('train').hidden = true; startRhythm(tk[0], 4, function (res) {
+        if (res >= 0.5) { state.tricks[tk[0]] = (state.tricks[tk[0]] || 0) + 1; save(); hud(); var nowL = state.tricks[tk[0]] === NEED; news(nowL ? '🎉 ' + petName() + ' learned ' + tname(tk[0]) + '!' : '👍 Good practice! ' + Math.min(NEED, state.tricks[tk[0]]) + ' of ' + NEED, nowL ? '#ffd84a' : null); if (nowL) Z.confetti(scene, petObj.position.clone().add(new THREE.Vector3(0, 2, 0)), fx); }
+        else news('💛 Almost! Try that one again. Practice makes perfect!');
+        setTimeout(openTrain, 1300); }); };
+      r.appendChild(b); box.appendChild(r);
+    });
+    $('train').hidden = false;
+  }
+  $('train-close').addEventListener('click', closeModals);
+
+  /* ---------- Dress up ---------- */
+  var OUTFIT = { hat: [['none', '✖ None'], ['top', '🎩 Top hat'], ['crown', '👑 Crown'], ['party', '🥳 Party hat'], ['flower', '🌸 Flower crown']], bow: [['none', '✖ None'], ['pink', '🎀 Pink bow'], ['blue', '💙 Blue bow'], ['gold', '💛 Gold bow']], glasses: [['none', '✖ None'], ['cool', '🕶️ Sunglasses'], ['star', '⭐ Star glasses']], neck: [['none', '✖ None'], ['bandana', '🧣 Bandana'], ['bowtie', '🎀 Bow tie'], ['scarf', '🧶 Scarf'], ['pearls', '⚪ Pearls']], cape: [['none', '✖ None'], ['red', '🦸 Red cape'], ['purple', '💜 Purple cape'], ['star', '✨ Star cape']] };
+  var LABEL = { hat: '🎩 Hats', bow: '🎀 Bows', glasses: '🕶️ Glasses', neck: '🧣 Neck', cape: '🦸 Capes' };
+  var prev = null;
+  function previewInit() { if (prev) return; var c = $('prev'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setSize(260, 200, false); var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xffe0ef, 0.85)); var dl = new THREE.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 5, 4); sc.add(dl); prev = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(36, 260 / 200, 0.1, 100), obj: null }; }
+  function refreshPreview() { previewInit(); if (prev.obj) prev.sc.remove(prev.obj); prev.obj = buildPet(); prev.sc.add(prev.obj); var b = new THREE.Box3().setFromObject(prev.obj), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), d = Math.max(s.y * 2.2, s.x * 1.6, s.z * 1.3) + 0.6; prev.cam.position.set(c.x + d * 0.55, c.y + d * 0.25, c.z + d * 0.8); prev.cam.lookAt(c); }
+  function openDress() {
+    closeModals(); var box = $('dresslist'); box.innerHTML = '';
+    Object.keys(OUTFIT).forEach(function (slot) {
+      var h = document.createElement('p'); h.className = 'z3-label'; h.textContent = LABEL[slot]; box.appendChild(h); var row = document.createElement('div'); row.className = 'z3-row'; box.appendChild(row);
+      OUTFIT[slot].forEach(function (it) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + ((state.outfit[slot] || 'none') === it[0] ? ' z3-main' : ''); b.textContent = it[1]; b.onclick = function () { if (it[0] === 'none') delete state.outfit[slot]; else state.outfit[slot] = it[0]; save(); openDress(); var pp = petObj.position.clone(), py = petObj.rotation.y; buildCast(); petObj.position.copy(pp); petObj.rotation.y = py; }; row.appendChild(b); });
+    });
+    $('dress').hidden = false; refreshPreview();
+  }
+  $('dress-close').addEventListener('click', closeModals);
+
+  /* ---------- The show ---------- */
+  var show = null, COMMENTS = ['What a star! 🌟', 'So graceful! 💃', 'I loved it! 💛', 'Wonderful teamwork! 🤝', 'Such a happy performance! 😊', 'Bravo, bravo! 👏', 'That made me smile! 😄', 'Amazing style! ✨'];
+  function openShow() {
+    closeModals(); var known = TRICKS.filter(function (t) { return learned(t[0]); });
+    var box = $('showlist'); box.innerHTML = ''; show = { pick: [] };
+    if (known.length < 2) { $('show-sub').textContent = 'Learn at least 2 tricks at the 🎓 Training Yard first, then come back for the show!'; $('show-go').disabled = true; }
+    else { $('show-sub').textContent = 'Pick up to 3 tricks to show the judges.'; $('show-go').disabled = true;
+      known.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = t[1]; b.onclick = function () { var i = show.pick.indexOf(t[0]); if (i > -1) { show.pick.splice(i, 1); b.classList.remove('z3-main'); } else if (show.pick.length < 3) { show.pick.push(t[0]); b.classList.add('z3-main'); } $('show-go').disabled = show.pick.length < 2; $('show-go').textContent = '🎭 Start the show (' + show.pick.length + ' tricks)'; }; box.appendChild(b); }); }
+    $('show').hidden = false;
+  }
+  $('show-close').addEventListener('click', function () { show = null; closeModals(); });
+  $('show-go').addEventListener('click', function () {
+    $('show').hidden = true; show.scores = []; show.step = 0;
+    you.pos.set(STAGE.x - 1.5, 1.2, STAGE.z + 1); buddy.pos.set(STAGE.x + 1.5, 1.2, STAGE.z + 1); onStage = true; showCam = true;
+    judges.forEach(function (j) { j.card.visible = false; });
+    news('🎭 Welcome to the stage, ' + state.you + ' and ' + petName() + '! The audience is cheering! 👏', '#ffd84a'); setTimeout(nextAct, 2200);
+  });
+  function nextAct() {
+    if (!show) return; var k = show.pick[show.step];
+    if (!k) return finishShow();
+    news('🎵 Next trick: ' + tname(k) + '!');
+    startRhythm(k, 5, function (res) {
+      var outfitN = Object.keys(state.outfit).length, base = 6 + Math.round(res * 3) + (outfitN >= 2 ? 1 : 0);
+      var sc = judges.map(function () { return Math.max(6, Math.min(10, base + pick([-1, 0, 0, 1]))); }); show.scores.push(sc);
+      judges.forEach(function (j, i) { setCard(j, sc[i]); }); cheer();
+      news('🦉 ' + pick(COMMENTS) + ' · Scores: ' + sc.join(' · '), '#7fe0d0');
+      show.step++; setTimeout(nextAct, 2600);
+    });
+  }
+  function setCard(j, n) { var c = j.card, cv = c.material.map.image, x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.fillStyle = '#fff'; x.fillRect(cv.width / 2 - 60, 4, 120, cv.height - 8); x.strokeStyle = '#ff8fb8'; x.lineWidth = 6; x.strokeRect(cv.width / 2 - 60, 4, 120, cv.height - 8); x.fillStyle = '#4a3f4f'; x.font = '700 64px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), cv.width / 2, cv.height / 2 + 2); c.material.map.needsUpdate = true; c.visible = true; c.userData.pop = 1; }
+  function cheer() { audience.forEach(function (a) { a.userData.cheer = rand(0.8, 1.6); }); Z.confetti(scene, new THREE.Vector3(STAGE.x, 4, STAGE.z + 2), fx); }
+  function finishShow() {
+    var all = [].concat.apply([], show.scores), avg = all.reduce(function (a, b) { return a + b; }, 0) / all.length;
+    var place = avg >= 9 ? 0 : avg >= 8 ? 1 : avg >= 7 ? 2 : 3, T = [['🏆', 'Gold trophy', 'Grand Champion!'], ['🥈', 'Silver trophy', 'Super Star!'], ['🥉', 'Bronze trophy', 'Shining Talent!'], ['🎀', 'Rosette', 'Big Heart Award!']][place];
+    state.trophies.push({ p: place, avg: +avg.toFixed(1), pet: petName(), role: state.role }); state.coins += [30, 20, 12, 8][place]; save(); hud();
+    for (var i = 0; i < 4; i++) setTimeout(cheer, i * 400);
+    $('result-title').textContent = T[0] + ' ' + T[2]; $('result-msg').textContent = state.you + ' and ' + petName() + ' won the ' + T[1].toLowerCase() + '! Average score: ' + avg.toFixed(1) + ' ⭐ The judges said: "' + pick(COMMENTS) + '"';
+    $('result').hidden = false; show = null;
+  }
+  $('result-close').addEventListener('click', function () { $('result').hidden = true; onStage = false; showCam = false; you.pos.set(0, 0, 0); buddy.pos.set(1.5, 0, 1); judges.forEach(function (j) { j.card.visible = false; }); keys.clear(); });
+  var onStage = false, showCam = false;
+
+  /* ---------- Trophy shelf ---------- */
+  $('trophy-btn').addEventListener('click', function () {
+    closeModals(); var c = [0, 0, 0, 0]; state.trophies.forEach(function (t) { c[t.p]++; });
+    $('trophy-sum').textContent = '🏆 ' + c[0] + '  🥈 ' + c[1] + '  🥉 ' + c[2] + '  🎀 ' + c[3];
+    var box = $('trophylist'); box.innerHTML = ''; state.trophies.slice(-8).reverse().forEach(function (t) { var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = ['🏆', '🥈', '🥉', '🎀'][t.p]; r.querySelector('b').textContent = ['Gold trophy', 'Silver trophy', 'Bronze trophy', 'Rosette'][t.p]; r.querySelector('small').textContent = 'With ' + t.pet + ' · average ' + t.avg + ' · as the ' + t.role; box.appendChild(r); });
+    if (!state.trophies.length) box.textContent = 'No trophies yet. Learn some tricks and enter the show!';
+    $('trophies').hidden = false;
+  });
+  $('trophies-close').addEventListener('click', closeModals);
+
+  /* ---------- Interact, HUD, start ---------- */
+  var near = null;
+  function findNear() {
+    near = null; var p = you.pos; if (onStage || rhythm) return;
+    if (Math.hypot(p.x - YARD.x, p.z - YARD.z) < 11) near = { k: 'train', text: '🎓 Press E to practice tricks' };
+    else if (Math.hypot(p.x - SHOP.x, p.z - (SHOP.z + 3)) < 5) near = { k: 'dress', text: '🎀 Press E to dress up ' + (state.role === 'pet' ? 'yourself' : petName()) };
+    else if (Math.hypot(p.x - STAGE.x, p.z - (STAGE.z + 8)) < 8) near = { k: 'show', text: '🎭 Press E to enter the pet show' };
+  }
+  function act() { if (!near || anyModal()) return; if (near.k === 'train') openTrain(); else if (near.k === 'dress') openDress(); else openShow(); }
+  function hud() { $('coins').textContent = state.coins; $('trophycount').textContent = state.trophies.length; $('tricks').textContent = TRICKS.filter(function (t) { return learned(t[0]); }).length; }
+  var MODALS = ['start', 'train', 'dress', 'show', 'trophies', 'result'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var KEYDIR = { ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', KeyA: 'left', KeyW: 'up', KeyD: 'right', KeyS: 'down' };
+  var keys = Z.controls(function () { return anyModal() || !!rhythm || onStage; }, function (e) {
+    if (rhythm && KEYDIR[e.code]) { rhythmKey(KEYDIR[e.code]); return true; }
+    if (!started || anyModal()) { if (e.key === 'Escape' && started && $('result').hidden) { closeModals(); return true; } return false; }
+    if (e.code === 'KeyE') { act(); return true; } if (e.key === 'Escape') { closeModals(); return true; }
+    var n = { Digit1: 'sit', Digit2: 'spin', Digit3: 'jump', Digit4: 'roll', Digit5: 'wave', Digit6: 'dance', Digit7: 'bow', Digit8: 'twirl' }[e.code]; if (n && learned(n) && !onStage) { doTrick(n); return true; }
+  });
+  $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
+  $('swap-btn').addEventListener('click', function () { if (onStage) return; state.role = state.role === 'owner' ? 'pet' : 'owner'; save(); var a = you.pos.clone(); you.pos.copy(buddy.pos); buddy.pos.copy(a); buildCast(); news(state.role === 'pet' ? '🐾 Now YOU are ' + petName() + '! Your owner follows you around.' : '🧑 Now you are the owner! ' + petName() + ' follows you.'); this.blur(); });
+  Z.fullscreen($('fs-btn'), game);
+  var started = false, pickType = 'dog', pickLook = null;
+  var PETS = ['dog', 'cat', 'bunny', 'parrot', 'hamster', 'pig', 'fox', 'duck'];
+  function showLooks() { var box = $('looks'); box.innerHTML = ''; pickLook = null; Z.looksOf(pickType).slice(0, 8).forEach(function (n, i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (i === 0 ? ' z3-main' : ''); if (i === 0) pickLook = n; b.textContent = n; b.onclick = function () { pickLook = n; box.querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); }; box.appendChild(b); }); }
+  (function startCard() {
+    var box = $('pets'); PETS.forEach(function (t, i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (i === 0 ? ' z3-main' : ''); b.textContent = Z.kindEmoji({ type: t }) + ' ' + Z.kindLabel({ type: t }); b.onclick = function () { pickType = t; box.querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); showLooks(); }; box.appendChild(b); }); showLooks();
+    ['owner', 'pet'].forEach(function (r) { $('role-' + r).addEventListener('click', function () { state.role = r; $('role-owner').classList.toggle('z3-main', r === 'owner'); $('role-pet').classList.toggle('z3-main', r === 'pet'); }); });
+    if (state.pet) { $('start-title').textContent = '🐕 Welcome back, ' + state.you + '!'; $('youname').value = state.you; $('petname').value = state.pet.name; $('newwrap').hidden = true; }
+    if (state.role) $('role-' + state.role).classList.add('z3-main');
+  })();
+  $('go').addEventListener('click', function () {
+    if (!state.role) { $('start-err').textContent = 'Pick: are you the owner or the pet? 😊'; return; }
+    var yn = Z.niceName($('youname').value); if (!yn) { $('start-err').textContent = yn === null ? 'Let\'s pick a different name! 😊' : 'Please type your owner name!'; return; }
+    if (!state.pet) { var pn = Z.niceName($('petname').value); if (!pn) { $('start-err').textContent = pn === null ? 'Let\'s pick a different pet name! 😊' : 'Please name the pet!'; return; } var L = Z.randomLook(pickType); state.pet = { type: pickType, color: pickLook || L.color, breed: L.breed, name: pn }; }
+    state.you = yn; save(); buildCast(); $('start').hidden = true; started = true; hud();
+    news(state.role === 'owner' ? '🧑 Hi ' + yn + '! Train ' + petName() + ' at the 🎓 yard, dress up at the 🎀 boutique, then enter the 🎭 show!' : '🐾 You\'re ' + petName() + '! Learn tricks at the 🎓 yard, get fancy at the 🎀 boutique, then wow the judges at the 🎭 show!');
+    setTimeout(function () { news('🔀 Tap "Swap" anytime to switch between being the owner and the pet!'); }, 5000);
+  });
+  $('newpet').addEventListener('click', function () { state.pet = null; state.tricks = {}; state.outfit = {}; $('newwrap').hidden = false; $('start-title').textContent = '🐕 Pet Show Champion'; this.hidden = true; });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started) {
+      var moving = false;
+      if (!anyModal() && !rhythm && !onStage) {
+        var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 9 : 5; you.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.6;
+        var nx = you.pos.x + Math.sin(you.yaw) * f * sp * dt, nz = you.pos.z + Math.cos(you.yaw) * f * sp * dt; if (!blocked(nx, nz, 0.6)) { you.pos.x = nx; you.pos.z = nz; } moving = !!f;
+        // your buddy follows you
+        var bx = you.pos.x - Math.sin(you.yaw) * 2 + Math.cos(you.yaw) * 1.5, bz = you.pos.z - Math.cos(you.yaw) * 2 - Math.sin(you.yaw) * 1.5, dd = Math.hypot(bx - buddy.pos.x, bz - buddy.pos.z);
+        if (dd > 0.4) { buddy.pos.x += (bx - buddy.pos.x) * Math.min(1, dt * 3); buddy.pos.z += (bz - buddy.pos.z) * Math.min(1, dt * 3); buddy.yaw = Math.atan2(bx - buddy.pos.x, bz - buddy.pos.z) || buddy.yaw; } buddy.moving = dd > 0.8;
+        you.pos.y = 0; buddy.pos.y = 0;
+      }
+      if (onStage) { you.yaw = 0; buddy.yaw = 0; }
+      you.obj.position.copy(you.pos); you.obj.rotation.y = you.yaw; buddy.obj.position.copy(buddy.pos); if (buddy.yaw != null) buddy.obj.rotation.y = Z.turnTo(buddy.obj.rotation.y, buddy.yaw, dt * 6);
+      if (trickAnim) trickAnim.base = petObj === you.obj ? you.pos.y : buddy.pos.y; animTrick(dt);
+      if (state.role === 'owner') { Z.animatePerson(ownerObj, t, moving, false); Z.animatePet(petObj, t, buddy.moving ? 1 : 0, onStage ? null : you.pos); }
+      else { Z.animatePet(petObj, t, moving ? (keys.run ? 2 : 1) : 0, null); Z.animatePerson(ownerObj, t, buddy.moving, false); }
+      findNear(); var pr = $('prompt'); if (near && !anyModal()) { pr.hidden = false; pr.textContent = near.text; } else pr.hidden = true;
+      if (showCam) { camera.position.lerp(new THREE.Vector3(STAGE.x + 3, 6.5, STAGE.z + 19), Math.min(1, dt * 2)); camera.lookAt(STAGE.x, 2.6, STAGE.z + 2); }
+      else Z.follow(camera, camSt, you.pos, you.yaw, 9, 4.5, dt, 1.5);
+      rhythmTick(dt);
+    } else { camera.position.set(Math.sin(t * 0.1) * 30, 12, Math.cos(t * 0.1) * 30 - 10); camera.lookAt(0, 2, -14); }
+    audience.forEach(function (a, i) { var c = a.userData.cheer || 0; if (c > 0) { a.userData.cheer = c - dt; a.position.y = (a.userData.y0 == null ? (a.userData.y0 = a.position.y) : a.userData.y0) + Math.abs(Math.sin(t * 10 + i)) * 0.5; } Z.animatePet(a, t, 0, null); });
+    judges.forEach(function (j) { Z.animatePet(j.m, t, 0, null); if (j.card.userData.pop > 0) { j.card.userData.pop -= dt * 2; j.card.scale.set(2.6 * (1 + Math.max(0, j.card.userData.pop) * 0.4), 0.52 * (1 + Math.max(0, j.card.userData.pop) * 0.4), 1); } });
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera);
+    if (prev && !$('dress').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.6; Z.animatePet(prev.obj, t, 0, null); prev.r.render(prev.sc, prev.cam); }
+    requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { you: you, buddy: buddy, state: function () { return state; }, YARD: YARD, SHOP: SHOP, STAGE: STAGE, rhythm: function () { return rhythm; }, rhythmKey: rhythmKey, judges: judges };
+})();
+
+</script>
+{% endraw %}
