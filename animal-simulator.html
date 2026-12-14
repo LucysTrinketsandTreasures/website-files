@@ -1276,10 +1276,13 @@ permalink: /games/animal-simulator/
     var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), moving = f !== 0 || turn !== 0;
     if (f) {
       var sx = Math.sin(player.yaw) * f * base * run * dt, sz = Math.cos(player.yaw) * f * base * run * dt, r = Math.max(0.4, player.size.x * 0.35);
+      // if you're ever stuck inside something, you can walk right out of it
+      var stuck = blocked(player.pos.x, player.pos.z, r);
       var water = habOf(a) === 'water' || player.flying ? false : inWater(player.pos.x + sx, player.pos.z + sz);
       var slow = water ? 0.55 : 1;
-      if (!blocked(player.pos.x + sx * slow, player.pos.z, r)) player.pos.x += sx * slow;
-      if (!blocked(player.pos.x, player.pos.z + sz * slow, r)) player.pos.z += sz * slow;
+      if (stuck || !blocked(player.pos.x + sx * slow, player.pos.z, r)) player.pos.x += sx * slow;
+      if (stuck || !blocked(player.pos.x, player.pos.z + sz * slow, r)) player.pos.z += sz * slow;
+      player.pos.x = clamp(player.pos.x, -EDGE + 1, EDGE - 1); player.pos.z = clamp(player.pos.z, -EDGE + 1, EDGE - 1);
     }
     // jumping, and flying for animals with wings
     var g0 = groundY(player.pos.x, player.pos.z), fly = canFly(a);
@@ -1417,10 +1420,15 @@ permalink: /games/animal-simulator/
   $('as-family-btn').addEventListener('click', function () { if (!started) return; closeModals(); renderFamily(); $('as-family').hidden = false; });
   $('as-family-close').addEventListener('click', closeModals);
 
-  var PLACES = [['🌼 Meadow & Farm', 0, -20, Math.PI], ['🏙️ City', 60, -10, Math.PI / 2], ['⛲ City park', 107, 20, Math.PI / 2], ['🌲 Forest', -55, -10, -Math.PI / 2], ['🌉 River bridge', -80, 0, -Math.PI / 2], ['🦆 Pond', 0, -75, Math.PI]];
+  function freeSpot(x, z) {
+    var r = player.size ? Math.max(0.4, player.size.x * 0.35) : 0.6;
+    for (var ring = 0; ring < 12; ring++) for (var k = 0; k < 12; k++) { var a = k / 12 * Math.PI * 2, d = ring * 1.5, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (!blocked(px, pz, r) && !inWater(px, pz)) return { x: px, z: pz }; }
+    return { x: x, z: z };
+  }
+  var PLACES = [['🌼 Meadow & Farm', 0, -20, Math.PI], ['🏙️ City', 60, -10, Math.PI / 2], ['⛲ City park', 107.5, 36, Math.PI], ['🌲 Forest', -55, -10, -Math.PI / 2], ['🌉 River bridge', -80, 0, -Math.PI / 2], ['🦆 Pond', 0, -75, Math.PI]];
   $('as-travel-btn').addEventListener('click', function () {
     if (!started) return; closeModals(); var box = $('as-travellist'); box.innerHTML = '';
-    PLACES.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'as-btn'; b.textContent = p[0]; b.onclick = function () { player.pos.set(p[1], 0, p[2]); player.yaw = p[3]; player.y = 0; firstCam = true; babyObjs.forEach(function (o) { if (!o.b.stay) o.mesh.position.copy(player.pos); }); closeModals(); }; box.appendChild(b); });
+    PLACES.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'as-btn'; b.textContent = p[0]; b.onclick = function () { var q = freeSpot(p[1], p[2]); player.pos.set(q.x, 0, q.z); player.yaw = p[3]; player.y = 0; firstCam = true; babyObjs.forEach(function (o) { if (!o.b.stay) o.mesh.position.copy(player.pos); }); closeModals(); }; box.appendChild(b); });
     $('as-travel').hidden = false;
   });
   $('as-travel-close').addEventListener('click', closeModals);
@@ -1500,7 +1508,7 @@ permalink: /games/animal-simulator/
     if (NOT_OK.some(function (w) { return nm.toLowerCase().indexOf(w) > -1; })) { $('as-start-err').textContent = 'Let\'s pick a different name! 😊'; return; }
     var changed = !state.animal || kindKey(state.animal) !== kindKey(draft);
     state.name = nm; state.animal = draft; save();
-    if (!started && state.pos) { player.pos.set(state.pos.x, 0, state.pos.z); player.yaw = state.pos.yaw; }
+    if (!started && state.pos) { var q0 = freeSpot(state.pos.x, state.pos.z); player.pos.set(q0.x, 0, q0.z); player.yaw = state.pos.yaw; }
     buildPlayer(); if (changed || !started) spawnOwnKind();
     $('as-start').hidden = true;
     if (!started) { started = true; news('🐾 Welcome, ' + nm + '! Walk with W A S D (or the arrows). Hold Shift to run and press Space to jump.'); setTimeout(function () { news('💛 Animals of your own kind have a heart by their name. Press E to talk to them!'); }, 5000); }
