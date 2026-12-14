@@ -217,6 +217,8 @@ permalink: /games/dragon-city/
   .dc-friend .dc-avatar { width: 42px; height: 42px; font-size: 1.4rem; }
   .dc-friend div { flex: 1; display: flex; flex-direction: column; }
   .dc-friend small { color: var(--ink-soft); }
+  .dc-bbtns { display: flex; flex-direction: column; gap: 4px; flex: none !important; }
+  .dc-btn.dc-sm { padding: 4px 10px; font-size: .82rem; }
   .dc-power { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(74,63,79,.08); margin: 6px 0; text-align: left; }
   .dc-power.locked { opacity: .55; }
   .dc-power .dc-picon { font-size: 1.8rem; width: 44px; text-align: center; }
@@ -303,7 +305,7 @@ permalink: /games/dragon-city/
   var COLORS = ['#ff8fb8', '#ff7a5c', '#ffc94a', '#7ed67a', '#56c7d6', '#6f8cff', '#a77bff', '#9a7450', '#f4f4f4', '#4a4a5a'];
   var state = null;
   try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
-  function fresh() { return { name: '', color: COLORS[6], tribe: 'sky', hearts: {}, friends: [], following: [], learned: [], equipped: [], visited: {}, eggs: [], babies: [] }; }
+  function fresh() { return { name: '', color: COLORS[6], tribe: 'sky', hearts: {}, friends: [], following: [], learned: [], equipped: [], visited: {}, eggs: [], babies: [], grown: [] }; }
   if (!state || typeof state !== 'object') state = fresh();
   function fill(s) { var f = fresh(); for (var k in f) if (s[k] == null) s[k] = f[k]; return s; }
   function save() {
@@ -783,6 +785,19 @@ permalink: /games/dragon-city/
       });
     });
   }
+  // a baby that grew up joins its tribe as a new dragon (and stays your friend)
+  function addGrownNPC(gr) {
+    if (npcById(gr.id)) return npcById(gr.id);
+    var t = TRIBE[gr.tribe] || TRIBE.sky, H = t.home, sky = t.key === 'sky';
+    var obj = makeDragon({ body: gr.color, belly: lighter(gr.color, 0.6), wing: lighter(gr.color, 0.3), horn: 0xfff3d6, tribe: t.key, eye: 0x7ad0ff });
+    obj.scale.setScalar(0.9); scene.add(obj);
+    var tag = textSprite(t.emoji + ' ' + gr.name + ' 💛', { size: 34 }); tag.scale.set(6.6, 1.3, 1); tag.position.set(0, 4.2, 0.5); obj.add(tag);
+    var n = { id: gr.id, name: gr.name, tribe: t, obj: obj, chief: false, grown: true,
+      center: { x: H.x + rand(-25, 25), z: H.z + rand(-25, 25) }, radius: rand(12, 30), ang: rand(0, 6.28), angSpeed: rand(0.15, 0.35) * (Math.random() < 0.5 ? -1 : 1),
+      alt: sky ? rand(76, 95) : rand(10, 26), mode: 'fly', modeUntil: rand(10, 30), bubble: null, bubbleUntil: 0, pos: new THREE.Vector3(), yaw: 0 };
+    n.pos.set(n.center.x + Math.cos(n.ang) * n.radius, n.alt, n.center.z + Math.sin(n.ang) * n.radius);
+    npcs.push(n); return n;
+  }
   function restSpot(n) {
     var x = n.center.x + rand(-10, 10), z = n.center.z + rand(-10, 10);
     if (n.tribe.key === 'sky') { var H = n.tribe.home; x = H.x + rand(-14, 14); z = H.z + rand(-14, 14); }
@@ -861,7 +876,7 @@ permalink: /games/dragon-city/
     $('dc-chatname').textContent = n.name; $('dc-chattribe').textContent = t.name + (isFriend(n) ? ' · 💛 Friend' : '');
     $('dc-log').innerHTML = ''; drawHearts();
     $('dc-chat').hidden = false;
-    var first = isFriend(n) ? pick(['Hi again, NAME! I\'m so happy to see my friend! 💛', 'NAME! Yay, it\'s you!', 'Hey buddy! Where should we fly today?']) : hearts(n) >= 2 ? pick(['Oh hi NAME! Back to visit me?', 'NAME! Good to see you again!']) : pick(t.greet);
+    var first = n.grown ? pick(['Hi NAME! 💛 Remember when I was a tiny baby dragon? Look how big I am now!', 'NAME! It\'s so good to see you! The ' + t.name + ' is the best home. Thanks for raising me! 🥹', 'Hi, NAME! Want me to fly with you for a while?']) : isFriend(n) ? pick(['Hi again, NAME! I\'m so happy to see my friend! 💛', 'NAME! Yay, it\'s you!', 'Hey buddy! Where should we fly today?']) : hearts(n) >= 2 ? pick(['Oh hi NAME! Back to visit me?', 'NAME! Good to see you again!']) : pick(t.greet);
     theySay(fillName(first)); renderOptions();
     if (!window.matchMedia || !window.matchMedia('(hover: none)').matches) setTimeout(function () { $('dc-sayinput').focus(); }, 50);
   }
@@ -1427,7 +1442,7 @@ permalink: /games/dragon-city/
   }
   function hatch(e) {
     var o = eggObjs[e.id]; state.eggs.splice(state.eggs.indexOf(e), 1);
-    var friend = npcById(e.with), b = { id: 'baby' + Date.now(), name: pick(BABY_NAMES), color: mixHex(e.c1, e.c2), tribe: e.tribe, with: e.with };
+    var friend = npcById(e.with), b = { id: 'baby' + Date.now(), name: pick(BABY_NAMES), color: mixHex(e.c1, e.c2), tribe: e.tribe, with: e.with, born: Date.now(), mode: 'follow' };
     state.babies.push(b); save();
     if (o) {
       var pos = o.g.position.clone(); scene.remove(o.g); delete eggObjs[e.id];
@@ -1461,24 +1476,74 @@ permalink: /games/dragon-city/
   $('dc-baby-ok').addEventListener('click', function () { closeBaby(true); });
   $('dc-baby-skip').addEventListener('click', function () { closeBaby(false); });
   $('dc-babyname').addEventListener('keydown', function (e) { if (e.key === 'Enter') closeBaby(true); });
+  var GROW_MS = 10 * 60 * 1000, MAX_CARRY = 3;
+  function growLabel(b) { var left = Math.max(0, (b.born || Date.now()) + GROW_MS - Date.now()), m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60; return m + ':' + (sec < 10 ? '0' : '') + sec; }
+  function checkBabies() {
+    var now = Date.now();
+    state.babies.slice().forEach(function (b) { if (!b.born) { b.born = now; save(); } if (now >= b.born + GROW_MS) growUp(b); });
+  }
+  function growUp(b) {
+    state.babies.splice(state.babies.indexOf(b), 1);
+    var gr = { id: 'grown' + b.id.replace('baby', ''), name: b.name, color: b.color, tribe: b.tribe, with: b.with };
+    state.grown = state.grown || []; state.grown.push(gr);
+    if (state.friends.indexOf(gr.id) === -1) state.friends.push(gr.id);
+    state.hearts[gr.id] = 5; save();
+    var x = babyObjs.filter(function (o) { return o.b === b; })[0], n = addGrownNPC(gr);
+    if (x) n.pos.copy(x.pos);
+    syncBabies(); hud();
+    var t = TRIBE[gr.tribe];
+    news('🎓 ' + gr.name + ' grew up and joined the ' + t.emoji + ' ' + t.name + '! They\'ll always be your friend. 💛', '#ffc94a');
+    say(n, fillName('Thanks for raising me, NAME! I\'m off to the ' + t.name + '. Come visit me! 💛'));
+  }
+  function setBabyMode(b, mode) {
+    if (mode === 'carry' && state.babies.filter(function (x) { return x.mode === 'carry'; }).length >= MAX_CARRY) return 'You can carry up to ' + MAX_CARRY + ' babies on your back at once.';
+    if (mode === 'home' && !state.home) return 'Build a home first (🏠 Home button), then your babies can stay there!';
+    b.mode = mode; save();
+    var x = babyObjs.filter(function (o) { return o.b === b; })[0];
+    if (x && mode === 'home') { var h = state.home; x.pos.set(h.x + rand(-6, 6), h.y + 1, h.z + rand(-6, 6)); }
+    news(mode === 'carry' ? '🎒 You picked up ' + b.name + '! They\'re riding on your back.' : mode === 'home' ? '🏠 ' + b.name + ' is staying at your home.' : '🪽 ' + b.name + ' is flying with you.');
+    return '';
+  }
+  var backV = new THREE.Vector3();
   function updateBabies(dt, t) {
+    var carried = 0, flyers = 0;
+    if (player.obj) player.obj.updateMatrixWorld(true);
     babyObjs.forEach(function (x, i) {
-      var a = t * 0.6 + x.ph, r = 5 + (i % 3) * 1.5;
-      tmpV.set(player.pos.x + Math.cos(a) * r, 0, player.pos.z + Math.sin(a) * r);
-      tmpV.y = Math.max(player.pos.y + 1.5 + Math.sin(t * 1.5 + i) * 0.8, groundAt(tmpV.x, tmpV.z, player.pos.y) + 1.2);
-      if (x.pos.distanceTo(tmpV) > 80) x.pos.copy(tmpV);
-      var px = x.pos.x, pz = x.pos.z;
-      x.pos.lerp(tmpV, clamp(dt * 2.5, 0, 1));
-      if (Math.abs(x.pos.x - px) + Math.abs(x.pos.z - pz) > 0.001) x.yaw = turnTo(x.yaw, Math.atan2(x.pos.x - px, x.pos.z - pz), dt * 6);
+      var mode = x.b.mode || 'follow', moving = false, flying = true;
+      if (mode === 'carry' && player.obj) {
+        // ride on your back, between the wings
+        var k = carried++;
+        backV.set(k % 2 ? 0.3 : -0.3, 1.05 + k * 0.05, 0.2 - k * 0.75);
+        player.obj.userData.body.localToWorld(backV);
+        x.pos.copy(backV); x.yaw = player.yaw; flying = false;
+      } else if (mode === 'home' && state.home) {
+        // toddle around your home
+        var h = state.home;
+        if (!x.target || x.pos.distanceTo(x.target) < 0.5) { var a2 = rand(0, 6.28), r2 = rand(9.5, 15); x.target = new THREE.Vector3(h.x + Math.cos(a2) * r2, 0, h.z + Math.sin(a2) * r2); x.target.y = groundAt(x.target.x, x.target.z, h.y + 2) + 0.48; x.wait = rand(1, 4); }
+        if (x.wait > 0) x.wait -= dt;
+        else { var dx = x.target.x - x.pos.x, dz = x.target.z - x.pos.z, d = Math.hypot(dx, dz) || 1; x.pos.x += dx / d * Math.min(d, dt * 2.2); x.pos.z += dz / d * Math.min(d, dt * 2.2); x.yaw = turnTo(x.yaw, Math.atan2(dx, dz), dt * 6); moving = true; }
+        x.pos.y = groundAt(x.pos.x, x.pos.z, h.y + 2) + 0.48; flying = false;
+      } else {
+        var f = flyers++, a = t * 0.6 + x.ph, r = 5 + (f % 3) * 1.5;
+        tmpV.set(player.pos.x + Math.cos(a) * r, 0, player.pos.z + Math.sin(a) * r);
+        tmpV.y = Math.max(player.pos.y + 1.5 + Math.sin(t * 1.5 + i) * 0.8, groundAt(tmpV.x, tmpV.z, player.pos.y) + 1.2);
+        if (x.pos.distanceTo(tmpV) > 80) x.pos.copy(tmpV);
+        var px = x.pos.x, pz = x.pos.z;
+        x.pos.lerp(tmpV, clamp(dt * 2.5, 0, 1));
+        if (Math.abs(x.pos.x - px) + Math.abs(x.pos.z - pz) > 0.001) x.yaw = turnTo(x.yaw, Math.atan2(x.pos.x - px, x.pos.z - pz), dt * 6);
+      }
       x.obj.position.copy(x.pos); x.obj.rotation.y = x.yaw;
-      animDragon(x.obj, dt, 12, true, 0);
+      x.obj.visible = x.pos.distanceTo(camera.position) < 300;
+      x.tag.visible = mode !== 'carry';
+      animDragon(x.obj, dt, flying ? 12 : moving ? 6 : 2, flying, moving ? 2 : 0);
     });
   }
   var nextBabyTalk = 20;
   function babyChatter(t) {
     if (!babyObjs.length || t < nextBabyTalk || chatWith) return;
     nextBabyTalk = t + rand(18, 30);
-    var x = pick(babyObjs), line = fillName(pick(['Wheee! Fly faster, NAME! 🐣', 'I love flying with you!', 'Look, a cloud! ☁️', 'Hehe, my wings are getting stronger!', 'Can we visit my friend ' + (npcById(x.b.with) ? npcById(x.b.with).name : 'again') + '?', 'I\'m hungry! Just kidding. 😋']));
+    var withYou = babyObjs.filter(function (o) { return o.b.mode !== 'home'; }); if (!withYou.length) return;
+    var x = pick(withYou), line = fillName(pick(['Wheee! Fly faster, NAME! 🐣', 'I love flying with you!', 'Look, a cloud! ☁️', 'Hehe, my wings are getting stronger!', 'Can we visit my friend ' + (npcById(x.b.with) ? npcById(x.b.with).name : 'again') + '?', 'I\'m hungry! Just kidding. 😋']));
     news('🐣 ' + x.b.name + ': ' + line);
   }
 
@@ -1821,7 +1886,21 @@ permalink: /games/dragon-city/
     var list = $('dc-friendlist'); list.innerHTML = '';
     if (state.babies.length || state.eggs.length) {
       var h = document.createElement('p'); h.className = 'dc-label'; h.textContent = '🐣 Baby dragons & eggs'; list.appendChild(h);
-      state.babies.forEach(function (b) { var r = document.createElement('div'); r.className = 'dc-friend'; r.innerHTML = '<span class="dc-avatar">🐣</span><div><b></b><small></small></div>'; r.querySelector('.dc-avatar').style.background = '#' + new THREE.Color(b.color).getHexString(); r.querySelector('b').textContent = b.name; var w = npcById(b.with); r.querySelector('small').textContent = (TRIBE[b.tribe] ? TRIBE[b.tribe].emoji + ' ' + TRIBE[b.tribe].name : '') + (w ? ' · raised with ' + w.name : ''); list.appendChild(r); });
+      state.babies.forEach(function (b) {
+        var r = document.createElement('div'); r.className = 'dc-friend'; r.innerHTML = '<span class="dc-avatar">🐣</span><div><b></b><small></small><small class="dc-bmode"></small></div>';
+        r.querySelector('.dc-avatar').style.background = '#' + new THREE.Color(b.color).getHexString(); r.querySelector('b').textContent = b.name;
+        var w = npcById(b.with), mode = b.mode || 'follow';
+        r.querySelector('small').textContent = 'Grows up in ' + growLabel(b) + ' and joins the ' + (TRIBE[b.tribe] ? TRIBE[b.tribe].emoji + ' ' + TRIBE[b.tribe].name : 'tribe') + (w ? ' · raised with ' + w.name : '');
+        r.querySelector('.dc-bmode').textContent = mode === 'carry' ? '🎒 Riding on your back' : mode === 'home' ? '🏠 Staying at your home' : '🪽 Flying with you';
+        var bx = document.createElement('div'); bx.className = 'dc-bbtns';
+        [['follow', '🪽 Fly with me'], ['carry', '🎒 Pick up'], ['home', '🏠 Leave at home']].forEach(function (o) {
+          if (o[0] === mode) return;
+          var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'dc-btn dc-sm'; mb.textContent = o[1];
+          mb.onclick = function () { var msg = setBabyMode(b, o[0]); if (msg) $('dc-friends-sub').textContent = msg; else renderFriends(); };
+          bx.appendChild(mb);
+        });
+        r.appendChild(bx); list.appendChild(r);
+      });
       state.eggs.forEach(function (e) {
         var r = document.createElement('div'); r.className = 'dc-friend'; r.innerHTML = '<span class="dc-avatar">🥚</span><div><b></b><small></small></div>'; var w = npcById(e.with);
         var left = EGG_MOVES - (e.moves || 0);
@@ -1839,7 +1918,7 @@ permalink: /games/dragon-city/
       var row = document.createElement('div'); row.className = 'dc-friend';
       row.innerHTML = '<span class="dc-avatar"></span><div><b></b><small></small></div>';
       row.querySelector('.dc-avatar').textContent = n.tribe.emoji; row.querySelector('.dc-avatar').style.background = n.tribe.bg;
-      row.querySelector('b').textContent = n.name; row.querySelector('small').textContent = n.tribe.name + (isFollowing(n) ? ' · 🐉 Flying with you' : '');
+      row.querySelector('b').textContent = n.name + (n.grown ? ' 🎓' : ''); row.querySelector('small').textContent = n.tribe.name + (n.grown ? ' · your grown-up baby' : '') + (isFollowing(n) ? ' · 🐉 Flying with you' : '');
       var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn';
       if (isFollowing(n)) { b.textContent = '🏠 Send home'; b.onclick = function () { state.following.splice(state.following.indexOf(id), 1); save(); hud(); renderFriends(); }; }
       else { b.textContent = '🐉 Fly with me'; b.disabled = state.following.length >= 3; b.onclick = function () { state.following.push(id); n.pos.copy(player.pos).add(new THREE.Vector3(0, 3, -6)); save(); hud(); renderFriends(); news('🐉 ' + n.name + ' is flying with you!'); }; }
@@ -1953,7 +2032,7 @@ permalink: /games/dragon-city/
     resize();
     if (player.obj) movePlayer(dt);
     npcs.forEach(function (n) { updateNPC(n, dt, t); });
-    if (started) { checkWhere(); homeWelcome(); if (t > nextIcon) { nextIcon = t + 1; $('dc-where').textContent = whereText + ' · ' + timeIcon(); } chatter(t); babyChatter(t); if (t > nextEggCheck) { nextEggCheck = t + 1; checkEggs(); showNameBaby(); } }
+    if (started) { checkWhere(); homeWelcome(); if (t > nextIcon) { nextIcon = t + 1; $('dc-where').textContent = whereText + ' · ' + timeIcon(); } chatter(t); babyChatter(t); if (t > nextEggCheck) { nextEggCheck = t + 1; checkEggs(); checkBabies(); showNameBaby(); } }
     updateBabies(dt, t);
     storms(t); updatePrompt(); updateEffects(dt);
     FLAGS.forEach(function (f, i) { f.rotation.y = Math.sin(t * 2 + i) * 0.25; });
@@ -1976,6 +2055,7 @@ permalink: /games/dragon-city/
   fill(state);
   buildScenery();
   buildNPCs();
+  (state.grown || []).forEach(addGrownNPC);
   buildPlayer(); hud(); drawPowerBar(); syncBabies(); syncHome();
   openStart(false);
   window.__dc = { player: player, npcs: npcs, openChat: openChat, respond: respond, intentOf: intentOf, usePower: usePower, getState: function () { return state; }, travelTo: travelTo, PLACES: PLACES, camera: camera, renderer: renderer, scene: scene };
