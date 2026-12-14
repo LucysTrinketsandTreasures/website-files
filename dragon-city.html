@@ -16,6 +16,7 @@ permalink: /games/dragon-city/
       <span class="dc-chip">💛 <span id="dc-fcount">0</span> friends</span>
       <button class="dc-hbtn" id="dc-save-btn" type="button">💾 <span id="dc-save-label">Save</span></button>
       <button class="dc-hbtn" id="dc-land-btn" type="button">🛬 Land</button>
+      <button class="dc-hbtn" id="dc-poses-btn" type="button">🕺 <span class="dc-hide-sm">Poses</span></button>
       <button class="dc-hbtn" id="dc-home-btn" type="button">🏠 <span class="dc-hide-sm">Home</span></button>
       <button class="dc-hbtn" id="dc-friends-btn" type="button">🐉 <span class="dc-hide-sm">Friends</span></button>
       <button class="dc-hbtn" id="dc-powers-btn" type="button">✨ <span class="dc-hide-sm">Powers</span></button>
@@ -97,6 +98,17 @@ permalink: /games/dragon-city/
         <p class="dc-small">Make a friend in a tribe and they'll teach you that tribe's power. You can carry up to <b>3</b> powers at a time.</p>
         <div id="dc-powerlist"></div>
         <div class="dc-row"><button class="dc-btn" id="dc-powers-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+
+    <!-- Poses -->
+    <div class="dc-modal" id="dc-poses" hidden>
+      <div class="dc-card">
+        <h2>🕺 Poses</h2>
+        <p class="dc-small">Pick a pose! Your dragon lands and does it. Move to stop posing.</p>
+        <div class="dc-row" id="dc-poselist"></div>
+        <p class="dc-small" id="dc-poses-note"></p>
+        <div class="dc-row"><button class="dc-btn" id="dc-pose-stop" type="button" hidden>🛑 Stop posing</button><button class="dc-btn" id="dc-poses-close" type="button">✖ Close</button></div>
       </div>
     </div>
 
@@ -722,7 +734,7 @@ permalink: /games/dragon-city/
     var f = Math.sin(u.flap);
     u.wings.forEach(function (w) {
       w.pivot.rotation.z = w.s * (flying ? f * 0.7 + 0.12 : 0.35);
-      w.pivot.rotation.y = flying ? w.s * f * 0.12 : -w.s * 1.05;
+      w.pivot.rotation.y = flying ? w.s * f * 0.12 : w.s * 1.05; // folded wings point back along the body
       w.pivot.rotation.x = flying ? 0 : -0.25;
     });
     u.tail.forEach(function (t, i) { t.rotation.y = Math.sin(u.flap * 0.45 - i * 0.7) * 0.14; t.rotation.x = flying ? 0.04 : -0.05 + (i === 0 ? 0.12 : 0); });
@@ -741,6 +753,7 @@ permalink: /games/dragon-city/
     return { body: c, belly: lighter(c, 0.6), wing: lighter(c, 0.3), horn: t.horn === 0x3d2b2b ? 0xfff3d6 : t.horn, tribe: state.tribe, eye: 0x7ad0ff };
   }
   function buildPlayer() {
+    if (player.pose && player.obj) stopPose();
     if (player.obj) scene.remove(player.obj);
     player.obj = makeDragon(playerColors()); scene.add(player.obj);
     player.tag = textSprite((state.name || 'You') + ' (you)', { bg: 'rgba(183,155,255,.92)', fg: '#ffffff', size: 36 });
@@ -1159,6 +1172,7 @@ permalink: /games/dragon-city/
     var k = state.equipped[i]; if (!k || !started || anyModal()) { if (!k && started) news('🔒 Make a friend in a tribe to learn its power!'); return; }
     var now = clock.elapsedTime; if ((cooldown[k] || 0) > now) return;
     cooldown[k] = now + POWERS[k].cd;
+    if (player.pose) stopPose();
     FX[k]();
     var near = npcs.filter(function (n) { return n !== chatWith && n.pos.distanceTo(player.pos) < 45; });
     if (near.length && Math.random() < 0.8) { var n = pick(near), l = fillName(pick(['Wow, NAME! That was amazing!', 'Whoa! Do it again!', 'So cool! ✨', 'Ooh, ' + POWERS[k].name + '! Nice one!'])); setTimeout(function () { say(n, l); }, 600); }
@@ -1285,6 +1299,8 @@ permalink: /games/dragon-city/
   /* ---------- Player movement ---------- */
   function movePlayer(dt) {
     if (anyModal() || !started) { keys = {}; }
+    if (player.pose && (keys.up || keys.down || keys.left || keys.right || keys.rise || keys.sink)) stopPose();
+    if (player.pose) { player.walking = true; player.flying = false; player.speed = 0; player.obj.position.copy(player.pos); posePlayer(dt); $('dc-land-btn').textContent = '🛫 Fly'; return; }
     var boost = clock.elapsedTime < player.boostUntil;
     var g0 = groundAt(player.pos.x, player.pos.z, player.pos.y) + 1.15;
     // you're walking whenever your feet are on the ground and you aren't taking off
@@ -1328,6 +1344,7 @@ permalink: /games/dragon-city/
   }
   function toggleLand() {
     if (!started || anyModal()) return;
+    if (player.pose) stopPose();
     if (player.walking) { player.takeoff = true; player.landing = false; }
     else { player.landing = true; player.takeoff = false; }
   }
@@ -1365,6 +1382,17 @@ permalink: /games/dragon-city/
     scene.add(g); eggObjs[e.id] = { g: g, egg: egg, tag: null, last: '' };
   }
   function eggLabel(e) { var left = Math.max(0, e.at + HATCH_MS - Date.now()), m = Math.floor(left / 60000), s = Math.floor(left / 1000) % 60; return '🥚 ' + m + ':' + (s < 10 ? '0' : '') + s; }
+  var EGG_MOVES = 3;
+  function moveEgg(e) {
+    if ((e.moves || 0) >= EGG_MOVES) return 'That nest has already moved ' + EGG_MOVES + ' times. It wants to stay put now! 🪺';
+    var f = fwd(), x = player.pos.x + f.x * 5, z = player.pos.z + f.z * 5, y = groundAt(x, z, player.pos.y);
+    if (heightAt(x, z) < 0.8 && y < 1) return 'Eggs need to stay on land! Find a dry spot first.';
+    if (player.hugEgg === e) stopPose();
+    e.x = +x.toFixed(1); e.y = +y.toFixed(1); e.z = +z.toFixed(1); e.moves = (e.moves || 0) + 1; save();
+    var o = eggObjs[e.id]; if (o) { o.g.position.set(e.x, e.y, e.z); }
+    news('🪺 You carefully moved your egg\'s nest! ' + (EGG_MOVES - e.moves) + (EGG_MOVES - e.moves === 1 ? ' move' : ' moves') + ' left.');
+    return '';
+  }
   function spawnEgg(n) {
     // the nest appears on the ground between you and your friend
     var x = (player.pos.x + n.pos.x) / 2 + 2, z = (player.pos.z + n.pos.z) / 2 + 2, y = groundAt(x, z, Math.min(player.pos.y, n.pos.y));
@@ -1662,8 +1690,130 @@ permalink: /games/dragon-city/
     wasHome = nh;
   }
 
+  /* ---------- Poses ---------- */
+  var POSES = [
+    { k: 'sit', name: 'Sit', emoji: '🪑' }, { k: 'sleep', name: 'Curl up and nap', emoji: '😴' }, { k: 'wave', name: 'Wave hello', emoji: '👋' },
+    { k: 'roar', name: 'Happy roar', emoji: '🎉' }, { k: 'stretch', name: 'Wing stretch', emoji: '🪽' }, { k: 'dance', name: 'Dance', emoji: '💃' },
+    { k: 'bow', name: 'Bow', emoji: '🙇' }, { k: 'egg', name: 'Hug my egg', emoji: '🥚' }
+  ];
+  var poseFx = null, poseHeartAt = 0;
+  function nearestEgg(r) {
+    var best = null, bd = r || 20;
+    state.eggs.forEach(function (e) { var d = Math.hypot(e.x - player.pos.x, e.z - player.pos.z); if (d < bd) { bd = d; best = e; } });
+    return best;
+  }
+  function startPose(k) {
+    closeModals();
+    var g = groundAt(player.pos.x, player.pos.z, player.pos.y) + 1.15;
+    if (k === 'egg') {
+      var e = nearestEgg(25);
+      if (!e) { news('🥚 Fly next to one of your eggs first, then try Hug my egg!'); return; }
+      // lie down so the egg sits inside the curl of your body and tail
+      var lx = -1.9, lz = -1.6, c = Math.cos(player.yaw), s = Math.sin(player.yaw);
+      player.pos.x = e.x - (lx * c + lz * s); player.pos.z = e.z - (-lx * s + lz * c); g = groundAt(player.pos.x, player.pos.z, player.pos.y) + 1.15;
+      player.hugEgg = e;
+      news('🥚💛 You curled up around your egg to keep it warm. It will hatch twice as fast while you hug it!');
+    }
+    player.pos.y = g; player.speed = 0; player.vy = 0; player.landing = false; player.takeoff = false;
+    player.pose = k; player.poseT = 0;
+    if (poseFx) { player.obj.remove(poseFx); poseFx = null; }
+    if (k === 'sleep') { poseFx = textSprite('💤', { bg: 'rgba(255,255,255,0)', size: 60 }); poseFx.scale.set(4, 0.8, 1); poseFx.position.set(1.5, 3, 2); player.obj.add(poseFx); }
+    if (k === 'roar') { poseFx = bubbleSprite('ROOOAR! 🎉'); poseFx.position.set(0, 6, 1); player.obj.add(poseFx); }
+    if (k !== 'egg') news(POSES.filter(function (p) { return p.k === k; })[0].emoji + ' ' + (k === 'sleep' ? 'Zzz… ' : '') + 'Move to stop posing.');
+  }
+  function stopPose() {
+    var u = player.obj.userData;
+    player.pose = null; player.hugEgg = null;
+    u.body.position.set(0, 0, 0); u.body.rotation.set(0, 0, 0); u.body.scale.set(1, 1, 1);
+    u.head.rotation.set(0.12, 0, 0);
+    u.legs.forEach(function (l) { l.rotation.set(0, 0, 0); });
+    u.tail.forEach(function (t) { t.rotation.set(0, 0, 0); });
+    u.wings.forEach(function (w) { w.pivot.rotation.set(0, 0, 0); });
+    if (poseFx) { player.obj.remove(poseFx); poseFx = null; }
+  }
+  function posePlayer(dt) {
+    var u = player.obj.userData, t = (player.poseT += dt), b = u.body, h = u.head, L = u.legs, W = u.wings;
+    // start from a resting pose, then change what each pose needs
+    animDragon(player.obj, dt, 2, false, 0);
+    b.rotation.set(0, 0, 0); b.position.set(0, 0, 0); b.scale.set(1, 1, 1); h.rotation.set(0.12, 0, 0);
+    var e = Math.min(1, t * 3); // ease in
+    switch (player.pose) {
+      case 'sit':
+        b.rotation.x = -0.45 * e; b.position.set(0, 0.45 * e, -0.2 * e);
+        L[1].rotation.x = L[3].rotation.x = -1.1 * e; L[0].rotation.x = L[2].rotation.x = 0.35 * e;
+        u.tail.forEach(function (s) { s.rotation.y = 0.32 * e; s.rotation.x = 0.05; });
+        h.rotation.x = 0.35; h.rotation.z = Math.sin(t * 1.5) * 0.12; break;
+      case 'sleep':
+        b.position.y = -0.5 * e; b.scale.y = 1 + Math.sin(t * 1.6) * 0.03;
+        L.forEach(function (l) { l.rotation.x = 1.3 * e; });
+        u.tail.forEach(function (s) { s.rotation.y = 0.5 * e; s.rotation.x = 0; });
+        h.rotation.x = 0.55 * e; h.rotation.y = 0.7 * e;
+        if (poseFx) { poseFx.position.y = 2.6 + (t % 2) * 0.5; poseFx.material.opacity = 1 - (t % 2) / 2.2; } break;
+      case 'wave':
+        b.rotation.x = -0.6 * e; b.position.set(0, 0.8 * e, -0.3 * e);
+        L[1].rotation.x = L[3].rotation.x = -0.9 * e; L[0].rotation.x = 0.3;
+        L[2].rotation.x = -2.1 * e; L[2].rotation.z = 0.5 + Math.sin(t * 9) * 0.45;
+        h.rotation.x = 0.3; h.rotation.z = -0.15; break;
+      case 'roar':
+        b.rotation.x = -0.35 * e; b.position.set(0, 0.5 * e, 0);
+        L[1].rotation.x = L[3].rotation.x = -0.7 * e;
+        h.rotation.x = -0.45 * e + Math.sin(t * 20) * 0.03;
+        W.forEach(function (w) { w.pivot.rotation.set(0, w.s * 0.15, w.s * 0.55 * e); });
+        if (t > 2.5 && poseFx) { player.obj.remove(poseFx); poseFx = null; } break;
+      case 'stretch':
+        b.rotation.x = -0.12; h.rotation.x = -0.3 + Math.sin(t) * 0.05;
+        W.forEach(function (w) { w.pivot.rotation.set(0, 0, w.s * (0.15 + Math.sin(t * 1.2) * 0.12) * e); });
+        u.tail.forEach(function (s, i) { s.rotation.x = -0.08; s.rotation.y = Math.sin(t - i * 0.5) * 0.1; }); break;
+      case 'dance':
+        player.yaw += dt * 2.2; b.position.y = Math.abs(Math.sin(t * 5)) * 0.5; b.rotation.z = Math.sin(t * 5) * 0.2;
+        h.rotation.z = Math.sin(t * 5 + 1) * 0.25;
+        W.forEach(function (w) { w.pivot.rotation.set(0, 0, w.s * (0.3 + Math.sin(t * 10) * 0.25)); });
+        L.forEach(function (l, i) { l.rotation.x = Math.sin(t * 10 + i * 1.6) * 0.4; });
+        u.tail.forEach(function (s, i) { s.rotation.y = Math.sin(t * 6 - i * 0.6) * 0.3; }); break;
+      case 'bow':
+        var bb = t < 1 ? Math.sin(t * Math.PI) : 0.25;
+        b.rotation.x = 0.35 * Math.min(1, t * 2); h.rotation.x = 0.7 * Math.min(1, t * 2);
+        L[0].rotation.x = L[2].rotation.x = -0.5 * Math.min(1, t * 2);
+        break;
+      case 'egg':
+        b.position.y = -0.5 * e; b.scale.y = 1 + Math.sin(t * 1.6) * 0.025;
+        L.forEach(function (l) { l.rotation.x = 1.3 * e; });
+        u.tail.forEach(function (s, i) { s.rotation.y = 0.78 * e; s.rotation.x = 0; });
+        h.rotation.x = 0.45 * e; h.rotation.y = -1.45 * e;
+        W[0].pivot.rotation.set(-0.2, -0.55 * e, -0.15 * e); // the wing closest to the egg covers it like a blanket h.rotation.z = 0.2 * e;
+        var eg = player.hugEgg;
+        if (eg && state.eggs.indexOf(eg) > -1) {
+          eg.at -= dt * 1000; // hugging keeps the egg warm, so it hatches twice as fast
+          if (t > poseHeartAt) {
+            poseHeartAt = t + 0.7;
+            var hm = textSprite('💛', { bg: 'rgba(255,255,255,0)', size: 60 }), sx = eg.x + rand(-1, 1), sz = eg.z + rand(-1, 1);
+            hm.scale.set(4, 0.8, 1);
+            addFx(hm, 1.8, function (fx) { fx.obj.position.set(sx, eg.y + 2.5 + fx.t * 2, sz); fx.obj.material.opacity = 1 - fx.t / fx.life; });
+          }
+        } else if (eg) { player.hugEgg = null; stopPose(); news('🐣 Your egg hatched while you were hugging it!'); }
+        break;
+    }
+    player.obj.rotation.y = player.yaw;
+  }
+  function renderPoses() {
+    var box = $('dc-poselist'); box.innerHTML = '';
+    var egg = nearestEgg(25);
+    POSES.forEach(function (p) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn' + (player.pose === p.k ? ' on' : '');
+      b.textContent = p.emoji + ' ' + p.name;
+      if (p.k === 'egg' && !egg) { b.disabled = true; b.title = 'Fly next to one of your eggs first'; }
+      b.onclick = function () { if (player.pose) stopPose(); startPose(p.k); };
+      box.appendChild(b);
+    });
+    $('dc-poses-note').textContent = egg ? '🥚 Your egg is close by! Try Hug my egg.' : state.eggs.length ? '🥚 To hug your egg, fly next to it first.' : 'Tip: once you have a dragon egg, you can curl up around it!';
+    $('dc-pose-stop').hidden = !player.pose;
+  }
+  $('dc-poses-btn').addEventListener('click', function () { if (!started) return; closeModals(); renderPoses(); $('dc-poses').hidden = false; this.blur(); });
+  $('dc-poses-close').addEventListener('click', closeModals);
+  $('dc-pose-stop').addEventListener('click', function () { stopPose(); closeModals(); });
+
   /* ---------- Modals ---------- */
-  var MODALS = ['dc-start', 'dc-chat', 'dc-friends', 'dc-powers', 'dc-travel', 'dc-baby', 'dc-home'];
+  var MODALS = ['dc-start', 'dc-chat', 'dc-friends', 'dc-powers', 'dc-travel', 'dc-baby', 'dc-home', 'dc-poses'];
   function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
   function closeModals() { if (chatWith) closeChat(); MODALS.forEach(function (m) { if (m === 'dc-baby' && hatchQueue.length) return; if (m !== 'dc-start' || started) $(m).hidden = true; }); keys = {}; }
 
@@ -1672,7 +1822,15 @@ permalink: /games/dragon-city/
     if (state.babies.length || state.eggs.length) {
       var h = document.createElement('p'); h.className = 'dc-label'; h.textContent = '🐣 Baby dragons & eggs'; list.appendChild(h);
       state.babies.forEach(function (b) { var r = document.createElement('div'); r.className = 'dc-friend'; r.innerHTML = '<span class="dc-avatar">🐣</span><div><b></b><small></small></div>'; r.querySelector('.dc-avatar').style.background = '#' + new THREE.Color(b.color).getHexString(); r.querySelector('b').textContent = b.name; var w = npcById(b.with); r.querySelector('small').textContent = (TRIBE[b.tribe] ? TRIBE[b.tribe].emoji + ' ' + TRIBE[b.tribe].name : '') + (w ? ' · raised with ' + w.name : ''); list.appendChild(r); });
-      state.eggs.forEach(function (e) { var r = document.createElement('div'); r.className = 'dc-friend'; r.innerHTML = '<span class="dc-avatar">🥚</span><div><b></b><small></small></div>'; var w = npcById(e.with); r.querySelector('b').textContent = 'Egg' + (w ? ' with ' + w.name : ''); r.querySelector('small').textContent = 'Hatches in ' + eggLabel(e).replace('🥚 ', ''); list.appendChild(r); });
+      state.eggs.forEach(function (e) {
+        var r = document.createElement('div'); r.className = 'dc-friend'; r.innerHTML = '<span class="dc-avatar">🥚</span><div><b></b><small></small></div>'; var w = npcById(e.with);
+        var left = EGG_MOVES - (e.moves || 0);
+        r.querySelector('b').textContent = 'Egg' + (w ? ' with ' + w.name : ''); r.querySelector('small').textContent = 'Hatches in ' + eggLabel(e).replace('🥚 ', '') + ' · ' + left + (left === 1 ? ' move' : ' moves') + ' left';
+        var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'dc-btn'; mb.textContent = '🪺 Move here'; mb.disabled = left <= 0;
+        mb.title = left > 0 ? 'Move the nest to right in front of you' : 'This nest can\'t move any more';
+        mb.onclick = function () { var msg = moveEgg(e); if (msg) $('dc-friends-sub').textContent = msg; else renderFriends(); };
+        r.appendChild(mb); list.appendChild(r);
+      });
       var h2 = document.createElement('p'); h2.className = 'dc-label'; h2.textContent = '💛 Friends'; list.appendChild(h2);
     }
     $('dc-friends-sub').textContent = state.friends.length ? 'You have ' + state.friends.length + ' dragon ' + (state.friends.length === 1 ? 'friend' : 'friends') + '. Up to 3 can fly with you.' : 'No friends yet! Fly to a tribe, talk to the dragons and be kind. 💛';
@@ -1718,6 +1876,7 @@ permalink: /games/dragon-city/
 
   var PLACES = [{ label: '✨ Dragon Circle', x: 0, z: 22, yaw: Math.PI }].concat(TRIBES.map(function (t) { var a = t.angle; return { label: t.emoji + ' ' + t.name, x: t.home.x - Math.cos(a) * 30, z: t.home.z - Math.sin(a) * 30, yaw: Math.atan2(Math.cos(a), Math.sin(a)), sky: t.key === 'sky' }; }));
   function travelTo(p) {
+    if (player.pose) stopPose();
     player.pos.set(p.x, Math.max(groundAt(p.x, p.z, 999) + 12, p.sky ? 82 : 0), p.z); player.yaw = p.yaw; player.speed = 0; first = true;
     state.following.forEach(function (id, i) { var n = npcById(id); if (n) n.pos.copy(player.pos).add(new THREE.Vector3(0, 2, -6 - i * 4)); });
     closeModals();
