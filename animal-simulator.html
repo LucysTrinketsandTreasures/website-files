@@ -892,6 +892,8 @@ permalink: /games/animal-simulator/
       build: function (c) { return bird({ bodyC: c, headC: c, beakC: 0x2b2629, beakLen: 0.5, beakDown: 0.8, neckLen: 0.9, neckAngle: 0.1, legLen: 0.9, legC: shade(c, 0.85), wingC: shade(c, 0.9), head: 0.2, size: 1.05 }); } },
     dolphin: { name: 'Dolphin', emoji: '🐬', hab: 'water', speed: 3.4, baby: 'calf', looks: [['Blue-gray', 0x8aa8c8], ['Pink', 0xf2b8d0]],
       build: function (c) { return shark({ c: c }); } },
+    snowleopard: { name: 'Snow Leopard', emoji: '🐆', hab: 'land', speed: 2.8, baby: 'snow leopard cub', looks: [['Snowy', 0xdcdde2], ['Smoky', 0xbdbac0], ['Golden snow', 0xeadcbc, 1]],
+      build: function (c, p, r) { return quad({ rnd: r, fur: c, L: 1.55, W: 0.62, H: 0.6, legLen: 0.55, legT: 0.13, pawC: lighten(c, 0.3), head: 0.36, muzL: 0.14, muzW: 0.26, muzC: WHT, noseC: 0xd99aaa, ears: 'round', earIn: WHT, belly: WHT, tail: 'bushy', tailS: 2, tailTip: 0x3a3436, pattern: 'spots', spotN: 42, spotR: 0.058, patC: 0x4a4650, eyeC: 0x8fc8e0, size: 1.05 }); } },
     whale: { name: 'Whale', emoji: '🐳', hab: 'water', speed: 1.8, baby: 'whale calf', looks: [['Blue', 0x4a78b8], ['Orca', 0x2b2629]],
       build: function (c) { var m = shark({ c: c }); m.scale.multiplyScalar(1.9); return m; } }
   };
@@ -974,7 +976,7 @@ permalink: /games/animal-simulator/
     chicken: 'chicken', hen: 'chicken', rooster: 'chicken', chick: 'chicken', eagle: 'eagle', hawk: 'eagle', falcon: 'eagle',
     flamingo: 'flamingo', dolphin: 'dolphin', whale: 'whale', orca: 'whale'
   };
-  var PHRASES = [['polar bear', 'polarbear'], ['red panda', 'panda', 'Red panda'], ['guinea pig', 'hamster'], ['t rex', 'dinosaur'], ['killer whale', 'whale', 'Orca'],
+  var PHRASES = [['snow leopard', 'snowleopard'], ['polar bear', 'polarbear'], ['red panda', 'panda', 'Red panda'], ['guinea pig', 'hamster'], ['t rex', 'dinosaur'], ['killer whale', 'whale', 'Orca'],
     ['maine coon', 'cat', null, 'Maine Coon'], ['golden retriever', 'dog', null, 'Golden Retriever'], ['bald eagle', 'eagle', 'Bald eagle']];
   var BREED_WORDS = { tabby: ['cat', 'Tabby'], calico: ['cat', 'Calico'], siamese: ['cat', 'Siamese'], persian: ['cat', 'Persian'], tuxedo: ['cat', 'Tuxedo'], ragdoll: ['cat', 'Ragdoll'],
     beagle: ['dog', 'Beagle'], poodle: ['dog', 'Poodle'], corgi: ['dog', 'Corgi'], labrador: ['dog', 'Labrador'], lab: ['dog', 'Labrador'], pug: ['dog', 'Pug'], retriever: ['dog', 'Golden Retriever'], husky: ['dog', 'Husky'], dalmatian: ['dog', 'Dalmatian'] };
@@ -1186,7 +1188,7 @@ permalink: /games/animal-simulator/
   var ZONES = {
     city: { x1: 26, x2: 170, z1: -170, z2: 170, kinds: [['cat', 6], ['dog', 7], ['squirrel', 3], ['mouse', 2], ['parrot', 2]] },
     meadow: { x1: -19, x2: 19, z1: -170, z2: 170, kinds: [['horse', 2], ['cow', 2], ['sheep', 3], ['pig', 2], ['chicken', 3], ['goat', 1], ['bunny', 2], ['duck', 3], ['unicorn', 1], ['butterfly', 3]] },
-    forest: { x1: -170, x2: -28, z1: -170, z2: 170, kinds: [['deer', 4], ['fox', 3], ['bunny', 4], ['wolf', 2], ['bear', 2], ['owl', 2], ['squirrel', 3], ['frog', 3], ['butterfly', 3], ['raccoon', 2], ['fish', 4], ['turtle', 2]] }
+    forest: { x1: -170, x2: -28, z1: -170, z2: 170, kinds: [['deer', 4], ['fox', 3], ['bunny', 4], ['wolf', 2], ['bear', 2], ['owl', 2], ['squirrel', 3], ['frog', 3], ['butterfly', 3], ['raccoon', 2], ['fish', 4], ['turtle', 2], ['snowleopard', 2]] }
   };
   var npcs = [];
   function randomLook(type) {
@@ -1443,7 +1445,7 @@ permalink: /games/animal-simulator/
   function previewSet(a) {
     previewInit(); if (prev.obj) prev.sc.remove(prev.obj);
     prev.obj = makeAnimal(a); prev.sc.add(prev.obj);
-    var b = new THREE.Box3().setFromObject(prev.obj), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), dd = Math.max(s.x, s.y, s.z) * 1.9 + 0.8;
+    var b = new THREE.Box3().setFromObject(prev.obj), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), dd = Math.max(s.y * 2.6, s.x * 1.8, s.z * 1.15) + 0.8;
     prev.cam.position.set(c.x + dd * 0.55, c.y + dd * 0.35, c.z + dd * 0.8); prev.cam.lookAt(c);
     $('as-preview-label').textContent = kindEmoji(a) + ' ' + (a.label || kindLabel(a)) + (a.breed && (a.type === 'cat' || a.type === 'dog') ? ' · ' + a.breed : '') + (a.color && a.type !== 'custom' ? ' · ' + a.color : '');
   }
