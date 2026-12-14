@@ -1425,6 +1425,14 @@ permalink: /games/animal-simulator/
     if (player.obj) player.obj.updateMatrixWorld(true);
     babyObjs.forEach(function (x) {
       var m = x.mesh, moving = false, tx, tz, spd = 7; if (x.tag) x.tag.visible = !x.b.carry;
+      if (x.b.grown) {
+        // grown-ups live on their own and wander around their own spot
+        var an = x.b.anchor || (x.b.anchor = { x: m.position.x, z: m.position.z });
+        if (!x.home || Math.hypot(x.home.x - m.position.x, x.home.z - m.position.z) < 0.4) { var ga = rand(0, 6.28), gr = rand(2, 12), gx = an.x + Math.cos(ga) * gr, gz = an.z + Math.sin(ga) * gr; x.home = blocked(gx, gz, 0.6) || inWater(gx, gz) ? { x: an.x, z: an.z } : { x: gx, z: gz }; x.wait = rand(2, 6); }
+        if (x.wait > 0) x.wait -= dt; else { tx = x.home.x; tz = x.home.z; spd = 2.2; }
+        if (tx != null) { var gdx = tx - m.position.x, gdz = tz - m.position.z, gd = Math.hypot(gdx, gdz); if (gd > 0.4) { var gst = Math.min(gd, spd * dt); m.position.x += gdx / gd * gst; m.position.z += gdz / gd * gst; moving = true; var gw = Math.atan2(gdx, gdz); m.rotation.y += (((gw - m.rotation.y + Math.PI) % 6.283 + 6.283) % 6.283 - Math.PI) * Math.min(1, dt * 8); } }
+        m.position.y = groundY(m.position.x, m.position.z); animatePet(m, t, moving ? 1 : 0, m.position.distanceTo(player.pos) < 6 ? player.pos : null); return;
+      }
       if (x.b.carry && player.obj) {
         // riding on your back
         var c = carried++, seat = player.obj.userData.seatY || (player.size ? player.size.y / player.obj.scale.y * 0.8 : 0.9);
@@ -1474,7 +1482,12 @@ permalink: /games/animal-simulator/
     });
     state.babies.forEach(function (b) {
       if (!b.born) b.born = now;
-      if (!b.grown && now >= b.born + GROW_MS) { b.grown = true; changed = true; news('🎓 ' + b.name + ' grew up! They\'re all grown, but they\'ll always be part of your family. 💛'); }
+      if (b.grown && (b.carry || b.stay || b.atHome)) { b.carry = false; b.stay = null; b.atHome = false; changed = true; }
+      if (!b.grown && now >= b.born + GROW_MS) {
+        var o = babyObjs.filter(function (x) { return x.b === b; })[0], at = o ? o.mesh.position : player.pos;
+        b.grown = true; b.carry = false; b.stay = null; b.atHome = false; b.anchor = { x: +at.x.toFixed(1), z: +at.z.toFixed(1) }; changed = true;
+        news('🎓 ' + b.name + ' grew up and is living on their own now! Find them in 👪 Family to visit. 💛');
+      }
     });
     if (changed) { save(); syncBabies(); if (!$('as-family').hidden) renderFamily(); }
   }
@@ -1684,12 +1697,17 @@ permalink: /games/animal-simulator/
       var r = document.createElement('div'); r.className = 'as-fam';
       r.innerHTML = '<span class="as-av"></span><div><b></b><small></small></div>';
       r.querySelector('.as-av').textContent = kindEmoji(b); r.querySelector('b').textContent = b.name + (b.gender === 'boy' ? ' ♂' : ' ♀') + (b.grown ? ' 🎓' : '');
-      var where = b.carry ? ' · 🎒 riding on your back' : b.atHome ? ' · 🏠 at home' : b.stay ? ' · 🏡 waiting where you left them' : ' · 🐾 following you';
+      var where = b.grown ? ' · 🌿 living on their own' : b.carry ? ' · 🎒 riding on your back' : b.atHome ? ' · 🏠 at home' : b.stay ? ' · 🏡 waiting where you left them' : ' · 🐾 following you';
       var sm = r.querySelector('small'); sm.textContent = (b.grown ? 'Grown-up ' : 'Baby ') + (b.type === 'custom' ? b.customName : kindLabel(b)).toLowerCase() + (b.parent ? ' · with ' + b.parent : '') + (b.grown ? '' : ' · grows up in ');
       if (!b.grown) { var cd2 = document.createElement('span'); cd2.className = 'as-cd'; cd2.dataset.until = (b.born || now) + GROW_MS; cd2.textContent = mmss((b.born || now) + GROW_MS - now); sm.appendChild(cd2); }
       sm.appendChild(document.createTextNode(where));
       var bx = document.createElement('div'); bx.style.display = 'flex'; bx.style.flexDirection = 'column'; bx.style.gap = '4px'; bx.style.flex = 'none';
       function mb(label, fn) { var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'as-btn'; bt.style.padding = '4px 10px'; bt.style.fontSize = '.82rem'; bt.textContent = label; bt.onclick = fn; bx.appendChild(bt); }
+      if (b.grown) {
+        mb('📍 Visit', function () { var o = babyObjs[i]; if (!o) return; var q = freeSpot(o.mesh.position.x + 3, o.mesh.position.z + 3); player.pos.set(q.x, 0, q.z); player.y = 0; firstCam = true; closeModals(); news('👋 You visited ' + b.name + '!'); });
+        mb('✏️ Rename', function () { var v = (window.prompt('New name for ' + b.name + ' (12 letters or less):', b.name) || '').replace(/\s+/g, ' ').trim().slice(0, 12); if (v && !NOT_OK.some(function (w) { return v.toLowerCase().indexOf(w) > -1; })) { b.name = v; save(); syncBabies(); renderFamily(); } });
+        r.appendChild(bx); list.appendChild(r); return;
+      }
       if (!b.carry) mb('🎒 Pick up', function () {
         if (state.babies.filter(function (x) { return x.carry; }).length >= MAX_CARRY) { $('as-family-sub').textContent = 'You can carry ' + MAX_CARRY + ' at a time on your back. Put one down first!'; return; }
         b.carry = true; b.stay = null; b.atHome = false; save(); news('🎒 You picked up ' + b.name + '! They\'re riding on your back.'); renderFamily(); });
@@ -1816,6 +1834,7 @@ permalink: /games/animal-simulator/
     if (!hits.length) return;
     var o = hits[0].object; while (o && !babyObjs.some(function (x) { return x.mesh === o; })) o = o.parent;
     var x = babyObjs.filter(function (b) { return b.mesh === o; })[0]; if (!x) return;
+    if (x.b.grown) { news('💛 ' + x.b.name + ' is all grown up and lives on their own now!'); return; }
     if (!x.b.carry && x.mesh.position.distanceTo(player.pos) > 12) { news('🐾 Walk closer to ' + x.b.name + ' to pick them up!'); return; }
     toggleCarry(x.b);
   });
