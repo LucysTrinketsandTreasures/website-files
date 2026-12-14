@@ -1,0 +1,49 @@
+/* Shared look for the 3D animal games */
+.z3-wrap { max-width: 1100px; margin: 0 auto; padding: 0 12px 30px; text-align: center; }
+.z3-title { font-family: var(--font-script); font-size: 3rem; margin: 10px 0 0; }
+.z3-sub { color: var(--ink-soft); margin: 4px 0 14px; }
+.z3-game { position: relative; width: 100%; height: min(78vh, 640px); min-height: 460px; border-radius: 22px; overflow: hidden; background: #a8dcff; box-shadow: 0 8px 26px rgba(74,63,79,.18); touch-action: none; user-select: none; -webkit-user-select: none; }
+.z3-game:fullscreen, .z3-game.z3-fake-fs { height: 100vh; width: 100vw; border-radius: 0; }
+.z3-game.z3-fake-fs { position: fixed; inset: 0; z-index: 9999; }
+.z3-game canvas.z3-main { display: block; width: 100%; height: 100%; }
+.z3-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; z-index: 2; }
+.z3-chip, .z3-hbtn { pointer-events: auto; font: inherit; font-weight: 700; font-size: .9rem; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.9); border: 2px solid var(--z3-accent, #ffc2d9); color: #4a3f4f; }
+.z3-hbtn { cursor: pointer; } .z3-hbtn:hover { background: #fff6fa; }
+.z3-help { position: absolute; right: 10px; bottom: 10px; font-size: .78rem; background: rgba(255,255,255,.85); padding: 5px 10px; border-radius: 10px; color: #4a3f4f; z-index: 2; }
+.z3-news { position: absolute; top: 56px; left: 10px; display: flex; flex-direction: column; gap: 6px; max-width: min(360px, 70%); pointer-events: none; z-index: 2; }
+.z3-newsitem { background: rgba(255,255,255,.94); border-left: 5px solid var(--z3-accent2, #ff9ec4); padding: 7px 11px; border-radius: 12px; font-weight: 600; font-size: .88rem; text-align: left; color: #4a3f4f; box-shadow: 0 3px 10px rgba(0,0,0,.1); animation: z3-in .3s ease; transition: opacity .5s; }
+@keyframes z3-in { from { transform: translateX(-20px); opacity: 0; } }
+.z3-prompt { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); background: rgba(255,255,255,.96); padding: 8px 16px; border-radius: 999px; font-weight: 700; color: #4a3f4f; box-shadow: 0 4px 12px rgba(0,0,0,.15); cursor: pointer; z-index: 2; }
+.z3-touch { display: none; }
+@media (hover: none), (max-width: 700px) { .z3-touch { display: block; } .z3-hide-sm { display: none; } .z3-prompt { bottom: 175px; } }
+.z3-pad { position: absolute; left: 14px; bottom: 14px; width: 150px; height: 150px; z-index: 2; }
+.z3-tb { width: 50px; height: 50px; border-radius: 16px; border: 2px solid #fff; background: rgba(255,255,255,.78); font-size: 1.3rem; padding: 0; }
+.z3-pad .z3-tb { position: absolute; }
+.z3-tb-u { left: 50px; top: 0; } .z3-tb-d { left: 50px; top: 100px; } .z3-tb-l { left: 0; top: 50px; } .z3-tb-r { left: 100px; top: 50px; }
+.z3-pad2 { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+.z3-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(60,40,80,.32); padding: 12px; z-index: 5; }
+.z3-modal[hidden] { display: none; }
+.z3-card { background: #fffdf9; border-radius: 22px; padding: 18px; width: 100%; max-width: 480px; max-height: 100%; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.25); color: #4a3f4f; box-sizing: border-box; }
+.z3-card.z3-wide { max-width: 640px; }
+.z3-card h2 { margin: 0 0 6px; font-family: var(--font-script); font-size: 2rem; }
+.z3-small { font-size: .9rem; color: var(--ink-soft); margin: 4px 0 10px; }
+.z3-label { font-weight: 700; margin: 12px 0 6px; display: block; }
+.z3-input { box-sizing: border-box; font: inherit; width: 100%; padding: 9px 14px; border-radius: 999px; border: 2px solid var(--z3-accent, #ffc2d9); }
+.z3-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 0; }
+.z3-col { flex-direction: column; }
+.z3-btn { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--z3-accent, #ffc2d9); background: #fff; color: #4a3f4f; cursor: pointer; }
+.z3-btn:hover { background: #fff6fa; } .z3-btn.on { background: var(--z3-accent, #ffc2d9); }
+.z3-btn.z3-main { background: var(--z3-main, #ff8fb8); border-color: var(--z3-main, #ff8fb8); color: #fff; }
+.z3-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.z3-err { color: #d6456b; font-weight: 700; min-height: 1.2em; margin: 6px 0 0; }
+.z3-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #fff; box-shadow: 0 3px 10px rgba(74,63,79,.08); margin: 6px 0; text-align: left; }
+.z3-item > div { flex: 1; display: flex; flex-direction: column; }
+.z3-item small { color: var(--ink-soft); }
+.z3-item .z3-av { font-size: 1.6rem; width: 42px; text-align: center; }
+.z3-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 200px; overflow-y: auto; padding: 4px; margin-top: 8px; }
+.z3-pick { font: inherit; font-size: .82rem; font-weight: 700; padding: 6px 4px; border-radius: 14px; border: 2px solid #f2eaf6; background: #fff; cursor: pointer; color: #4a3f4f; }
+.z3-pick span { display: block; font-size: 1.5rem; }
+.z3-pick.on { background: #fff0f6; border-color: var(--z3-main, #ff8fb8); }
+.z3-bar { height: 12px; background: #f0e8f6; border-radius: 999px; overflow: hidden; margin: 6px 0; }
+.z3-bar i { display: block; height: 100%; background: var(--z3-main, #ff8fb8); border-radius: 999px; transition: width .3s; }
+.z3-big { font-size: 2.4rem; }
