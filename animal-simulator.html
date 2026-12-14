@@ -13,6 +13,7 @@ permalink: /games/animal-simulator/
     <div class="as-hud">
       <span class="as-chip" id="as-where">📍 Meadow</span>
       <span class="as-chip" id="as-who">🐾</span>
+      <button class="as-hbtn" id="as-home-btn" type="button">🏠 <span class="as-hide-sm">Home</span></button>
       <button class="as-hbtn" id="as-family-btn" type="button">👪 <span class="as-hide-sm">Family</span></button>
       <button class="as-hbtn" id="as-travel-btn" type="button">🗺️ <span class="as-hide-sm">Go to</span></button>
       <button class="as-hbtn" id="as-change-btn" type="button">🔄 <span class="as-hide-sm">Change animal</span></button>
@@ -75,6 +76,16 @@ permalink: /games/animal-simulator/
         <p class="as-small" id="as-family-sub"></p>
         <div id="as-familylist"></div>
         <div class="as-row"><button class="as-btn" id="as-family-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+
+    <div class="as-modal" id="as-home" hidden>
+      <div class="as-card">
+        <h2 id="as-home-title">🏠 Build your home</h2>
+        <p class="as-small" id="as-home-sub"></p>
+        <div id="as-homebody"></div>
+        <p class="as-err" id="as-home-err"></p>
+        <div class="as-row"><button class="as-btn" id="as-home-close" type="button">✖ Close</button></div>
       </div>
     </div>
 
@@ -165,7 +176,17 @@ permalink: /games/animal-simulator/
   var LEG = new THREE.CylinderGeometry(1, 0.85, 1, 10);
   var CONE = new THREE.ConeGeometry(1, 1, 12);
   var matCache = {};
-  function lm(c) { var k = new THREE.Color(c).getHex(); return matCache[k] || (matCache[k] = new THREE.MeshLambertMaterial({ color: k })); }
+  // a soft, made-in-code fur texture: thousands of tiny hair strokes, so animals look furry instead of plastic
+  var FUR_TEX = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 256; var g = c.getContext('2d');
+    g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 5200; i++) {
+      var x = Math.random() * 256, y = Math.random() * 256, l = 3 + Math.random() * 7, v = 200 + Math.floor(Math.random() * 55);
+      g.strokeStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.55)'; g.lineWidth = 0.8 + Math.random(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 2, y + l); g.stroke();
+    }
+    var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
+  })();
+  function lm(c) { var k = new THREE.Color(c).getHex(); return matCache[k] || (matCache[k] = new THREE.MeshPhongMaterial({ color: k, map: FUR_TEX, bumpMap: FUR_TEX, bumpScale: 0.015, shininess: 6, specular: 0x111111 })); }
   var highlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   function shade(c, f) { return new THREE.Color(c).multiplyScalar(f).getHex(); }
   function lighten(c, f) { return new THREE.Color(c).lerp(new THREE.Color(0xffffff), f).getHex(); }
@@ -216,6 +237,8 @@ permalink: /games/animal-simulator/
     var L = t.bodyL, W = t.bodyW * (t.fluffy ? 1.08 : 1), H = t.bodyH * (t.fluffy ? 1.08 : 1), legH = t.legLen, hs = t.head * (p.baby ? 1.2 : 1);
     var by = legH + H * 0.38;
     var torso = blob(body, furM, W / 2, H / 2, L / 2, 0, by, 0);
+    blob(body, furM, W * 0.46, H * 0.5, L * 0.28, 0, by - H * 0.06, L * 0.3);   // chest
+    [-1, 1].forEach(function (s) { blob(body, furM, W * 0.24, H * 0.34, L * 0.2, s * W * 0.22, by - H * 0.05, -L * 0.3); blob(body, furM, W * 0.2, H * 0.3, L * 0.16, s * W * 0.22, by - H * 0.08, L * 0.3); }); // hips and shoulders
 
     function onBody(m, r, flat) {   // a little patch sitting on the back or sides
       var z = (rnd() - 0.5) * 0.78 * L, f = Math.sqrt(Math.max(0.05, 1 - Math.pow(2 * z / L, 2))), a = (rnd() - 0.5) * 2.6;
@@ -235,6 +258,7 @@ permalink: /games/animal-simulator/
     [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(function (q) {
       var g = new THREE.Group(); g.position.set(q[0] * W * 0.28, hipY, q[1] * L * 0.31); body.add(g);
       var leg = new THREE.Mesh(LEG, legM); leg.scale.set(t.legT, hipY, t.legT); leg.position.y = -hipY / 2; g.add(leg);
+      blob(g, legM, t.legT * 1.3, hipY * 0.3, t.legT * 1.45, 0, -hipY * 0.18, 0); // upper leg is thicker than the lower leg
       var pawM = t.whitePaws || t.husky ? white : pointM;
       blob(g, pawM, t.legT * 1.25, t.legT * 0.8, t.legT * 1.5, 0, -hipY + t.legT * 0.8, t.legT * 0.4);
       if (t.poodle) blob(g, lm(light), t.legT * 2, t.legT * 1.8, t.legT * 2, 0, -hipY + t.legT * 2.6, 0);
@@ -337,6 +361,7 @@ permalink: /games/animal-simulator/
   function legPivot(parent, x, y, z, len, thick, m, pawM, dir) {
     var g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
     var l = new THREE.Mesh(LEG, m); l.scale.set(thick, len, thick); l.position.y = -len / 2; g.add(l);
+    blob(g, m, thick * 1.28, len * 0.3, thick * 1.4, 0, -len * 0.18, 0);
     if (pawM) blob(g, pawM, thick * 1.2, thick * 0.75, thick * 1.4, 0, -len + thick * 0.7, thick * 0.3);
     g.userData.dir = dir; return g;
   }
@@ -364,6 +389,8 @@ permalink: /games/animal-simulator/
     var M = o.glow ? gm : lm, furM = M(o.fur), L = o.L, W = o.W, H = o.H, legH = o.legLen, hs = o.head;
     var by = legH + H * 0.38;
     var torso = blob(body, furM, W / 2, H / 2, L / 2, 0, by, 0);
+    blob(body, furM, W * 0.46, H * 0.5, L * 0.27, 0, by - H * 0.06, L * 0.3);
+    [-1, 1].forEach(function (s) { blob(body, furM, W * 0.24, H * 0.34, L * 0.2, s * W * 0.22, by - H * 0.05, -L * 0.3); });
     var patM = lm(o.patC != null ? o.patC : BLK);
     function fac(z) { return Math.sqrt(Math.max(0.05, 1 - Math.pow(2 * z / L, 2))); }
     if (o.belly != null) blob(body, M(o.belly), W * 0.4, H * 0.3, L * 0.4, 0, by - H * 0.2, 0);
@@ -1019,6 +1046,11 @@ permalink: /games/animal-simulator/
     if (r() < 0.25) o.horns = 'trike';
     return quad(o);
   }
+  var SHADOW_G = new THREE.CircleGeometry(1, 24), SHADOW_M = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(0,0,0,0.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  })();
   function makeAnimal(a, baby) {
     var p = { id: a.id || '', name: a.name || '', type: a.type, breed: a.breed, color: a.color, gender: a.gender || 'girl', baby: !!baby, special: a.special || null }, m;
     if (a.type === 'custom') { m = customMesh(a); if (baby) m.scale.multiplyScalar(0.6); if (a.special) applySpecial(m, a.special); }
@@ -1032,6 +1064,8 @@ permalink: /games/animal-simulator/
       if (baby && (a.type === 'cat' || a.type === 'dog')) m.scale.multiplyScalar(0.6);
     }
     m.userData.phase = m.userData.phase || Math.random() * 10;
+    var bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), sh = new THREE.Mesh(SHADOW_G, SHADOW_M);
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.scale.set(Math.max(0.4, sz.x * 0.75) / m.scale.x, Math.max(0.5, sz.z * 0.55) / m.scale.z, 1); sh.renderOrder = -1; m.add(sh); m.userData.shadow = sh;
     return m;
   }
   function kindKey(a) { return a.type === 'custom' ? 'custom:' + String(a.customName).toLowerCase() : a.type; }
@@ -1044,7 +1078,7 @@ permalink: /games/animal-simulator/
   var KEY = 'animalSim.v1', state;
   try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
   if (!state || typeof state !== 'object') state = { animal: null, babies: [], pos: null };
-  state.babies = state.babies || [];
+  state.babies = state.babies || []; state.pending = state.pending || []; state.decor = state.decor || [];
   function save() {
     if (started && player.obj) state.pos = { x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1), yaw: +player.yaw.toFixed(2) };
     try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
@@ -1066,11 +1100,11 @@ permalink: /games/animal-simulator/
   var BOXG = new THREE.BoxGeometry(1, 1, 1), CYLG = new THREE.CylinderGeometry(1, 1, 1, 12), SPHG = new THREE.SphereGeometry(1, 14, 10), CONEG = new THREE.ConeGeometry(1, 1, 10);
 
   /* ---------- World: the city (east), the meadow (middle) and the forest (west) ---------- */
-  var EDGE = 175, colliders = [], RIVER = { x1: -102, x2: -88 }, POND = { x: 0, z: -95, r: 14 };
+  var EDGE = 175, ZMIN = -320, SNOW_Z = -178, colliders = [], RIVER = { x1: -102, x2: -88 }, POND = { x: 0, z: -95, r: 14 };
   function inRiver(x, z) { return x > RIVER.x1 && x < RIVER.x2 && Math.abs(z) > 5; }
   function inPond(x, z) { return Math.hypot(x - POND.x, z - POND.z) < POND.r; }
   function inWater(x, z) { return inRiver(x, z) || inPond(x, z); }
-  function zoneOf(x) { return x > 22 ? 'city' : x < -22 ? 'forest' : 'meadow'; }
+  function zoneOf(x, z) { if (z != null && z < SNOW_Z) return 'snow'; return x > 22 ? 'city' : x < -22 ? 'forest' : 'meadow'; }
   function windowTex(wall) {
     var c = document.createElement('canvas'); c.width = 64; c.height = 64; var g = c.getContext('2d');
     g.fillStyle = wall; g.fillRect(0, 0, 64, 64);
@@ -1122,7 +1156,9 @@ permalink: /games/animal-simulator/
     for (i = 0; i < 10; i++) { var a = i / 10 * Math.PI * 2; mk(SPHG, new THREE.MeshLambertMaterial({ color: 0x5fae4a }), POND.x + Math.cos(a) * (POND.r - 2), 0.18, POND.z + Math.sin(a) * (POND.r - 2), 1, 0.06, 1); }
     var barn = new THREE.Group(); barn.position.set(-2, 0, 70); scene.add(barn);
     mk(BOXG, new THREE.MeshLambertMaterial({ color: 0xd8483a }), 0, 4, 0, 14, 8, 10, barn);
-    var roof = mk(new THREE.CylinderGeometry(7.6, 7.6, 10.4, 3, 1), new THREE.MeshLambertMaterial({ color: 0x6a4a3a }), 0, 9.6, 0, 1, 1, 1, barn); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2; roof.scale.set(1, 1, 0.55);
+    var rA = mk(BOXG, new THREE.MeshLambertMaterial({ color: 0x6a4a3a }), -3.75, 10, 0, 8.8, 0.4, 10.8, barn); rA.rotation.z = 0.5; var rB = mk(BOXG, new THREE.MeshLambertMaterial({ color: 0x6a4a3a }), 3.75, 10, 0, 8.8, 0.4, 10.8, barn); rB.rotation.z = -0.5;
+    var bg = new THREE.Shape(); bg.moveTo(-7, 0); bg.lineTo(7, 0); bg.lineTo(0, 3.9); bg.lineTo(-7, 0);
+    [-5, 5].forEach(function (z) { var gb = new THREE.Mesh(new THREE.ShapeGeometry(bg), new THREE.MeshLambertMaterial({ color: 0xd8483a, side: THREE.DoubleSide })); gb.position.set(0, 8, z); barn.add(gb); });
     mk(BOXG, new THREE.MeshLambertMaterial({ color: 0xffffff }), 0, 3, 5.05, 5, 6, 0.2, barn); mk(BOXG, new THREE.MeshLambertMaterial({ color: 0x8a2a22 }), 0, 3, 5.15, 4.4, 5.4, 0.2, barn);
     colliders.push({ x1: -9.5, x2: 5.5, z1: 64.5, z2: 75.5 });
     var fence = new THREE.MeshLambertMaterial({ color: 0xf4ead8 });
@@ -1149,8 +1185,64 @@ permalink: /games/animal-simulator/
     for (i = 0; i < 30; i++) { x = rand(-170, -28); z = rand(-170, 170); if (inRiver(x, z)) continue; mk(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x9e9a96 }), x, 0.4, z, rand(0.6, 1.4)); }
     for (i = 0; i < 12; i++) { x = rand(-170, -28); z = rand(-170, 170); if (inRiver(x, z)) continue; var lg = mk(CYLG, new THREE.MeshLambertMaterial({ color: 0x8a6142 }), x, 0.5, z, 0.5, 4, 0.5); lg.rotation.z = Math.PI / 2; lg.rotation.y = rand(0, 3); }
     for (i = 0; i < 50; i++) { x = rand(-170, -28); z = rand(-170, 170); if (inRiver(x, z)) continue; mk(CYLG, new THREE.MeshLambertMaterial({ color: 0xf4ecd8 }), x, 0.25, z, 0.1, 0.5, 0.1); mk(new THREE.SphereGeometry(1, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: pick([0xe8443a, 0xf2a03a, 0xc39bff]) }), x, 0.45, z, 0.35, 0.25, 0.35); }
+    buildSnow();
     // signs
     sign('🏙️ City', 24, -14); sign('🌲 Forest', -24, -14); sign('🌼 Meadow & Farm', 0, -4);
+  }
+  var snowFall = null;
+  function buildSnow() {
+    var depth = SNOW_Z - ZMIN, cz = (SNOW_Z + ZMIN) / 2, i, x, z;
+    var snowG = mk(new THREE.PlaneGeometry(EDGE * 2 + 40, depth + 6), new THREE.MeshLambertMaterial({ color: 0xf4f8ff }), 0, 0.03, cz); snowG.rotation.x = -Math.PI / 2;
+    // soft snowbanks mark where the snow begins
+    for (x = -172; x < 172; x += 7) if (Math.abs(x) > 6) mk(SPHG, new THREE.MeshLambertMaterial({ color: 0xffffff }), x + rand(-1, 1), 0.2, SNOW_Z + 1, rand(2.5, 3.6), rand(0.6, 1), rand(1.4, 2));
+    // big mountains at the back
+    for (i = 0; i < 13; i++) { x = -180 + i * 30 + rand(-6, 6); var h = rand(50, 85), mt = new THREE.Group(); mt.position.set(x, 0, ZMIN - 25 + rand(-8, 8)); scene.add(mt);
+      mk(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0x9aa4b8 }), 0, h / 2, 0, h * 0.55, h, h * 0.55, mt);
+      mk(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0xffffff }), 0, h * 0.78, 0, h * 0.25, h * 0.44, h * 0.25, mt); }
+    // snowy pine trees
+    for (i = 0; i < 170; i++) {
+      x = rand(-172, 172); z = rand(ZMIN + 6, SNOW_Z - 4); if (Math.abs(x) < 8 && z > -215) continue; if (Math.hypot(x - 60, z + 250) < 22 || Math.hypot(x + 60, z + 230) < 12) continue;
+      var sc = rand(0.8, 1.5);
+      mk(CYLG, new THREE.MeshLambertMaterial({ color: 0x6a4a32 }), x, 1.4 * sc, z, 0.3 * sc, 2.8 * sc, 0.3 * sc);
+      for (var k = 0; k < 3; k++) { mk(CONEG, new THREE.MeshLambertMaterial({ color: 0x2f6a4a }), x, (3 + k * 1.4) * sc, z, (2.4 - k * 0.6) * sc, 2.4 * sc, (2.4 - k * 0.6) * sc); mk(CONEG, new THREE.MeshLambertMaterial({ color: 0xffffff }), x, (3.5 + k * 1.4) * sc, z, (1.9 - k * 0.5) * sc, 1.3 * sc, (1.9 - k * 0.5) * sc); }
+      colliders.push({ c: true, x: x, z: z, r: 0.55 * sc });
+    }
+    for (i = 0; i < 45; i++) { x = rand(-170, 170); z = rand(ZMIN + 8, SNOW_Z - 6); mk(SPHG, new THREE.MeshLambertMaterial({ color: 0xffffff }), x, 0.3, z, rand(1.5, 3), rand(0.5, 1), rand(1.5, 3)); }
+    for (i = 0; i < 20; i++) { x = rand(-170, 170); z = rand(ZMIN + 8, SNOW_Z - 6); mk(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x8a92a0 }), x, 0.4, z, rand(0.8, 1.6)); mk(SPHG, new THREE.MeshLambertMaterial({ color: 0xffffff }), x, 1.05, z, 0.9, 0.3, 0.9); }
+    // frozen pond (fun to slide across!)
+    mk(new THREE.CylinderGeometry(20, 20, 0.12, 36), new THREE.MeshPhongMaterial({ color: 0xbfe6ff, shininess: 90, specular: 0xffffff }), 60, 0.06, -250);
+    // an igloo
+    var ig = new THREE.Group(); ig.position.set(-60, 0, -230); scene.add(ig);
+    mk(new THREE.SphereGeometry(6, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xf8fbff }), 0, 0, 0, 1, 1, 1, ig);
+    var tun = mk(new THREE.CylinderGeometry(2.2, 2.2, 3.6, 16, 1, false, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0xf0f6ff }), 0, 0, 6.4, 1, 1, 1, ig); tun.rotation.x = Math.PI / 2; tun.rotation.y = Math.PI / 2;
+    mk(new THREE.CircleGeometry(1.7, 16, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x3a4a5a }), 0, 0.02, 8.25, 1, 1, 1, ig);
+    for (i = 0; i < 4; i++) { var ring = mk(new THREE.TorusGeometry(6 * Math.cos(i * 0.35 + 0.2), 0.05, 4, 40), new THREE.MeshBasicMaterial({ color: 0xc8d8ea }), 0, 6 * Math.sin(i * 0.35 + 0.2), 0, 1, 1, 1, ig); ring.rotation.x = Math.PI / 2; }
+    colliders.push({ c: true, x: -60, z: -230, r: 6.2 });
+    // snowmen
+    [[-20, -200], [25, -210], [100, -280], [-120, -270]].forEach(function (p) {
+      var g = new THREE.Group(); g.position.set(p[0], 0, p[1]); scene.add(g); var w = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      mk(SPHG, w, 0, 1, 0, 1.1, 1, 1.1, g); mk(SPHG, w, 0, 2.3, 0, 0.8, 0.75, 0.8, g); mk(SPHG, w, 0, 3.3, 0, 0.55, 0.5, 0.55, g);
+      var nose = mk(CONEG, new THREE.MeshLambertMaterial({ color: 0xff8a2a }), 0, 3.3, 0.7, 0.1, 0.5, 0.1, g); nose.rotation.x = Math.PI / 2;
+      [-0.2, 0.2].forEach(function (e) { mk(SPHG, new THREE.MeshBasicMaterial({ color: 0x2b2629 }), e, 3.45, 0.48, 0.07, 0.07, 0.07, g); });
+      mk(CYLG, new THREE.MeshLambertMaterial({ color: 0xe8443a }), 0, 2.95, 0, 0.62, 0.22, 0.62, g);
+      mk(CYLG, new THREE.MeshLambertMaterial({ color: 0x2b2629 }), 0, 3.85, 0, 0.45, 0.6, 0.45, g); mk(CYLG, new THREE.MeshLambertMaterial({ color: 0x2b2629 }), 0, 3.6, 0, 0.65, 0.06, 0.65, g);
+      colliders.push({ c: true, x: p[0], z: p[1], r: 1.2 });
+    });
+    sign('❄️ Snowy Mountains', 0, SNOW_Z + 4);
+    // falling snowflakes follow you around in the snow
+    var n = 1600, pos = new Float32Array(n * 3);
+    for (i = 0; i < n; i++) { pos[i * 3] = rand(-60, 60); pos[i * 3 + 1] = rand(0, 40); pos[i * 3 + 2] = rand(-60, 60); }
+    var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    snowFall = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0 })); scene.add(snowFall);
+  }
+  var snowAmt = 0;
+  function updateSnow(dt, on) {
+    if (!snowFall) return;
+    snowAmt += ((on ? 1 : 0) - snowAmt) * Math.min(1, dt * 1.5);
+    snowFall.material.opacity = snowAmt * 0.9; snowFall.visible = snowAmt > 0.02;
+    snowFall.position.set(player.pos.x, 0, player.pos.z);
+    var a = snowFall.geometry.attributes.position; for (var i = 0; i < a.count; i++) { var y = a.getY(i) - dt * 3.5; if (y < 0) y = 40; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(y * 0.3 + i) * dt * 0.4); } a.needsUpdate = true;
+    scene.background.setRGB(0.66 + snowAmt * 0.16, 0.86 + snowAmt * 0.04, 1); scene.fog.color.copy(scene.background); scene.fog.far = 260 - snowAmt * 90;
   }
   function buildPark(X, Z) {
     var cx = (X[0] + X[1]) / 2, cz = (Z[0] + Z[1]) / 2;
@@ -1173,7 +1265,7 @@ permalink: /games/animal-simulator/
   function sign(text, x, z) { mk(CYLG, new THREE.MeshLambertMaterial({ color: 0x7a5232 }), x, 1.5, z, 0.15, 3, 0.15); var s = textSprite(text, 40); s.position.set(x, 3.6, z); s.scale.set(7, 1.4, 1); scene.add(s); }
 
   function blocked(x, z, r) {
-    if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true;
+    if (Math.abs(x) > EDGE || z > EDGE || z < ZMIN + 4) return true;
     for (var i = 0; i < colliders.length; i++) {
       var c = colliders[i];
       if (c.c) { if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
@@ -1188,7 +1280,8 @@ permalink: /games/animal-simulator/
   var ZONES = {
     city: { x1: 26, x2: 170, z1: -170, z2: 170, kinds: [['cat', 6], ['dog', 7], ['squirrel', 3], ['mouse', 2], ['parrot', 2]] },
     meadow: { x1: -19, x2: 19, z1: -170, z2: 170, kinds: [['horse', 2], ['cow', 2], ['sheep', 3], ['pig', 2], ['chicken', 3], ['goat', 1], ['bunny', 2], ['duck', 3], ['unicorn', 1], ['butterfly', 3]] },
-    forest: { x1: -170, x2: -28, z1: -170, z2: 170, kinds: [['deer', 4], ['fox', 3], ['bunny', 4], ['wolf', 2], ['bear', 2], ['owl', 2], ['squirrel', 3], ['frog', 3], ['butterfly', 3], ['raccoon', 2], ['fish', 4], ['turtle', 2], ['snowleopard', 2]] }
+    forest: { x1: -170, x2: -28, z1: -170, z2: 170, kinds: [['deer', 4], ['fox', 3], ['bunny', 4], ['bear', 2], ['owl', 2], ['squirrel', 3], ['frog', 3], ['butterfly', 3], ['raccoon', 2], ['fish', 4], ['turtle', 2]] },
+    snow: { x1: -170, x2: 170, z1: ZMIN + 8, z2: SNOW_Z - 6, snowy: true, kinds: [['wolf', 5], ['snowleopard', 4], ['polarbear', 3], ['penguin', 5], ['bunny', 3], ['owl', 2], ['fox', 2], ['deer', 3]] }
   };
   var npcs = [];
   function randomLook(type) {
@@ -1218,13 +1311,15 @@ permalink: /games/animal-simulator/
   }
   function tagHeight(m) { var b = new THREE.Box3().setFromObject(m); return Math.max(1.2, (b.max.y - m.position.y) / Math.max(0.01, m.scale.y) + 0.5); }
   function spawnNPCs() {
-    Object.keys(ZONES).forEach(function (zk) { ZONES[zk].kinds.forEach(function (k) { for (var i = 0; i < k[1]; i++) { var a = { type: k[0] }; var L = randomLook(k[0]); a.breed = L.breed; a.color = L.color; addNPC(a, zk); } }); });
+    Object.keys(ZONES).forEach(function (zk) { ZONES[zk].kinds.forEach(function (k) { for (var i = 0; i < k[1]; i++) { var a = { type: k[0] }; var L = randomLook(k[0]); a.breed = L.breed; a.color = L.color;
+      if (ZONES[zk].snowy && SPECIES[k[0]] && Math.random() < 0.7) { var wl = SPECIES[k[0]].looks.filter(function (l) { return /White|Snowy|Silver|Fluffy/.test(l[0]); })[0]; if (wl) a.color = wl[0]; }
+      addNPC(a, zk); } }); });
   }
   // a few animals of your own kind always live nearby, so you can make friends and start a family
   function spawnOwnKind() {
     npcs.filter(function (n) { return n.mine; }).forEach(function (n) { scene.remove(n.mesh); npcs.splice(npcs.indexOf(n), 1); });
     var me = state.animal; if (!me) return;
-    var zk = zoneOf(player.pos.x);
+    var zk = zoneOf(player.pos.x, player.pos.z);
     for (var i = 0; i < 3; i++) {
       var a = JSON.parse(JSON.stringify(me)); a.name = null; a.id = null; a.gender = null; a.special = null;
       if (me.type === 'cat' || me.type === 'dog') { var L = randomLook(me.type); a.breed = L.breed; a.color = L.color; a.tint = null; }
@@ -1282,7 +1377,7 @@ permalink: /games/animal-simulator/
       var slow = water ? 0.55 : 1;
       if (stuck || !blocked(player.pos.x + sx * slow, player.pos.z, r)) player.pos.x += sx * slow;
       if (stuck || !blocked(player.pos.x, player.pos.z + sz * slow, r)) player.pos.z += sz * slow;
-      player.pos.x = clamp(player.pos.x, -EDGE + 1, EDGE - 1); player.pos.z = clamp(player.pos.z, -EDGE + 1, EDGE - 1);
+      player.pos.x = clamp(player.pos.x, -EDGE + 1, EDGE - 1); player.pos.z = clamp(player.pos.z, ZMIN + 5, EDGE - 1);
     }
     // jumping, and flying for animals with wings
     var g0 = groundY(player.pos.x, player.pos.z), fly = canFly(a);
@@ -1311,44 +1406,77 @@ permalink: /games/animal-simulator/
   }
 
   /* ---------- Babies ---------- */
-  var MAX_BABIES = 4, babyObjs = [];
+  // babies arrive 10 minutes after you start a family, and grow up 10 minutes after that
+  var MAX_BABIES = 4, BABY_MS = 10 * 60 * 1000, GROW_MS = 10 * 60 * 1000, babyObjs = [];
+  function babyCount() { return state.babies.filter(function (b) { return !b.grown; }).length + state.pending.reduce(function (n, p) { return n + p.count; }, 0); }
+  function mmss(ms) { ms = Math.max(0, ms); var m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function syncBabies() {
     babyObjs.forEach(function (b) { scene.remove(b.mesh); }); babyObjs = [];
     state.babies.forEach(function (b, i) {
-      var m = makeAnimal(b, true); scene.add(m);
-      var tag = textSprite('🍼 ' + b.name, 34); tag.scale.set(3, 0.6, 1); tag.position.set(0, tagHeight(m) + 0.1, 0); m.add(tag);
-      var bp = b.stay ? new THREE.Vector3(b.stay.x, 0, b.stay.z) : player.pos.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3)));
-      m.position.copy(bp); scene.add(m); babyObjs.push({ b: b, mesh: m, idx: i });
+      var m = makeAnimal(b, !b.grown); scene.add(m);
+      var tag = textSprite((b.grown ? '💛 ' : '🍼 ') + b.name, 34); tag.visible = !b.carry; tag.scale.set(3, 0.6, 1); tag.position.set(0, tagHeight(m) + 0.1, 0); m.add(tag);
+      var bp = b.stay ? new THREE.Vector3(b.stay.x, 0, b.stay.z) : b.atHome && state.home ? new THREE.Vector3(state.home.x + rand(-5, 5), 0, state.home.z + rand(-5, 5)) : player.pos.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3)));
+      m.position.copy(bp); babyObjs.push({ b: b, mesh: m, idx: i, tag: tag });
     });
   }
+  var carryV = new THREE.Vector3(), MAX_CARRY = 2;
   function updateBabies(dt, t) {
-    var k = 0;
+    var k = 0, carried = 0;
+    if (player.obj) player.obj.updateMatrixWorld(true);
     babyObjs.forEach(function (x) {
-      var m = x.mesh, moving = false;
-      if (!x.b.stay) {
-        var i = k++, back = 2.4 + i * 1.6, side = (i % 2 ? -1 : 1) * 1.2;
-        var tx = player.pos.x - Math.sin(player.yaw) * back + Math.cos(player.yaw) * side, tz = player.pos.z - Math.cos(player.yaw) * back - Math.sin(player.yaw) * side;
-        var dx = tx - m.position.x, dz = tz - m.position.z, d = Math.hypot(dx, dz);
-        if (d > 60) { m.position.x = tx; m.position.z = tz; }
-        else if (d > 0.4) { var st = Math.min(d, (d > 5 ? 14 : 7) * dt); m.position.x += dx / d * st; m.position.z += dz / d * st; moving = true; var want = Math.atan2(dx, dz); m.rotation.y += (((want - m.rotation.y + Math.PI) % 6.283 + 6.283) % 6.283 - Math.PI) * Math.min(1, dt * 8); }
+      var m = x.mesh, moving = false, tx, tz, spd = 7; if (x.tag) x.tag.visible = !x.b.carry;
+      if (x.b.carry && player.obj) {
+        // riding on your back
+        var c = carried++, seat = player.obj.userData.seatY || (player.size ? player.size.y / player.obj.scale.y * 0.8 : 0.9);
+        carryV.set(c % 2 ? 0.12 : -0.12, seat + 0.05, 0.1 - c * 0.45); player.obj.localToWorld(carryV);
+        m.position.copy(carryV); m.rotation.y = player.yaw; animatePet(m, t, 0, null); return;
       }
-      m.position.y = groundY(m.position.x, m.position.z) + (canFly(x.b) && player.flying && !x.b.stay ? Math.max(0, player.pos.y - 1) : 0);
+      if (x.b.atHome && state.home) {
+        // play around your home
+        var h = state.home;
+        if (!x.home || Math.hypot(x.home.x - m.position.x, x.home.z - m.position.z) < 0.4) { var a = rand(0, 6.28), r = rand(5, 10); x.home = { x: h.x + Math.cos(a) * r, z: h.z + Math.sin(a) * r }; x.wait = rand(1, 4); }
+        if (x.wait > 0) x.wait -= dt; else { tx = x.home.x; tz = x.home.z; spd = 2.5; }
+      } else if (!x.b.stay) {
+        var i = k++, back = 2.4 + i * 1.6, side = (i % 2 ? -1 : 1) * 1.2;
+        tx = player.pos.x - Math.sin(player.yaw) * back + Math.cos(player.yaw) * side; tz = player.pos.z - Math.cos(player.yaw) * back - Math.sin(player.yaw) * side;
+      }
+      if (tx != null) {
+        var dx = tx - m.position.x, dz = tz - m.position.z, d = Math.hypot(dx, dz);
+        if (d > 60 && !x.b.atHome) { m.position.x = tx; m.position.z = tz; }
+        else if (d > 0.4) { var st = Math.min(d, (d > 5 ? spd * 2 : spd) * dt); m.position.x += dx / d * st; m.position.z += dz / d * st; moving = true; var want = Math.atan2(dx, dz); m.rotation.y += (((want - m.rotation.y + Math.PI) % 6.283 + 6.283) % 6.283 - Math.PI) * Math.min(1, dt * 8); }
+      }
+      m.position.y = groundY(m.position.x, m.position.z) + (canFly(x.b) && player.flying && !x.b.stay && !x.b.atHome ? Math.max(0, player.pos.y - 1) : 0);
       animatePet(m, t, moving ? 1 : 0, moving ? null : player.pos);
     });
   }
   function babyName(parent) { var used = state.babies.map(function (b) { return b.name; }).concat([parent, state.name]); var free = NAMES.filter(function (n) { return used.indexOf(n) < 0; }); return pick(free.length ? free : NAMES); }
-  function makeBabies(partner) {
-    var room = MAX_BABIES - state.babies.length; if (room <= 0) return 0;
-    var count = 1 + Math.floor(Math.random() * room), me = state.animal, made = [];
-    for (var i = 0; i < count; i++) {
-      var par = Math.random() < 0.5 ? me : partner.a;
-      var b = { type: me.type, breed: par.breed, color: par.color, tint: par.tint != null ? par.tint : null, tintName: par.tintName || null, customName: me.customName, name: babyName(partner.a.name), gender: Math.random() < 0.5 ? 'boy' : 'girl', parent: partner.a.name };
-      if (me.type === 'cat' || me.type === 'dog') { b.breed = Math.random() < 0.5 ? me.breed : partner.a.breed; }
-      state.babies.push(b); made.push(b.name);
-    }
-    save(); syncBabies();
-    hearts(partner.mesh.position);
-    return made;
+  function startFamily(partner) {
+    var room = MAX_BABIES - babyCount(); if (room <= 0) return 0;
+    var count = 1 + Math.floor(Math.random() * room), me = state.animal, a = partner.a;
+    state.pending.push({ count: count, at: Date.now() + BABY_MS, partner: { name: a.name, type: a.type, breed: a.breed, color: a.color, tint: a.tint != null ? a.tint : null, tintName: a.tintName || null } });
+    save(); hearts(partner.mesh.position);
+    return count;
+  }
+  function checkBabies() {
+    var now = Date.now(), changed = false, me = state.animal;
+    state.pending.slice().forEach(function (pd) {
+      if (now < pd.at) return;
+      state.pending.splice(state.pending.indexOf(pd), 1);
+      var made = [];
+      for (var i = 0; i < pd.count; i++) {
+        var par = Math.random() < 0.5 ? me : pd.partner;
+        var b = { type: me.type, breed: me.type === 'cat' || me.type === 'dog' ? (Math.random() < 0.5 ? me.breed : pd.partner.breed) : par.breed, color: par.color, tint: par.tint != null ? par.tint : null, tintName: par.tintName || null, customName: me.customName, name: babyName(pd.partner.name), gender: Math.random() < 0.5 ? 'boy' : 'girl', parent: pd.partner.name, born: now };
+        state.babies.push(b); made.push(b.name);
+      }
+      news('🍼 Your babies are here! Welcome ' + made.join(', ') + '! (with ' + pd.partner.name + ')');
+      setTimeout(function () { news('💡 Tip: click (or tap) a baby to pick it up and carry it on your back!'); }, 2500);
+      changed = true;
+    });
+    state.babies.forEach(function (b) {
+      if (!b.born) b.born = now;
+      if (!b.grown && now >= b.born + GROW_MS) { b.grown = true; changed = true; news('🎓 ' + b.name + ' grew up! They\'re all grown, but they\'ll always be part of your family. 💛'); }
+    });
+    if (changed) { save(); syncBabies(); if (!$('as-family').hidden) renderFamily(); }
   }
   function hearts(pos) {
     for (var i = 0; i < 10; i++) (function (i) {
@@ -1357,6 +1485,146 @@ permalink: /games/animal-simulator/
     })(i);
   }
   var fx = [];
+
+  /* ---------- Homes ---------- */
+  var HOME_TYPES = {
+    kennel: { name: 'Doghouse', emoji: '🐶', colors: [0xd8483a, 0x6ea8ff, 0x8fd694, 0xffd84a] },
+    burrow: { name: 'Cozy burrow', emoji: '🕳️', colors: [0x7cc46a, 0x9a7a5a, 0xb8a888, 0xe8e0d0] },
+    treehouse: { name: 'Treehouse', emoji: '🌳', colors: [0xc0844f, 0x9a6a3e, 0xe8c08a, 0x8a5a3a] },
+    cottage: { name: 'Little cottage', emoji: '🏡', colors: [0xffd6e0, 0xd6ecff, 0xfff1c2, 0xdff5d8] }
+  };
+  var DECOR = {
+    bed: { name: 'Pet bed', emoji: '🛏️' }, bowl: { name: 'Food bowl', emoji: '🥣' }, water: { name: 'Water bowl', emoji: '💧' }, ball: { name: 'Toy ball', emoji: '⚽' },
+    bone: { name: 'Chew bone', emoji: '🦴' }, yarn: { name: 'Yarn ball', emoji: '🧶' }, flowers: { name: 'Flower pot', emoji: '🌷' }, lantern: { name: 'Lantern', emoji: '🏮' },
+    tree: { name: 'Little tree', emoji: '🌲' }, fence: { name: 'Picket fence', emoji: '🪵' }
+  };
+  var MAX_DECOR = 12, homeObj = null, decorObjs = [], homeCollider = null;
+  function lam(c, o) { var p = { color: c }; if (o) for (var k in o) p[k] = o[k]; return new THREE.MeshLambertMaterial(p); }
+  function buildHomeMesh(h) {
+    var g = new THREE.Group(), c = h.color, i;
+    if (h.type === 'kennel') {
+      mk(BOXG, lam(c), 0, 1.6, 0, 4.2, 3.2, 4.6, g);
+      var r1 = mk(BOXG, lam(0x8a5a3a), -1.25, 3.85, 0, 3, 0.25, 5, g); r1.rotation.z = 0.62; var r2 = mk(BOXG, lam(0x8a5a3a), 1.25, 3.85, 0, 3, 0.25, 5, g); r2.rotation.z = -0.62;
+      mk(new THREE.CircleGeometry(1.1, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x2b2026 }), 0, 0.02, 2.32, 1, 1.5, 1, g);
+      mk(BOXG, new THREE.MeshBasicMaterial({ color: 0x2b2026 }), 0, 0.55, 2.31, 2.2, 1.1, 0.02, g);
+    } else if (h.type === 'burrow') {
+      mk(new THREE.SphereGeometry(4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), lam(c), 0, 0, 0, 1, 0.75, 1, g);
+      mk(new THREE.CircleGeometry(1.4, 20), new THREE.MeshBasicMaterial({ color: 0x2b2026 }), 0, 1, 3.55, 1, 1, 1, g).rotation.x = -0.3;
+      mk(new THREE.TorusGeometry(1.5, 0.3, 8, 18), lam(0x8a6a4a), 0, 1, 3.5, 1, 1, 1, g).rotation.x = -0.3;
+      for (i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2; mk(SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff])), Math.cos(a) * 3.2, 2.2 + Math.sin(i) * 0.2, Math.sin(a) * 3.2, 0.25, 0.15, 0.25, g); }
+    } else if (h.type === 'treehouse') {
+      mk(new THREE.CylinderGeometry(0.9, 1.3, 7, 10), lam(0x7a5232), 0, 3.5, 0, 1, 1, 1, g);
+      mk(BOXG, lam(0x9a6a3e), 0, 5.2, 0, 6, 0.4, 6, g);
+      mk(BOXG, lam(c), 0, 6.9, -0.5, 4, 3, 4, g);
+      var roof = mk(new THREE.ConeGeometry(3.4, 2.2, 4), lam(0x6a8a5a), 0, 9.5, -0.5, 1, 1, 1, g); roof.rotation.y = Math.PI / 4;
+      mk(BOXG, new THREE.MeshBasicMaterial({ color: 0x2b2026 }), 0, 6.4, 1.52, 1.2, 1.8, 0.05, g);
+      for (i = 0; i < 6; i++) mk(BOXG, lam(0x8a5a3a), 0, 0.5 + i * 0.85, 1.4, 1.4, 0.15, 0.3, g);
+      for (i = 0; i < 4; i++) { var a2 = i / 4 * Math.PI * 2 + 0.4; mk(SPHG, lam(0x5fae4a), Math.cos(a2) * 3, 10 + (i % 2), Math.sin(a2) * 3 - 0.5, 2.2, 1.6, 2.2, g); }
+    } else {
+      mk(BOXG, lam(c), 0, 2, 0, 6, 4, 5, g);
+      var rf1 = mk(BOXG, lam(0xb05a6a), -1.7, 5.05, 0, 3.9, 0.3, 5.6, g); rf1.rotation.z = 0.55; var rf2 = mk(BOXG, lam(0xb05a6a), 1.7, 5.05, 0, 3.9, 0.3, 5.6, g); rf2.rotation.z = -0.55;
+      var gable = new THREE.Shape(); gable.moveTo(-3, 0); gable.lineTo(3, 0); gable.lineTo(0, 1.9); gable.lineTo(-3, 0);
+      [-2.5, 2.5].forEach(function (z) { var gm2 = new THREE.Mesh(new THREE.ShapeGeometry(gable), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })); gm2.position.set(0, 4, z); g.add(gm2); });
+      mk(BOXG, lam(0x8a5a3a), 0, 1.3, 2.52, 1.4, 2.6, 0.1, g);
+      [-1.9, 1.9].forEach(function (x) { mk(BOXG, lam(0xfff1b8, { emissive: 0x3a3010 }), x, 2.4, 2.52, 1.1, 1.1, 0.1, g); });
+      mk(BOXG, lam(0x9a9aa4), 1.8, 5.6, -0.8, 0.7, 1.6, 0.7, g);
+    }
+    var sg = textSprite('🏠 ' + (state.name || 'My') + '\'s ' + HOME_TYPES[h.type].name, 34); sg.scale.set(8, 1.6, 1); sg.position.set(0, h.type === 'treehouse' ? 13 : 7.5, 0); g.add(sg);
+    g.position.set(h.x, 0, h.z); g.rotation.y = h.rot; return g;
+  }
+  function decorMesh(d) {
+    var g = new THREE.Group(), pc = 0xff9ec4, i;
+    switch (d.k) {
+      case 'bed': mk(new THREE.TorusGeometry(0.75, 0.3, 10, 20), lam(pc), 0, 0.3, 0, 1, 1, 1, g).rotation.x = Math.PI / 2; mk(CYLG, lam(0xfff0f6), 0, 0.15, 0, 0.75, 0.2, 0.75, g); break;
+      case 'bowl': mk(new THREE.CylinderGeometry(0.5, 0.35, 0.3, 16), lam(0x6ea8ff), 0, 0.15, 0, 1, 1, 1, g); for (i = 0; i < 7; i++) mk(SPHG, lam(0x9a6a3e), Math.cos(i) * 0.22, 0.3, Math.sin(i) * 0.22, 0.09, g); break;
+      case 'water': mk(new THREE.CylinderGeometry(0.5, 0.35, 0.3, 16), lam(0xff9ec4), 0, 0.15, 0, 1, 1, 1, g); mk(CYLG, lam(0x5ab8e8), 0, 0.28, 0, 0.42, 0.02, 0.42, g); break;
+      case 'ball': mk(SPHG, lam(0xff5a5a), 0, 0.35, 0, 0.35, g); mk(new THREE.TorusGeometry(0.355, 0.04, 6, 20), lam(0xffffff), 0, 0.35, 0, 1, 1, 1, g); break;
+      case 'bone': mk(CYLG, lam(0xf4ecd8), 0, 0.15, 0, 0.1, 0.9, 0.1, g).rotation.z = Math.PI / 2; [-0.45, 0.45].forEach(function (x) { [-0.1, 0.1].forEach(function (z) { mk(SPHG, lam(0xf4ecd8), x, 0.15, z, 0.14, g); }); }); break;
+      case 'yarn': mk(SPHG, lam(0xb79bff), 0, 0.35, 0, 0.35, g); for (i = 0; i < 3; i++) mk(new THREE.TorusGeometry(0.33, 0.025, 6, 20), lam(0x8a6ad8), 0, 0.35, 0, 1, 1, 1, g).rotation.set(i, i * 1.3, 0); break;
+      case 'flowers': mk(new THREE.CylinderGeometry(0.4, 0.3, 0.6, 12), lam(0xc0704a), 0, 0.3, 0, 1, 1, 1, g); for (i = 0; i < 5; i++) { mk(CYLG, lam(0x4f9a3c), Math.cos(i * 1.26) * 0.15, 0.85, Math.sin(i * 1.26) * 0.15, 0.03, 0.6, 0.03, g); mk(SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xc39bff])), Math.cos(i * 1.26) * 0.15, 1.2, Math.sin(i * 1.26) * 0.15, 0.16, 0.1, 0.16, g); } break;
+      case 'lantern': mk(CYLG, lam(0x4a3a30), 0, 1, 0, 0.08, 2, 0.08, g); mk(BOXG, lam(0xffc94a, { emissive: 0x7a5a10 }), 0, 2.2, 0, 0.45, 0.55, 0.45, g); mk(CONEG, lam(0x4a3a30), 0, 2.6, 0, 0.35, 0.3, 0.35, g); break;
+      case 'tree': mk(CYLG, lam(0x7a5232), 0, 0.6, 0, 0.12, 1.2, 0.12, g); mk(CONEG, lam(0x3a8a52), 0, 1.6, 0, 0.7, 1.4, 0.7, g); mk(CONEG, lam(0x3a8a52), 0, 2.3, 0, 0.5, 1, 0.5, g); break;
+      case 'fence': for (i = -2; i <= 2; i++) { mk(BOXG, lam(0xf4ead8), i * 0.5, 0.45, 0, 0.12, 0.9, 0.08, g); mk(CONEG, lam(0xf4ead8), i * 0.5, 0.95, 0, 0.09, 0.15, 0.06, g); } mk(BOXG, lam(0xf4ead8), 0, 0.6, 0, 2.3, 0.1, 0.06, g); mk(BOXG, lam(0xf4ead8), 0, 0.3, 0, 2.3, 0.1, 0.06, g); break;
+    }
+    g.position.set(d.x, 0, d.z); g.rotation.y = d.r || 0; return g;
+  }
+  function syncHome() {
+    if (homeObj) scene.remove(homeObj); homeObj = null; decorObjs.forEach(function (o) { scene.remove(o); }); decorObjs = [];
+    if (homeCollider) { colliders.splice(colliders.indexOf(homeCollider), 1); homeCollider = null; }
+    var h = state.home; if (!h) return;
+    homeObj = buildHomeMesh(h); scene.add(homeObj);
+    homeCollider = { c: true, x: h.x, z: h.z, r: h.type === 'cottage' ? 3.6 : h.type === 'treehouse' ? 1.4 : 2.8 }; colliders.push(homeCollider);
+    (state.decor || []).forEach(function (d) { var o = decorMesh(d); scene.add(o); decorObjs.push(o); });
+  }
+  function nearHome(r) { var h = state.home; return h && Math.hypot(player.pos.x - h.x, player.pos.z - h.z) < (r || 25); }
+  function homeSpotProblem(x, z) {
+    if (Math.abs(x) > EDGE - 8 || z > EDGE - 8 || z < ZMIN + 12) return 'That\'s too close to the edge of the world!';
+    if (inWater(x, z)) return 'You can\'t build on water!';
+    var saved = homeCollider; if (saved) colliders.splice(colliders.indexOf(saved), 1);
+    var bad = blocked(x, z, 4); if (saved) colliders.push(saved);
+    if (bad) return 'Something is in the way there. Find an open spot!';
+    return '';
+  }
+  var homeDraft = { type: 'kennel', color: HOME_TYPES.kennel.colors[0] }, homeEditing = false;
+  function renderHome() {
+    var box = $('as-homebody'); box.innerHTML = ''; $('as-home-err').textContent = '';
+    function btn(parent, label, cls, fn, dis) { var b = document.createElement('button'); b.type = 'button'; b.className = 'as-btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = fn; b.disabled = !!dis; parent.appendChild(b); return b; }
+    function row() { var r = document.createElement('div'); r.className = 'as-row'; box.appendChild(r); return r; }
+    function label(t) { var p = document.createElement('p'); p.className = 'as-label'; p.textContent = t; box.appendChild(p); }
+    var h = state.home;
+    if (!h || homeEditing) {
+      $('as-home-title').textContent = h ? '🎨 Change my home' : '🏠 Build your home';
+      $('as-home-sub').textContent = h ? 'Pick a new style or color.' : 'Pick a home, then build it right in front of you.';
+      label('Home style'); var r1 = row();
+      Object.keys(HOME_TYPES).forEach(function (k) { btn(r1, HOME_TYPES[k].emoji + ' ' + HOME_TYPES[k].name, k === homeDraft.type ? 'on' : '', function () { homeDraft.type = k; if (HOME_TYPES[k].colors.indexOf(homeDraft.color) < 0) homeDraft.color = HOME_TYPES[k].colors[0]; renderHome(); }); });
+      label('Color'); var r2 = row();
+      HOME_TYPES[homeDraft.type].colors.forEach(function (c) { var b = btn(r2, ' ', c === homeDraft.color ? 'on' : '', function () { homeDraft.color = c; renderHome(); }); b.style.background = '#' + new THREE.Color(c).getHexString(); b.style.width = '42px'; b.style.height = '34px'; if (c === homeDraft.color) b.style.outline = '3px solid #ff8fb8'; });
+      var r3 = row();
+      btn(r3, h ? '✔ Save changes' : '🏗️ Build it here!', 'as-main', function () {
+        if (h) { h.type = homeDraft.type; h.color = homeDraft.color; homeEditing = false; save(); syncHome(); renderHome(); news('🏠 Your home looks great!'); return; }
+        var x = player.pos.x + Math.sin(player.yaw) * 8, z = player.pos.z + Math.cos(player.yaw) * 8, prob = homeSpotProblem(x, z);
+        if (prob) { $('as-home-err').textContent = prob; return; }
+        state.home = { type: homeDraft.type, color: homeDraft.color, x: +x.toFixed(1), z: +z.toFixed(1), rot: +(player.yaw + Math.PI).toFixed(2) }; state.decor = [];
+        save(); syncHome(); closeModals(); news('🏠 You built your very own ' + HOME_TYPES[homeDraft.type].name.toLowerCase() + '! Open 🏠 Home to decorate it.');
+      });
+      if (h) btn(r3, 'Cancel', '', function () { homeEditing = false; renderHome(); });
+      return;
+    }
+    var T = HOME_TYPES[h.type], near = nearHome(25);
+    $('as-home-title').textContent = T.emoji + ' My ' + T.name.toLowerCase();
+    $('as-home-sub').textContent = near ? 'Welcome home, ' + state.name + '! Pick something to add. It goes right in front of you.' : 'Go home to decorate it!';
+    var r4 = row();
+    btn(r4, '🐾 Go home', '', goHome);
+    btn(r4, '🎨 Change style', '', function () { homeEditing = true; homeDraft = { type: h.type, color: h.color }; renderHome(); });
+    btn(r4, '🚚 Move home here', '', function () {
+      var x = player.pos.x + Math.sin(player.yaw) * 8, z = player.pos.z + Math.cos(player.yaw) * 8, prob = homeSpotProblem(x, z);
+      if (prob) { $('as-home-err').textContent = prob; return; }
+      var dx = x - h.x, dz = z - h.z; h.x = +x.toFixed(1); h.z = +z.toFixed(1); h.rot = +(player.yaw + Math.PI).toFixed(2);
+      (state.decor || []).forEach(function (d) { d.x += dx; d.z += dz; }); save(); syncHome(); closeModals(); news('🚚 Your home moved to its new spot!');
+    });
+    label('🎀 Decorations (' + (state.decor || []).length + ' / ' + MAX_DECOR + ')');
+    var r5 = row();
+    Object.keys(DECOR).forEach(function (k) {
+      btn(r5, DECOR[k].emoji + ' ' + DECOR[k].name, '', function () {
+        if (!nearHome(25)) { $('as-home-err').textContent = 'Go closer to your home first!'; return; }
+        if (state.decor.length >= MAX_DECOR) { $('as-home-err').textContent = 'Your home is full of decorations! Remove one first.'; return; }
+        var x = player.pos.x + Math.sin(player.yaw) * 2.5, z = player.pos.z + Math.cos(player.yaw) * 2.5;
+        if (Math.hypot(x - h.x, z - h.z) < homeCollider.r + 0.6) { $('as-home-err').textContent = 'That spot is inside your home! Step back a little.'; return; }
+        var d = { k: k, x: +x.toFixed(1), z: +z.toFixed(1), r: +(player.yaw + Math.PI).toFixed(2) }; state.decor.push(d); save();
+        var o = decorMesh(d); scene.add(o); decorObjs.push(o); renderHome(); news(DECOR[k].emoji + ' Added a ' + DECOR[k].name.toLowerCase() + '!');
+      }, !near);
+    });
+    var r6 = row(); btn(r6, '↩️ Remove last decoration', '', function () { state.decor.pop(); save(); syncHome(); renderHome(); }, !(state.decor || []).length);
+  }
+  function goHome() {
+    var h = state.home; if (!h) return; closeModals();
+    var q = freeSpot(h.x + Math.sin(h.rot) * 8, h.z + Math.cos(h.rot) * 8); player.pos.set(q.x, 0, q.z); player.y = 0; player.yaw = h.rot + Math.PI; firstCam = true;
+    babyObjs.forEach(function (o) { if (!o.b.stay && !o.b.atHome) o.mesh.position.copy(player.pos); });
+  }
+  $('as-home-btn').addEventListener('click', function () { if (!started) return; closeModals(); homeEditing = false; renderHome(); $('as-home').hidden = false; this.blur(); });
+  $('as-home-close').addEventListener('click', closeModals);
+  var wasHome = false;
+  function homeWelcome() { var nh = nearHome(14); if (nh && !wasHome && started) news('🏠 Welcome home, ' + state.name + '!'); wasHome = nh; }
 
   /* ---------- Talking ---------- */
   var talkWith = null, nearNPC = null;
@@ -1377,15 +1645,15 @@ permalink: /games/animal-simulator/
   function showTalk(text) {
     var n = talkWith; $('as-talk-text').textContent = text; var box = $('as-talk-opts'); box.innerHTML = '';
     function opt(label, fn, main) { var b = document.createElement('button'); b.type = 'button'; b.className = 'as-btn' + (main ? ' as-main' : ''); b.textContent = label; b.onclick = fn; box.appendChild(b); }
-    opt('👋 Say hi', function () { showTalk(pick(['Hi hi! 😊', 'Hello! What a nice day!', 'Hiya! I love it here.', 'Hey! Have you explored the ' + (zoneOf(n.mesh.position.x) === 'city' ? 'forest' : 'city') + ' yet?'])); });
+    opt('👋 Say hi', function () { showTalk(pick(['Hi hi! 😊', 'Hello! What a nice day!', 'Hiya! I love it here.', 'Hey! Have you explored the ' + (zoneOf(n.mesh.position.x, n.mesh.position.z) === 'snow' ? 'city' : zoneOf(n.mesh.position.x, n.mesh.position.z) === 'city' ? 'snowy mountains' : 'city') + ' yet?'])); });
     opt('🐾 Play tag', function () { closeTalk(); news('🐾 ' + n.a.name + ': Tag, you\'re it! Catch me!'); n.target = spotIn(ZONES[n.zone], n.a); n.wait = 0; n.speed *= 1.6; setTimeout(function () { n.speed /= 1.6; }, 6000); });
     if (sameKind(n)) {
-      if (state.babies.length >= MAX_BABIES) opt('👪 Start a family', function () { showTalk('You already have ' + MAX_BABIES + ' babies! That\'s a big family to take care of. 💛'); });
+      if (babyCount() >= MAX_BABIES) opt('👪 Start a family', function () { showTalk('You already have ' + MAX_BABIES + ' babies (or babies on the way)! Wait until some grow up. 💛'); });
       else opt('👪 Start a family together', function () {
         if (Math.random() < 0.2) { showTalk(pick(['Maybe later! I want to explore a little more first. 😊', 'Hmm, not right now. Ask me again soon!'])); return; }
-        var made = makeBabies(n);
-        showTalk('Yes! I\'d love to! 💛 Look, ' + (made.length === 1 ? 'a baby: ' + made[0] : made.length + ' babies: ' + made.slice(0, -1).join(', ') + ' and ' + made[made.length - 1]) + '! 🍼');
-        news('🍼 You and ' + n.a.name + ' started a family! Welcome ' + made.join(', ') + '!');
+        var c = startFamily(n);
+        showTalk('Yes! I\'d love to! 💛 We\'re going to have ' + (c === 1 ? 'a baby' : c + ' babies') + '! They\'ll arrive in 10 minutes. 🍼');
+        news('🍼 ' + (c === 1 ? 'A baby is' : c + ' babies are') + ' on the way with ' + n.a.name + '! Check 👪 Family to see how long until they arrive.');
       }, true);
     }
     opt('👋 Bye', closeTalk);
@@ -1402,19 +1670,34 @@ permalink: /games/animal-simulator/
   $('as-talk-touch').addEventListener('click', function () { if (nearNPC) openTalk(nearNPC); });
 
   /* ---------- Family panel ---------- */
+  function tickTimers() { document.querySelectorAll('#as-familylist .as-cd').forEach(function (e) { e.textContent = mmss(+e.dataset.until - Date.now()); }); }
   function renderFamily() {
-    var list = $('as-familylist'); list.innerHTML = '';
-    $('as-family-sub').textContent = state.babies.length ? 'You have ' + state.babies.length + ' of ' + MAX_BABIES + ' babies.' : 'No babies yet! Find an animal of your own kind (they have a 💛 by their name) and start a family.';
+    var list = $('as-familylist'), now = Date.now(); list.innerHTML = '';
+    var little = state.babies.filter(function (b) { return !b.grown; }).length;
+    $('as-family-sub').textContent = state.babies.length || state.pending.length ? 'Babies: ' + little + ' (plus ' + state.pending.reduce(function (n, p) { return n + p.count; }, 0) + ' on the way) · You can have ' + MAX_BABIES + ' babies at once.' : 'No babies yet! Find an animal of your own kind (they have a 💛 by their name) and start a family.';
+    state.pending.forEach(function (pd) {
+      var r = document.createElement('div'); r.className = 'as-fam'; r.innerHTML = '<span class="as-av">🍼</span><div><b></b><small></small></div>';
+      r.querySelector('b').textContent = (pd.count === 1 ? 'A baby' : pd.count + ' babies') + ' on the way'; r.querySelector('small').innerHTML = 'With <span></span> · arriving in <span class="as-cd"></span>'; r.querySelector('small span').textContent = pd.partner.name; var cd = r.querySelector('.as-cd'); cd.dataset.until = pd.at; cd.textContent = mmss(pd.at - now);
+      list.appendChild(r);
+    });
     state.babies.forEach(function (b, i) {
       var r = document.createElement('div'); r.className = 'as-fam';
       r.innerHTML = '<span class="as-av"></span><div><b></b><small></small></div>';
-      r.querySelector('.as-av').textContent = kindEmoji(b); r.querySelector('b').textContent = b.name + (b.gender === 'boy' ? ' ♂' : ' ♀');
-      r.querySelector('small').textContent = 'Baby ' + (b.type === 'custom' ? b.customName : kindLabel(b)).toLowerCase() + (b.parent ? ' · with ' + b.parent : '') + (b.stay ? ' · 🏡 waiting where you left them' : ' · 🐾 following you');
-      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'as-btn'; bt.textContent = b.stay ? '🐾 Follow me' : '🏡 Stay here';
-      bt.onclick = function () { b.stay = b.stay ? null : { x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1) }; if (!b.stay) { var o = babyObjs[i]; if (o) o.mesh.position.copy(player.pos); } save(); renderFamily(); };
-      var rn = document.createElement('button'); rn.type = 'button'; rn.className = 'as-btn'; rn.textContent = '✏️';
-      rn.title = 'Rename'; rn.onclick = function () { var v = (window.prompt('New name for ' + b.name + ' (12 letters or less):', b.name) || '').replace(/\s+/g, ' ').trim().slice(0, 12); if (v && !NOT_OK.some(function (w) { return v.toLowerCase().indexOf(w) > -1; })) { b.name = v; save(); syncBabies(); renderFamily(); } };
-      r.appendChild(bt); r.appendChild(rn); list.appendChild(r);
+      r.querySelector('.as-av').textContent = kindEmoji(b); r.querySelector('b').textContent = b.name + (b.gender === 'boy' ? ' ♂' : ' ♀') + (b.grown ? ' 🎓' : '');
+      var where = b.carry ? ' · 🎒 riding on your back' : b.atHome ? ' · 🏠 at home' : b.stay ? ' · 🏡 waiting where you left them' : ' · 🐾 following you';
+      var sm = r.querySelector('small'); sm.textContent = (b.grown ? 'Grown-up ' : 'Baby ') + (b.type === 'custom' ? b.customName : kindLabel(b)).toLowerCase() + (b.parent ? ' · with ' + b.parent : '') + (b.grown ? '' : ' · grows up in ');
+      if (!b.grown) { var cd2 = document.createElement('span'); cd2.className = 'as-cd'; cd2.dataset.until = (b.born || now) + GROW_MS; cd2.textContent = mmss((b.born || now) + GROW_MS - now); sm.appendChild(cd2); }
+      sm.appendChild(document.createTextNode(where));
+      var bx = document.createElement('div'); bx.style.display = 'flex'; bx.style.flexDirection = 'column'; bx.style.gap = '4px'; bx.style.flex = 'none';
+      function mb(label, fn) { var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'as-btn'; bt.style.padding = '4px 10px'; bt.style.fontSize = '.82rem'; bt.textContent = label; bt.onclick = fn; bx.appendChild(bt); }
+      if (!b.carry) mb('🎒 Pick up', function () {
+        if (state.babies.filter(function (x) { return x.carry; }).length >= MAX_CARRY) { $('as-family-sub').textContent = 'You can carry ' + MAX_CARRY + ' at a time on your back. Put one down first!'; return; }
+        b.carry = true; b.stay = null; b.atHome = false; save(); news('🎒 You picked up ' + b.name + '! They\'re riding on your back.'); renderFamily(); });
+      if (b.stay || b.atHome || b.carry) mb(b.carry ? '⬇️ Put down' : '🐾 Follow me', function () { b.stay = null; b.atHome = false; b.carry = false; var o = babyObjs[i]; if (o) o.mesh.position.copy(player.pos); save(); renderFamily(); });
+      if (!b.stay) mb('🏡 Stay here', function () { b.stay = { x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1) }; b.atHome = false; b.carry = false; save(); renderFamily(); });
+      if (!b.atHome) mb('🏠 Go home', function () { if (!state.home) { $('as-family-sub').textContent = 'Build a home first with the 🏠 Home button!'; return; } b.atHome = true; b.stay = null; b.carry = false; var o = babyObjs[i]; if (o) o.mesh.position.set(state.home.x + rand(-5, 5), 0, state.home.z + rand(-5, 5)); save(); renderFamily(); });
+      mb('✏️ Rename', function () { var v = (window.prompt('New name for ' + b.name + ' (12 letters or less):', b.name) || '').replace(/\s+/g, ' ').trim().slice(0, 12); if (v && !NOT_OK.some(function (w) { return v.toLowerCase().indexOf(w) > -1; })) { b.name = v; save(); syncBabies(); renderFamily(); } });
+      r.appendChild(bx); list.appendChild(r);
     });
   }
   $('as-family-btn').addEventListener('click', function () { if (!started) return; closeModals(); renderFamily(); $('as-family').hidden = false; });
@@ -1425,10 +1708,11 @@ permalink: /games/animal-simulator/
     for (var ring = 0; ring < 12; ring++) for (var k = 0; k < 12; k++) { var a = k / 12 * Math.PI * 2, d = ring * 1.5, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (!blocked(px, pz, r) && !inWater(px, pz)) return { x: px, z: pz }; }
     return { x: x, z: z };
   }
-  var PLACES = [['🌼 Meadow & Farm', 0, -20, Math.PI], ['🏙️ City', 60, -10, Math.PI / 2], ['⛲ City park', 107.5, 36, Math.PI], ['🌲 Forest', -55, -10, -Math.PI / 2], ['🌉 River bridge', -80, 0, -Math.PI / 2], ['🦆 Pond', 0, -75, Math.PI]];
+  var PLACES = [['🌼 Meadow & Farm', 0, -20, Math.PI], ['❄️ Snowy Mountains', 0, -196, Math.PI], ['🛖 Igloo', -60, -212, Math.PI], ['🏙️ City', 60, -10, Math.PI / 2], ['⛲ City park', 107.5, 36, Math.PI], ['🌲 Forest', -55, -10, -Math.PI / 2], ['🌉 River bridge', -80, 0, -Math.PI / 2], ['🦆 Pond', 0, -75, Math.PI]];
   $('as-travel-btn').addEventListener('click', function () {
     if (!started) return; closeModals(); var box = $('as-travellist'); box.innerHTML = '';
-    PLACES.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'as-btn'; b.textContent = p[0]; b.onclick = function () { var q = freeSpot(p[1], p[2]); player.pos.set(q.x, 0, q.z); player.yaw = p[3]; player.y = 0; firstCam = true; babyObjs.forEach(function (o) { if (!o.b.stay) o.mesh.position.copy(player.pos); }); closeModals(); }; box.appendChild(b); });
+    if (state.home) { var hb = document.createElement('button'); hb.type = 'button'; hb.className = 'as-btn as-main'; hb.textContent = '🏠 My home'; hb.onclick = goHome; box.appendChild(hb); }
+    PLACES.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'as-btn'; b.textContent = p[0]; b.onclick = function () { var q = freeSpot(p[1], p[2]); player.pos.set(q.x, 0, q.z); player.yaw = p[3]; player.y = 0; firstCam = true; babyObjs.forEach(function (o) { if (!o.b.stay && !o.b.atHome && !o.b.carry) o.mesh.position.copy(player.pos); }); closeModals(); }; box.appendChild(b); });
     $('as-travel').hidden = false;
   });
   $('as-travel-close').addEventListener('click', closeModals);
@@ -1509,7 +1793,7 @@ permalink: /games/animal-simulator/
     var changed = !state.animal || kindKey(state.animal) !== kindKey(draft);
     state.name = nm; state.animal = draft; save();
     if (!started && state.pos) { var q0 = freeSpot(state.pos.x, state.pos.z); player.pos.set(q0.x, 0, q0.z); player.yaw = state.pos.yaw; }
-    buildPlayer(); if (changed || !started) spawnOwnKind();
+    buildPlayer(); syncHome(); if (changed || !started) spawnOwnKind();
     $('as-start').hidden = true;
     if (!started) { started = true; news('🐾 Welcome, ' + nm + '! Walk with W A S D (or the arrows). Hold Shift to run and press Space to jump.'); setTimeout(function () { news('💛 Animals of your own kind have a heart by their name. Press E to talk to them!'); }, 5000); }
     else news('✨ You\'re now a ' + (draft.label || kindLabel(draft)).toLowerCase() + '!');
@@ -1517,8 +1801,27 @@ permalink: /games/animal-simulator/
   $('as-change-btn').addEventListener('click', function () { if (!started) return; closeModals(); openStart(true); });
   $('as-start-close').addEventListener('click', function () { $('as-start').hidden = true; });
 
+  /* ---------- Click your baby to pick it up ---------- */
+  var ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  function toggleCarry(b) {
+    if (b.carry) { b.carry = false; b.stay = null; b.atHome = false; save(); news('⬇️ You put ' + b.name + ' down.'); return; }
+    if (state.babies.filter(function (x) { return x.carry; }).length >= MAX_CARRY) { news('🎒 You can carry ' + MAX_CARRY + ' at a time. Click one on your back to put it down first!'); return; }
+    b.carry = true; b.stay = null; b.atHome = false; save(); news('🎒 You picked up ' + b.name + '! Click them again to put them down.');
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    if (!started || anyModal() || !babyObjs.length) return;
+    var r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    var hits = ray.intersectObjects(babyObjs.map(function (x) { return x.mesh; }), true).filter(function (h) { return !h.object.isSprite && h.object.material !== SHADOW_M; });
+    if (!hits.length) return;
+    var o = hits[0].object; while (o && !babyObjs.some(function (x) { return x.mesh === o; })) o = o.parent;
+    var x = babyObjs.filter(function (b) { return b.mesh === o; })[0]; if (!x) return;
+    if (!x.b.carry && x.mesh.position.distanceTo(player.pos) > 12) { news('🐾 Walk closer to ' + x.b.name + ' to pick them up!'); return; }
+    toggleCarry(x.b);
+  });
+
   /* ---------- Buttons, keys and modals ---------- */
-  var MODALS = ['as-start', 'as-talk', 'as-family', 'as-travel'];
+  var MODALS = ['as-start', 'as-talk', 'as-family', 'as-travel', 'as-home'];
   function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
   function closeModals() { if (talkWith) closeTalk(); MODALS.forEach(function (m) { if (m !== 'as-start' || started) $(m).hidden = true; }); keys = {}; }
   $('as-save-btn').addEventListener('click', function () { if (!started) return; var ok = save(), l = $('as-save-label'); news(ok ? '💾 Game saved!' : '😕 Saving didn\'t work in this browser.'); l.textContent = ok ? 'Saved ✓' : 'Save'; setTimeout(function () { l.textContent = 'Save'; }, 2000); this.blur(); });
@@ -1546,16 +1849,18 @@ permalink: /games/animal-simulator/
   });
 
   /* ---------- Main loop ---------- */
-  var clock = new THREE.Clock(), lastZone = '';
+  var clock = new THREE.Clock(), lastZone = '', nextCheck = 0;
   function loop() {
     var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
     resize();
     if (player.obj && state.animal) movePlayer(dt, t);
     npcs.forEach(function (n) { updateNPC(n, dt, t); });
     updateBabies(dt, t);
+    if (started && t > nextCheck) { nextCheck = t + 1; checkBabies(); homeWelcome(); tickTimers(); }
     for (var i = fx.length - 1; i >= 0; i--) { var e = fx[i]; e.t += dt; e.up(e); if (e.t >= e.life) { scene.remove(e.o); fx.splice(i, 1); } }
     updatePrompt();
-    var z = zoneOf(player.pos.x); if (z !== lastZone) { lastZone = z; $('as-where').textContent = z === 'city' ? '📍 City' : z === 'forest' ? '📍 Forest' : '📍 Meadow'; }
+    var z = zoneOf(player.pos.x, player.pos.z); if (z !== lastZone) { lastZone = z; $('as-where').textContent = { city: '📍 City', forest: '📍 Forest', meadow: '📍 Meadow', snow: '📍 Snowy Mountains' }[z]; }
+    updateSnow(dt, z === 'snow' || player.pos.z < SNOW_Z + 25);
     if (player.obj) updateCamera(dt);
     renderer.render(scene, camera);
     if (prev && !$('as-start').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.8; animatePet(prev.obj, t, 0, null); prev.r.render(prev.sc, prev.cam); }
@@ -1565,9 +1870,9 @@ permalink: /games/animal-simulator/
   spawnNPCs();
   if (state.animal) { if (state.pos) { player.pos.set(state.pos.x, 0, state.pos.z); player.yaw = state.pos.yaw; } buildPlayer(); }
   else { state.animal = { type: 'cat', breed: 'Tabby', color: 'Orange' }; buildPlayer(); state.animal = null; }
-  syncBabies();
+  syncBabies(); syncHome();
   openStart(false);
-  window.__as = { player: player, npcs: npcs, getState: function () { return state; }, resolveAnimal: resolveAnimal, makeAnimal: makeAnimal, openTalk: openTalk, camera: camera, renderer: renderer, scene: scene };
+  window.__as = { syncHome: syncHome, babyObjs: function () { return babyObjs; }, player: player, npcs: npcs, getState: function () { return state; }, resolveAnimal: resolveAnimal, makeAnimal: makeAnimal, openTalk: openTalk, camera: camera, renderer: renderer, scene: scene };
   requestAnimationFrame(loop);
 })();
 </script>
