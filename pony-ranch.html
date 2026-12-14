@@ -1,0 +1,405 @@
+---
+layout: default
+title: Pony Ranch
+permalink: /games/pony-ranch/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#ffd6a0;--z3-accent2:#ff9f68;--z3-main:#e8844a">
+  <h1 class="z3-title">Pony Ranch</h1>
+  <p class="z3-sub">Raise horses and unicorns, ride trails, and win ribbons!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Pony Ranch 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">🪙 <span id="coins">0</span></span>
+      <span class="z3-chip">🎀 <span id="ribbons">0</span> ribbons</span>
+      <button class="z3-hbtn" id="stable-btn" type="button">🐴 <span class="z3-hide-sm">My horses</span></button>
+      <button class="z3-hbtn" id="ride-btn" type="button" hidden>🛑 <span id="ride-label">Get off</span></button>
+      <button class="z3-hbtn" id="trail-btn" type="button">🌲 <span class="z3-hide-sm">Trail</span></button>
+      <button class="z3-hbtn" id="home-btn" type="button">🏠 <span class="z3-hide-sm">Ranch</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Walk / ride: <b>W A S D</b> · Gallop: <b>Shift</b> · Jump: <b>Space</b> · Talk / care: <b>E</b> · Get off: <b>R</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="jump" class="z3-tb">⤴️</button>
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🏇 Pony Ranch</h2>
+        <p class="z3-small">Take care of horses and unicorns, braid their manes, ride the forest trail, and win ribbons at jumping shows!</p>
+        <label class="z3-label" for="rname">Your name</label>
+        <input id="rname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <div id="firstwrap">
+          <p class="z3-label">Pick your first horse</p>
+          <div class="z3-row" id="firsthorse"></div>
+          <label class="z3-label" for="hname">Your horse's name</label>
+          <input id="hname" class="z3-input" maxlength="12" placeholder="Like Daisy" autocomplete="off">
+        </div>
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🤠 Go to the ranch!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="care" hidden>
+      <div class="z3-card">
+        <h2 id="care-title"></h2>
+        <canvas id="prev" width="260" height="190" style="width:100%;max-width:260px;background:linear-gradient(#e6f8ff,#fff);border-radius:16px"></canvas>
+        <p id="care-msg" style="font-weight:700;min-height:2.6em"></p>
+        <p class="z3-label">✨ Shine</p><div class="z3-bar"><i id="shine"></i></div>
+        <p class="z3-label">💛 Happy</p><div class="z3-bar"><i id="happy"></i></div>
+        <div class="z3-row"><button class="z3-btn" id="c-brush" type="button">🪮 Brush</button><button class="z3-btn" id="c-apple" type="button">🍎 Apple</button><button class="z3-btn" id="c-carrot" type="button">🥕 Carrot</button><button class="z3-btn" id="c-water" type="button">💧 Water</button><button class="z3-btn" id="c-pet" type="button">💛 Pet</button></div>
+        <p class="z3-label">🎀 Braid the mane with ribbons</p>
+        <div class="z3-row"><button class="z3-btn" id="b-pink" type="button">💗 Pink</button><button class="z3-btn" id="b-blue" type="button">💙 Blue</button><button class="z3-btn" id="b-purple" type="button">💜 Purple</button><button class="z3-btn" id="b-yellow" type="button">💛 Yellow</button><button class="z3-btn" id="b-rainbow" type="button">🌈 Rainbow</button><button class="z3-btn" id="b-none" type="button">✖ None</button></div>
+        <div class="z3-row"><input id="rename" class="z3-input" maxlength="12" placeholder="New name" autocomplete="off" style="flex:1"><button class="z3-btn" id="c-rename" type="button">✏️ Rename</button></div>
+        <div class="z3-row"><button class="z3-btn z3-main" id="c-ride" type="button">🏇 Ride</button><button class="z3-btn" id="care-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="market" hidden>
+      <div class="z3-card">
+        <h2>🐎 Horse market</h2>
+        <p class="z3-small" id="market-sub"></p>
+        <div id="marketlist"></div>
+        <div class="z3-row"><button class="z3-btn" id="market-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="stable" hidden>
+      <div class="z3-card">
+        <h2>🐴 My horses</h2>
+        <p class="z3-small" id="ribbonlist"></p>
+        <div id="stablelist"></div>
+        <div class="z3-row"><button class="z3-btn" id="stable-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-chip" id="showbar" hidden style="position:absolute;top:56px;left:50%;transform:translateX(-50%);font-size:15px;background:#fff8d6"><span id="showtime"></span></div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xaee0ff, 0xd8f0ff), scene = W.scene, camera = W.camera;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'ponyRanch.v1', GROW_MS = 10 * 60 * 1000, MAX_HORSES = 6;
+  var state = Z.load(KEY, function () { return { name: '', shirt: 0xff8fb8, coins: 20, horses: [], ribbons: [], nextId: 1, best: null }; });
+  function save() { return Z.store(KEY, state); }
+
+  /* ---------- The ranch ---------- */
+  var EDGE = 140, colliders = [];
+  function blocked(x, z, r) { if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true; for (var i = 0; i < colliders.length; i++) { var c = colliders[i]; if (c.c ? Math.hypot(x - c.x, z - c.z) < c.r + r : (x > c.x1 - r && x < c.x2 + r && z > c.z1 - r && z < c.z2 + r)) return true; } return false; }
+  var PADDOCK = { x: -30, z: 20, w: 34, d: 28 }, ARENA = { x: 40, z: 25, w: 50, d: 34 }, BARN = { x: -30, z: -12 }, MARKET = { x: 8, z: -20 };
+  function fenceLine(x1, z1, x2, z2, gapAt) {
+    var len = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(len / 3), wood = lam(0xffffff);
+    for (var i = 0; i <= n; i++) { var t = i / n, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t; if (gapAt != null && Math.abs(t - gapAt) < 0.08) continue; scene.add(mk(Z.BOXG, wood, x, 0.8, z, 0.25, 1.6, 0.25)); }
+    var ang = Math.atan2(x2 - x1, z2 - z1);
+    [0.6, 1.25].forEach(function (y) {
+      if (gapAt == null) { var r = mk(Z.BOXG, wood, (x1 + x2) / 2, y, (z1 + z2) / 2, 0.1, 0.18, len); r.rotation.y = ang; scene.add(r); }
+      else { [[0, gapAt - 0.08], [gapAt + 0.08, 1]].forEach(function (s) { var a = s[0], b = s[1], l = len * (b - a), cx = x1 + (x2 - x1) * (a + b) / 2, cz = z1 + (z2 - z1) * (a + b) / 2; var r = mk(Z.BOXG, wood, cx, y, cz, 0.1, 0.18, l); r.rotation.y = ang; scene.add(r); }); }
+    });
+  }
+  function fencedArea(a, gapSide) {
+    var x1 = a.x - a.w / 2, x2 = a.x + a.w / 2, z1 = a.z - a.d / 2, z2 = a.z + a.d / 2;
+    fenceLine(x1, z1, x2, z1, gapSide === 'n' ? 0.5 : null); fenceLine(x1, z2, x2, z2, gapSide === 's' ? 0.5 : null); fenceLine(x1, z1, x1, z2); fenceLine(x2, z1, x2, z2);
+  }
+  var path = [];
+  (function build() {
+    var g = new THREE.PlaneGeometry(EDGE * 2 + 80, EDGE * 2 + 80, 60, 60); g.rotateX(-Math.PI / 2); var col = [], pos = g.attributes.position;
+    for (var i = 0; i < pos.count; i++) { var c = new THREE.Color(0x96d46e); c.offsetHSL(rand(-0.01, 0.01), 0, rand(-0.03, 0.03)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    // arena sand + paddock dirt
+    scene.add(mk(Z.BOXG, lam(0xe6cf9a), ARENA.x, 0.03, ARENA.z, ARENA.w, 0.04, ARENA.d)); fencedArea(ARENA, 'n');
+    scene.add(mk(Z.BOXG, lam(0xa8d880), PADDOCK.x, 0.02, PADDOCK.z, PADDOCK.w, 0.02, PADDOCK.d)); fencedArea(PADDOCK, 'n');
+    var s1 = Z.textSprite('🐴 Paddock', 36); s1.position.set(PADDOCK.x, 3.4, PADDOCK.z - PADDOCK.d / 2); s1.scale.set(7, 1.4, 1); scene.add(s1);
+    var s2 = Z.textSprite('🏆 Jumping Arena', 36); s2.position.set(ARENA.x, 3.6, ARENA.z - ARENA.d / 2); s2.scale.set(9, 1.8, 1); scene.add(s2);
+    // barn
+    var b = new THREE.Group(); b.position.set(BARN.x, 0, BARN.z); scene.add(b); var red = lam(0xc0443a), wht = lam(0xffffff);
+    b.add(mk(Z.BOXG, red, 0, 4, 0, 18, 8, 12));
+    var rA = mk(Z.BOXG, lam(0x6a4a3a), -4.8, 9.6, 0, 10.6, 0.5, 13); rA.rotation.z = 0.62; b.add(rA); var rB = mk(Z.BOXG, rA.material, 4.8, 9.6, 0, 10.6, 0.5, 13); rB.rotation.z = -0.62; b.add(rB);
+    var sh = new THREE.Shape(); sh.moveTo(-9, 0); sh.lineTo(9, 0); sh.lineTo(0, 6.3); sh.lineTo(-9, 0); [-6, 6].forEach(function (z) { var gb = new THREE.Mesh(new THREE.ShapeGeometry(sh), lam(0xc0443a, { side: THREE.DoubleSide })); gb.position.set(0, 8, z); b.add(gb); });
+    b.add(mk(Z.BOXG, lam(0x8a3a30), 0, 2.8, 6.05, 6, 5.6, 0.1)); [[-1.5, 0.8], [1.5, -0.8]].forEach(function (d) { var x1 = mk(Z.BOXG, wht, d[0], 2.8, 6.15, 0.25, 6.3, 0.05); x1.rotation.z = d[1]; b.add(x1); });
+    b.add(mk(Z.BOXG, wht, 0, 10.5, 6.1, 2.2, 1.6, 0.1)); colliders.push({ x1: BARN.x - 9.3, x2: BARN.x + 9.3, z1: BARN.z - 6.3, z2: BARN.z + 6.3 });
+    var s3 = Z.textSprite('🏠 Ranch barn', 36); s3.position.set(BARN.x, 14, BARN.z + 6); s3.scale.set(7, 1.4, 1); scene.add(s3);
+    // hay bales
+    for (i = 0; i < 6; i++) { var hb = mk(Z.CYLG, lam(0xf0d070), BARN.x + 11 + (i % 2) * 2.2, 0.9 + Math.floor(i / 2) * 0, BARN.z - 4 + Math.floor(i / 2) * 2.6, 1, 1.8, 1); hb.rotation.z = Math.PI / 2; scene.add(hb); colliders.push({ c: true, x: hb.position.x, z: hb.position.z, r: 1.1 }); }
+    // horse market stand
+    var m = new THREE.Group(); m.position.set(MARKET.x, 0, MARKET.z); scene.add(m);
+    m.add(mk(Z.BOXG, lam(0xc88a5a), 0, 1, 0, 6, 2, 2)); [-2.8, 2.8].forEach(function (x) { m.add(mk(Z.CYLG, lam(0x8a5a3a), x, 2.2, 0.8, 0.15, 4.4, 0.15)); });
+    for (i = 0; i < 6; i++) { m.add(mk(Z.BOXG, lam(i % 2 ? 0xffffff : 0xff8fb8), -2.5 + i, 4.5, 0.6, 1, 0.3, 2.2)); }
+    colliders.push({ x1: MARKET.x - 3.2, x2: MARKET.x + 3.2, z1: MARKET.z - 1.2, z2: MARKET.z + 1.2 });
+    var s4 = Z.textSprite('🐎 Horse market', 36); s4.position.set(MARKET.x, 6, MARKET.z); s4.scale.set(7, 1.4, 1); scene.add(s4);
+    // the trail: a loop around the ranch
+    var dirt = lam(0xc8a878);
+    for (i = 0; i < 90; i++) { var a = i / 90 * Math.PI * 2, r = 95 + Math.sin(a * 3) * 15, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.9; path.push(new THREE.Vector3(x, 0, z)); var dp = mk(new THREE.CircleGeometry(3.8, 14), dirt, x, 0.05, z); dp.rotation.x = -Math.PI / 2; scene.add(dp); }
+    var s5 = Z.textSprite('🌲 Forest trail', 36); s5.position.set(path[0].x, 3.4, path[0].z - 6); s5.scale.set(7, 1.4, 1); scene.add(s5);
+    // trees, flowers, a pond, mountains
+    for (i = 0; i < 160; i++) { var tx = rand(-EDGE, EDGE), tz = rand(-EDGE, EDGE); if (Math.hypot(tx, tz) < 75 || blocked(tx, tz, 4) || path.some(function (p) { return Math.hypot(p.x - tx, p.z - tz) < 7; })) continue; tree(tx, tz); }
+    for (i = 0; i < 300; i++) { var fx2 = rand(-EDGE, EDGE), fz = rand(-EDGE, EDGE); if (blocked(fx2, fz, 1)) continue; scene.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff, 0xff8a5a])), fx2, 0.25, fz, 0.22, 0.14, 0.22)); }
+    var pond = mk(Z.CYLG, lam(0x6ec6ff), 60, 0.06, -45, 12, 0.1, 9); scene.add(pond); colliders.push({ c: true, x: 60, z: -45, r: 10 });
+    for (i = 0; i < 14; i++) { var ma = i / 14 * Math.PI * 2; scene.add(mk(new THREE.ConeGeometry(rand(30, 50), rand(40, 70), 6), lam(pick([0x8ab0c8, 0x9ac0d4, 0x7aa0bc])), Math.cos(ma) * 260, 15, Math.sin(ma) * 260)); }
+  })();
+  function tree(x, z) { var s = rand(0.9, 1.5); if (Math.random() < 0.5) { scene.add(mk(Z.CYLG, lam(0x7a5232), x, 1.5 * s, z, 0.3 * s, 3 * s, 0.3 * s)); scene.add(mk(Z.SPHG, lam(pick([0x5fae4a, 0x6cc45a, 0x4f9a3e])), x, 4.2 * s, z, 2.4 * s, 2.2 * s, 2.4 * s)); } else { scene.add(mk(Z.CYLG, lam(0x6a4a2a), x, 1 * s, z, 0.25 * s, 2 * s, 0.25 * s)); scene.add(mk(new THREE.ConeGeometry(1.8 * s, 5 * s, 8), lam(0x3f8a4a), x, 4 * s, z)); } colliders.push({ c: true, x: x, z: z, r: 0.5 * s }); }
+
+  /* ---------- Jumps in the arena ---------- */
+  var jumps = [];
+  (function buildJumps() {
+    var spots = [[-15, -8, 0], [0, -10, 0], [15, -6, 0], [17, 8, Math.PI], [0, 10, Math.PI], [-16, 7, Math.PI]], cols = [0xff6b8a, 0x6ec6ff, 0xffd84a, 0x8fd694, 0xb79bff, 0xff9f68];
+    spots.forEach(function (s, i) {
+      var g = new THREE.Group(), x = ARENA.x + s[0], z = ARENA.z + s[1]; g.position.set(x, 0, z); g.rotation.y = Math.PI / 2; scene.add(g);
+      [-2.4, 2.4].forEach(function (px) { g.add(mk(Z.BOXG, lam(0xffffff), px, 1, 0, 0.4, 2, 0.4)); g.add(mk(Z.SPHG, lam(cols[i]), px, 2.1, 0, 0.25, 0.25, 0.25)); });
+      var poles = []; [0.55, 1.1].forEach(function (y) { var pl = mk(Z.CYLG, lam(i % 2 ? 0xffffff : cols[i]), 0, y, 0, 0.12, 4.6, 0.12); pl.rotation.z = Math.PI / 2; g.add(pl); poles.push(pl); });
+      var stripe = mk(Z.CYLG, lam(cols[i]), 0, 1.1, 0, 0.13, 1, 0.13); stripe.rotation.z = Math.PI / 2; g.add(stripe);
+      var num = Z.textSprite(String(i + 1), 50, 'none'); num.position.set(0, 3, 0); num.scale.set(3, 0.6, 1); g.add(num);
+      var ring = mk(new THREE.TorusGeometry(2.8, 0.12, 6, 30), lam(0xffd84a, { emissive: 0x8a6a00 }), 0, 1.4, 0); ring.visible = false; g.add(ring);
+      jumps.push({ g: g, x: x, z: z, dir: s[2], poles: poles, ring: ring, num: num });
+    });
+    var gate = new THREE.Group(); gate.position.set(ARENA.x - 20, 0, ARENA.z - 14); scene.add(gate);
+    gate.add(mk(Z.BOXG, lam(0x8fd694), 0, 1.5, 0, 0.3, 3, 0.3)); gate.add(mk(Z.BOXG, lam(0x8fd694), 3, 1.5, 0, 0.3, 3, 0.3)); gate.add(mk(Z.BOXG, lam(0xffffff), 1.5, 3, 0, 3.4, 0.6, 0.2));
+    var gs = Z.textSprite('🏁 Start', 40, 'none'); gs.position.set(1.5, 4, 0); gs.scale.set(4, 0.8, 1); gate.add(gs);
+  })();
+  var START = { x: ARENA.x - 18.5, z: ARENA.z - 14 };
+
+  /* ---------- Trail treats ---------- */
+  var TREATS = [['🥕', 'carrot', 0xff8a3a, 3], ['🍎', 'apple', 0xe8403a, 3], ['🧲', 'horseshoe', 0xc0c0c8, 5], ['🌸', 'flower', 0xff8fd0, 2]];
+  var treats = [];
+  function treatMesh(k) {
+    var g = new THREE.Group(), c = lam(TREATS[k][2]);
+    if (k === 0) { var cr = mk(new THREE.ConeGeometry(0.25, 1.1, 10), c, 0, 0, 0); cr.rotation.z = Math.PI; g.add(cr); g.add(mk(Z.CONEG, lam(0x5fae4a), 0, 0.7, 0, 0.18, 0.5, 0.18)); }
+    else if (k === 1) { g.add(mk(Z.SPHG, c, 0, 0, 0, 0.42, 0.4, 0.42)); g.add(mk(Z.CYLG, lam(0x6a4a2a), 0, 0.45, 0, 0.04, 0.25, 0.04)); g.add(mk(Z.SPHG, lam(0x5fae4a), 0.15, 0.5, 0, 0.15, 0.05, 0.08)); }
+    else if (k === 2) { var hs = mk(new THREE.TorusGeometry(0.45, 0.1, 8, 18, Math.PI * 1.4), c, 0, 0, 0); hs.rotation.z = -Math.PI * 0.2; g.add(hs); }
+    else { for (var i = 0; i < 5; i++) g.add(mk(Z.SPHG, c, Math.cos(i * 1.256) * 0.25, 0, Math.sin(i * 1.256) * 0.25, 0.2, 0.08, 0.2)).rotation.x = 0; g.children.forEach(function (p) { p.position.set(p.position.x, p.position.z, 0); }); g.add(mk(Z.SPHG, lam(0xffd34d), 0, 0, 0.05, 0.14, 0.14, 0.08)); }
+    g.scale.setScalar(1.3); return g;
+  }
+  function spawnTreat() { var p = pick(path), k = Math.floor(rand(0, TREATS.length)), m = treatMesh(k); m.position.set(p.x + rand(-2, 2), 1.6, p.z + rand(-2, 2)); scene.add(m); treats.push({ k: k, m: m }); }
+  for (var tq = 0; tq < 24; tq++) spawnTreat();
+
+  /* ---------- Horses ---------- */
+  var BOW_COLS = { pink: 0xff7eb6, blue: 0x5aa8ff, purple: 0xa87aff, yellow: 0xffd34d, rainbow: -1 };
+  var horseObjs = {};
+  function isFoal(h) { return h.bornAt && Date.now() - h.bornAt < GROW_MS; }
+  function horseMesh(h) {
+    var m = Z.makeAnimal({ type: h.type, color: h.color, name: h.name }); m.scale.multiplyScalar(isFoal(h) ? 0.9 : 1.55);
+    var box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+    if (h.braid) { var bows = new THREE.Group(); m.add(bows); var cols = h.braid === 'rainbow' ? [0xff6b8a, 0xffd34d, 0x8fd694, 0x5aa8ff, 0xa87aff] : [BOW_COLS[h.braid]]; var s0 = 1;
+      for (var i = 0; i < 4; i++) { var bw = new THREE.Group(), c = lam(cols[i % cols.length]); bw.add(mk(Z.CONEG, c, -0.12, 0, 0, 0.1, 0.2, 0.1)).rotation.z = Math.PI / 2; bw.add(mk(Z.CONEG, c, 0.12, 0, 0, 0.1, 0.2, 0.1)).rotation.z = -Math.PI / 2; bw.add(mk(Z.SPHG, c, 0, 0, 0, 0.06, 0.06, 0.06)); bw.position.set(0, (size.y * (0.68 + i * 0.07)) / m.scale.y, (size.z * (0.06 + i * 0.07)) / m.scale.z); bw.scale.setScalar(1.6 / m.scale.x * s0); bows.add(bw); } }
+    var tag = Z.textSprite((isFoal(h) ? '🍼 ' : '') + h.name, 30); tag.position.y = Z.tagHeight(m) / m.scale.y + 0.3; tag.scale.set(4.5 / m.scale.x, 0.9 / m.scale.y, 1); m.add(tag);
+    m.userData.seatY = size.y * 0.6; m.userData.seatZ = -size.z * 0.05;
+    return m;
+  }
+  function syncHorses() {
+    var ids = {};
+    state.horses.forEach(function (h, i) {
+      ids[h.id] = 1; var o = horseObjs[h.id], key = h.braid + '|' + isFoal(h) + '|' + h.name;
+      if (!o || o.key !== key) { var old = o && o.m; var m = horseMesh(h); if (old) { m.position.copy(old.position); m.rotation.y = old.rotation.y; scene.remove(old); } else m.position.set(PADDOCK.x + rand(-12, 12), 0, PADDOCK.z + rand(-9, 9)); scene.add(m); o = horseObjs[h.id] = { m: m, key: key, yaw: rand(0, 6), t: 0 }; }
+    });
+    Object.keys(horseObjs).forEach(function (id) { if (!ids[id]) { scene.remove(horseObjs[id].m); delete horseObjs[id]; } });
+  }
+  function horseById(id) { return state.horses.filter(function (h) { return h.id === id; })[0]; }
+  function newHorse(type, color, name, foal) { var h = { id: state.nextId++, type: type, color: color, name: name, shine: 50, happy: 60, braid: null, bornAt: foal ? Date.now() : 0 }; state.horses.push(h); save(); syncHorses(); return h; }
+
+  /* ---------- You (rider) ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(-8, 0, 0), yaw: 0, vy: 0, y: 0, riding: null };
+  function buildMe() { if (me.obj) scene.remove(me.obj); me.obj = Z.makePerson({ shirt: state.shirt, pants: 0x4a5a8a, hair: 0x6b4a2f, long: true, hat: 0x6a4a2a }); scene.add(me.obj); }
+  function mount(h) {
+    if (isFoal(h)) { news('🍼 ' + h.name + ' is still a foal! Foals are too little to ride.'); return; }
+    var o = horseObjs[h.id]; me.riding = h; me.pos.copy(o.m.position); me.yaw = o.yaw; closeModals(); hud();
+    news('🏇 You hopped on ' + h.name + '! Hold Shift to gallop and press Space to jump. Press R to get off.');
+  }
+  function dismount() { if (!me.riding) return; var o = horseObjs[me.riding.id]; news('👋 You hopped off ' + me.riding.name + '.'); me.riding = null; me.pos.x += Math.cos(me.yaw) * 2; me.pos.z -= Math.sin(me.yaw) * 2; me.y = 0; me.vy = 0; if (show) endShow(true); hud(); }
+  function move(dt, t) {
+    var riding = me.riding, fwd = (keys.up ? 1 : 0) - (keys.down ? 0.5 : 0), sp = riding ? (keys.run ? 22 : 12) : (keys.run ? 9 : 5);
+    me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * (riding ? 2 : 2.6);
+    var nx = me.pos.x + Math.sin(me.yaw) * fwd * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * fwd * sp * dt, r = riding ? 1.2 : 0.5;
+    if (!blocked(nx, nz, r) && !fenceHit(me.pos.x, me.pos.z, nx, nz)) { me.pos.x = nx; me.pos.z = nz; }
+    if (keys.jump && me.y === 0) { me.vy = riding ? 10 : 6; if (riding) jumpSound(); }
+    me.vy -= 26 * dt; me.y = Math.max(0, me.y + me.vy * dt); if (me.y === 0) me.vy = 0;
+    if (riding) {
+      var o = horseObjs[riding.id]; o.m.position.set(me.pos.x, me.y, me.pos.z); o.m.rotation.y = me.yaw; o.m.rotation.x = me.y > 0 ? -me.vy * 0.025 : 0; o.yaw = me.yaw;
+      Z.animatePet(o.m, t, fwd ? (keys.run ? 2 : 1) : 0, null);
+      me.obj.position.set(me.pos.x + Math.sin(me.yaw) * o.m.userData.seatZ, me.y + o.m.userData.seatY - 0.75, me.pos.z + Math.cos(me.yaw) * o.m.userData.seatZ); me.obj.rotation.y = me.yaw; me.obj.scale.setScalar(0.72); Z.animatePerson(me.obj, t, false, true);
+      if (fwd && keys.run && Math.random() < dt * 8) dust(o.m.position);
+    } else { me.obj.scale.setScalar(1); me.obj.position.set(me.pos.x, me.y, me.pos.z); me.obj.rotation.y = me.yaw; Z.animatePerson(me.obj, t, !!fwd, false); }
+  }
+  // fences only stop you when you are not jumping over them on a horse
+  function fenceHit(x0, z0, x1, z1) {
+    var areas = [ARENA, PADDOCK]; for (var i = 0; i < areas.length; i++) { var a = areas[i], inside0 = Math.abs(x0 - a.x) < a.w / 2 && Math.abs(z0 - a.z) < a.d / 2, inside1 = Math.abs(x1 - a.x) < a.w / 2 && Math.abs(z1 - a.z) < a.d / 2;
+      if (inside0 !== inside1) { var gate = Math.abs(x1 - a.x) < 3 && (z1 - a.z) < 0; if (!gate && !(me.riding && me.y > 1.2)) return true; } }
+    return false;
+  }
+  function dust(p) { var d = mk(Z.SPHG, lam(0xd8c49a, { transparent: true, opacity: 0.6 }), p.x + rand(-0.5, 0.5), 0.3, p.z + rand(-0.5, 0.5), 0.4, 0.4, 0.4); scene.add(d); fx.push({ o: d, t: 0, life: 0.8, up: function (e, dt) { e.o.scale.multiplyScalar(1 + dt * 2); e.o.material.opacity = 0.6 * (1 - e.t / e.life); e.o.position.y += dt; } }); }
+  var actx = null; function jumpSound() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(420, actx.currentTime); o.frequency.exponentialRampToValueAtTime(820, actx.currentTime + 0.15); g.gain.setValueAtTime(0.06, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.25); o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.25); } catch (e) {} }
+
+  /* ---------- Jumping show ---------- */
+  var show = null;
+  function startShow() {
+    if (!me.riding) { news('🏇 You need to ride a horse to enter the show!'); return; }
+    show = { next: 0, t: 0, faults: 0 }; jumps.forEach(function (j) { j.poles.forEach(function (p) { p.position.x = 0; p.rotation.x = 0; p.userData.down = false; }); }); markNext();
+    $('showbar').hidden = false; news('🏁 The show has started! Jump over the glowing jumps in order, 1 to 6. Press Space to jump!', '#ffd84a');
+  }
+  function markNext() { jumps.forEach(function (j, i) { j.ring.visible = show && i === show.next; }); }
+  function checkJumps(prev) {
+    if (!show) return; var j = jumps[show.next]; if (!j) return;
+    // crossing the line between the two stands
+    var a0 = (prev.x - j.x), a1 = (me.pos.x - j.x), along = Math.abs(me.pos.z - j.z);
+    if (along < 2.6 && Math.sign(a0) !== Math.sign(a1) && a0 !== 0) {
+      if (me.y < 0.9) { show.faults++; j.poles[1].userData.down = true; news('🙈 Oops, a pole fell down! That\'s okay, keep going!'); } else { Z.confetti(scene, new THREE.Vector3(j.x, 2.5, j.z), fx); }
+      show.next++; markNext(); if (show.next >= jumps.length) finishShow();
+    }
+  }
+  function finishShow() {
+    var time = show.t, f = show.faults, place = f === 0 && time < 45 ? 0 : f <= 1 && time < 70 ? 1 : f <= 3 ? 2 : 3;
+    var R = [['🥇', 'Blue ribbon', 'First place!'], ['🥈', 'Red ribbon', 'Second place!'], ['🥉', 'Yellow ribbon', 'Third place!'], ['🎀', 'Green ribbon', 'Great try!']][place];
+    state.ribbons.push({ r: place, horse: me.riding.name, time: Math.round(time), faults: f }); state.coins += [25, 18, 12, 8][place]; me.riding.happy = Math.min(100, (me.riding.happy || 50) + 10);
+    if (!state.best || time < state.best) state.best = Math.round(time);
+    save(); hud(); Z.confetti(scene, me.pos.clone().add(new THREE.Vector3(0, 3, 0)), fx); Z.confetti(scene, me.pos.clone().add(new THREE.Vector3(2, 4, 0)), fx);
+    news(R[0] + ' ' + R[2] + ' You and ' + me.riding.name + ' won a ' + R[1].toLowerCase() + '! ⏱ ' + Math.round(time) + 's · ' + f + (f === 1 ? ' pole' : ' poles') + ' down', '#ffd84a');
+    endShow();
+  }
+  function endShow(quit) { if (quit && show) news('🏁 You left the show. Come back anytime!'); show = null; markNext(); $('showbar').hidden = true; }
+
+  /* ---------- Care ---------- */
+  var careId = null, prev = null;
+  function previewInit() { if (prev) return; var c = $('prev'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setSize(260, 190, false); var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xd8f0c0, 0.85)); var dl = new THREE.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 5, 4); sc.add(dl); prev = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(36, 260 / 190, 0.1, 100), obj: null, hop: 0 }; }
+  function openCare(id) {
+    careId = id; var h = horseById(id); closeModals(); $('care').hidden = false; previewInit();
+    if (prev.obj) prev.sc.remove(prev.obj); prev.obj = horseMesh(h); prev.sc.add(prev.obj);
+    var b = new THREE.Box3().setFromObject(prev.obj), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), d = Math.max(s.y * 2.2, s.z * 1.5) + 1;
+    prev.cam.position.set(c.x + d * 0.9, c.y + d * 0.25, c.z + d * 0.45); prev.cam.lookAt(c); renderCare();
+  }
+  function renderCare(msg) {
+    var h = horseById(careId); if (!h) return;
+    $('care-title').textContent = Z.kindEmoji(h) + ' ' + h.name + (isFoal(h) ? ' (foal)' : '');
+    $('care-msg').textContent = msg || (isFoal(h) ? '🍼 Grows up in ' + Math.ceil((GROW_MS - (Date.now() - h.bornAt)) / 60000) + ' min' : 'What would you like to do with ' + h.name + '?');
+    $('shine').style.width = h.shine + '%'; $('happy').style.width = h.happy + '%';
+  }
+  function careAct(k) {
+    var h = horseById(careId); if (!h) return; prev.hop = 1;
+    var M = { brush: ['🪮 Brush brush! ' + h.name + '\'s coat is so shiny now! ✨', 'shine', 20], apple: ['🍎 Crunch crunch! ' + h.name + ' loves apples!', 'happy', 15], carrot: ['🥕 Munch munch! Yummy carrot!', 'happy', 12], water: ['💧 Slurp! ' + h.name + ' had a cool drink.', 'happy', 8], pet: ['💛 ' + h.name + ' nuzzles you happily!', 'happy', 6] }[k];
+    h[M[1]] = Math.min(100, (h[M[1]] || 0) + M[2]); save(); renderCare(M[0]); hearts(horseObjs[h.id].m.position);
+  }
+  function braid(col) { var h = horseById(careId); h.braid = col; save(); syncHorses(); openCare(h.id); renderCare(col ? '🎀 You braided ' + h.name + '\'s mane with ' + col + ' ribbons! So pretty!' : 'You took the ribbons out.'); }
+  function hearts(pos) { for (var i = 0; i < 6; i++) (function (i) { var h = Z.textSprite('💗', 60, 'none'); h.scale.set(3, 0.6, 1); var sx = pos.x + rand(-1, 1), sz = pos.z + rand(-1, 1); scene.add(h); fx.push({ o: h, t: -i * 0.15, life: 2, up: function (e) { e.o.visible = e.t > 0; e.o.position.set(sx, 2.5 + Math.max(0, e.t) * 2, sz); e.o.material.opacity = 1 - Math.max(0, e.t) / e.life; } }); })(i); }
+  ['brush', 'apple', 'carrot', 'water', 'pet'].forEach(function (k) { $('c-' + k).addEventListener('click', function () { careAct(k); }); });
+  ['pink', 'blue', 'purple', 'yellow', 'rainbow'].forEach(function (c) { $('b-' + c).addEventListener('click', function () { braid(c); }); });
+  $('b-none').addEventListener('click', function () { braid(null); });
+  $('c-ride').addEventListener('click', function () { mount(horseById(careId)); });
+  $('c-rename').addEventListener('click', function () { var h = horseById(careId), v = Z.niceName($('rename').value); if (!v) { renderCare(v === null ? 'Let\'s pick a different name! 😊' : 'Type a new name first!'); return; } h.name = v; save(); syncHorses(); renderCare('✏️ Your horse is now called ' + v + '!'); $('rename').value = ''; });
+  $('care-close').addEventListener('click', closeModals);
+
+  /* ---------- Horse market ---------- */
+  var MARKET_STOCK = [['horse', 30, false], ['horse', 15, true], ['unicorn', 60, false], ['unicorn', 30, true]];
+  function openMarket() {
+    closeModals(); var box = $('marketlist'); box.innerHTML = ''; $('market-sub').textContent = 'You have 🪙 ' + state.coins + ' coins and ' + state.horses.length + ' of ' + MAX_HORSES + ' horses.';
+    MARKET_STOCK.forEach(function (s) {
+      Z.looksOf(s[0]).forEach(function (col) {
+        var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = Z.kindEmoji({ type: s[0] });
+        r.querySelector('b').textContent = col + ' ' + (s[2] ? (s[0] === 'horse' ? 'foal' : 'baby unicorn') : s[0]); r.querySelector('small').textContent = '🪙 ' + s[1] + (s[2] ? ' · grows up in 10 minutes' : '');
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn z3-main'; b.textContent = 'Adopt'; b.disabled = state.coins < s[1] || state.horses.length >= MAX_HORSES;
+        b.onclick = function () { state.coins -= s[1]; var h = newHorse(s[0], col, pick(Z.NAMES), s[2]); hud(); news('🎉 Welcome to the ranch, ' + h.name + '! ' + (s[2] ? 'They\'ll grow up in 10 minutes.' : 'They\'re in the paddock.'), '#ffd84a'); openMarket(); };
+        r.appendChild(b); box.appendChild(r);
+      });
+    });
+    $('market').hidden = false;
+  }
+  $('market-close').addEventListener('click', closeModals);
+
+  /* ---------- Stable list ---------- */
+  function openStable() {
+    closeModals(); var box = $('stablelist'); box.innerHTML = '';
+    state.horses.forEach(function (h) {
+      var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = Z.kindEmoji(h);
+      r.querySelector('b').textContent = h.name; r.querySelector('small').textContent = h.color + ' ' + h.type + (isFoal(h) ? ' · 🍼 foal' : '') + (h.braid ? ' · 🎀 ' + h.braid : '') + ' · ✨ ' + Math.round(h.shine) + '% · 💛 ' + Math.round(h.happy) + '%';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = '🪮 Care'; b.onclick = function () { openCare(h.id); }; r.appendChild(b);
+      var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'z3-btn z3-main'; b2.textContent = '🏇 Ride'; b2.disabled = isFoal(h) || (me.riding && me.riding.id === h.id); b2.onclick = function () { var o = horseObjs[h.id]; if (me.riding) dismount(); o.m.position.set(me.pos.x + 2, 0, me.pos.z); mount(h); }; r.appendChild(b2);
+      box.appendChild(r);
+    });
+    var rb = $('ribbonlist'); rb.innerHTML = ''; var counts = [0, 0, 0, 0]; state.ribbons.forEach(function (x) { counts[x.r]++; });
+    rb.textContent = '🥇 ' + counts[0] + '  🥈 ' + counts[1] + '  🥉 ' + counts[2] + '  🎀 ' + counts[3] + (state.best ? '   ·   ⏱ Best time: ' + state.best + 's' : '');
+    $('stable').hidden = false;
+  }
+  $('stable-btn').addEventListener('click', openStable); $('stable-close').addEventListener('click', closeModals);
+
+  /* ---------- Interact ---------- */
+  var near = null;
+  function findNear() {
+    near = null; var p = me.pos;
+    if (me.riding) { if (!show && Math.hypot(p.x - START.x, p.z - START.z) < 5) near = { k: 'show', text: '🏁 Press E to start the jumping show' }; return; }
+    var best = 3.6; state.horses.forEach(function (h) { var o = horseObjs[h.id]; if (!o) return; var d = Math.hypot(p.x - o.m.position.x, p.z - o.m.position.z); if (d < best) { best = d; near = { k: 'horse', id: h.id, text: '🐴 Press E to take care of ' + h.name }; } });
+    if (Math.hypot(p.x - MARKET.x, p.z - MARKET.z - 2) < 4.5) near = { k: 'market', text: '🐎 Press E to visit the horse market' };
+    if (!near && Math.hypot(p.x - START.x, p.z - START.z) < 5) near = { k: 'show', text: '🏁 Ride a horse here to start the jumping show' };
+  }
+  function act() { if (!near || anyModal()) return; if (near.k === 'horse') openCare(near.id); else if (near.k === 'market') openMarket(); else if (near.k === 'show') startShow(); }
+
+  /* ---------- HUD, modals, start ---------- */
+  function hud() { $('coins').textContent = state.coins; $('ribbons').textContent = state.ribbons.length; $('ride-btn').hidden = !me.riding; if (me.riding) $('ride-label').textContent = 'Get off ' + me.riding.name; }
+  var MODALS = ['start', 'care', 'market', 'stable'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (!started || anyModal()) { if (e.key === 'Escape') { closeModals(); return true; } return false; } if (e.code === 'KeyE') { act(); return true; } if (e.code === 'KeyR') { dismount(); return true; } if (e.key === 'Escape') { closeModals(); return true; } });
+  $('ride-btn').addEventListener('click', dismount); $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
+  $('trail-btn').addEventListener('click', function () { var p0 = path[0]; me.pos.set(p0.x, 0, p0.z + 2); me.yaw = Math.PI; if (me.riding) horseObjs[me.riding.id].m.position.copy(me.pos); news('🌲 Welcome to the forest trail! Collect 🥕 🍎 🧲 🌸 along the way.'); });
+  $('home-btn').addEventListener('click', function () { if (show) endShow(true); me.pos.set(-8, 0, 0); me.yaw = 0; if (me.riding) horseObjs[me.riding.id].m.position.copy(me.pos); });
+  Z.fullscreen($('fs-btn'), game);
+  var started = false, firstPick = { type: 'horse', color: 'Brown' };
+  (function startCard() {
+    $('rname').value = state.name || '';
+    var box = $('firsthorse'); [['horse', 'Brown'], ['horse', 'Palomino'], ['horse', 'Black'], ['horse', 'White'], ['unicorn', 'Pink'], ['unicorn', 'Lavender']].forEach(function (o, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (i === 0 ? ' z3-main' : ''); b.textContent = Z.kindEmoji({ type: o[0] }) + ' ' + o[1] + ' ' + o[0];
+      b.onclick = function () { firstPick = { type: o[0], color: o[1] }; box.querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); }; box.appendChild(b);
+    });
+    if (state.horses.length) { $('start-title').textContent = '🏇 Welcome back, ' + state.name + '!'; $('firstwrap').hidden = true; }
+  })();
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('rname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; if (!state.horses.length) { var hn = Z.niceName($('hname').value) || pick(Z.NAMES); newHorse(firstPick.type, firstPick.color, hn, false); }
+    save(); buildMe(); syncHorses(); $('start').hidden = true; started = true; hud();
+    news('🤠 Howdy, ' + nm + '! Walk up to your horse in the paddock and press E to take care of it.');
+    setTimeout(function () { news('🏇 Tap 🏇 Ride to hop on. Visit the 🏆 arena for jumping shows, or the 🌲 trail for treats!'); }, 4500);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {}, grownChecked = {}, lastPos = new THREE.Vector3();
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) move(dt, t); else if (started) { Z.animatePerson(me.obj, t, false, !!me.riding); }
+    if (show && !anyModal()) { show.t += dt; checkJumps(lastPos); if (show) $('showtime').textContent = '⏱ ' + show.t.toFixed(1) + 's · Jump ' + Math.min(show.next + 1, 6) + ' of 6 · Poles down: ' + show.faults; }
+    jumps.forEach(function (j) { j.poles.forEach(function (p) { if (p.userData.down) { p.position.y = Z.lerp(p.position.y, 0.12, dt * 5); } else p.position.y = Z.lerp(p.position.y, p === j.poles[0] ? 0.55 : 1.1, dt * 5); }); if (j.ring.visible) j.ring.rotation.y += dt * 2; });
+    // horses wander in the paddock
+    state.horses.forEach(function (h) {
+      var o = horseObjs[h.id]; if (!o || (me.riding && me.riding.id === h.id)) return; var m = o.m;
+      if (isFoal(h) === false && h.bornAt && !grownChecked[h.id]) { grownChecked[h.id] = 1; h.bornAt = 0; save(); syncHorses(); news('🎉 ' + h.name + ' grew up into a beautiful ' + h.type + '! Now you can ride them.', '#ffd84a'); return; }
+      o.t -= dt; if (o.t < 0) { o.t = rand(2, 6); o.moving = Math.random() < 0.6; o.yaw = rand(0, 6.28); }
+      var inP = Math.abs(m.position.x - PADDOCK.x) < PADDOCK.w / 2 - 2 && Math.abs(m.position.z - PADDOCK.z) < PADDOCK.d / 2 - 2;
+      if (!inP) { o.yaw = Math.atan2(PADDOCK.x - m.position.x, PADDOCK.z - m.position.z); o.moving = true; }
+      if (o.moving) { m.position.x += Math.sin(o.yaw) * 2 * dt; m.position.z += Math.cos(o.yaw) * 2 * dt; }
+      m.rotation.y = Z.turnTo(m.rotation.y, o.yaw, dt * 3); m.position.y = 0; m.rotation.x = 0;
+      Z.animatePet(m, t, o.moving ? 1 : 0, Math.hypot(m.position.x - me.pos.x, m.position.z - me.pos.z) < 6 ? me.pos : null);
+    });
+    treats.forEach(function (tr, i) { tr.m.rotation.y += dt * 2; tr.m.position.y = 1.6 + Math.sin(t * 3 + i) * 0.2; if (started && Math.hypot(tr.m.position.x - me.pos.x, tr.m.position.z - me.pos.z) < 2.4) { scene.remove(tr.m); treats.splice(i, 1); var T = TREATS[tr.k]; state.coins += T[3]; save(); hud(); news(T[0] + ' You found a ' + T[1] + '! 🪙 +' + T[3]); setTimeout(spawnTreat, 6000); } });
+    if (started) { findNear(); var pr = $('prompt'); if (near && !anyModal()) { pr.hidden = false; pr.textContent = near.text; } else pr.hidden = true; Z.follow(camera, camSt, new THREE.Vector3(me.pos.x, me.y, me.pos.z), me.yaw, me.riding ? 12 : 8, me.riding ? 6.5 : 4, dt, me.riding ? 2.2 : 1.8); }
+    else { camera.position.set(-30 + Math.sin(t * 0.1) * 40, 18, 20 + Math.cos(t * 0.1) * 40); camera.lookAt(-30, 0, 20); }
+    if (prev && !$('care').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.5; prev.hop = Math.max(0, prev.hop - dt * 2); prev.obj.position.y = Math.sin(prev.hop * Math.PI) * 0.4; Z.animatePet(prev.obj, t, 0, null); prev.r.render(prev.sc, prev.cam); }
+    lastPos.copy(me.pos); Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  if (state.horses.length) { syncHorses(); }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, horseObjs: horseObjs, jumps: jumps, START: START, treats: treats, mount: mount, show: function () { return show; }, MARKET: MARKET, newHorse: newHorse, syncHorses: syncHorses };
+})();
+
+</script>
+{% endraw %}

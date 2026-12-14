@@ -1,0 +1,384 @@
+---
+layout: default
+title: Animal Rescue Vet
+permalink: /games/animal-rescue/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#a8dcff;--z3-accent2:#6ec6ff;--z3-main:#4aa8f0">
+  <h1 class="z3-title">Animal Rescue Vet</h1>
+  <p class="z3-sub">Find lost animals, help them feel better, and bring them home!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Animal Rescue Vet 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">⭐ <span id="stars">0</span> rescued</span>
+      <span class="z3-chip">🚚 <span id="cargo">0 / 3</span></span>
+      <button class="z3-hbtn" id="log-btn" type="button">📒 <span class="z3-hide-sm">Rescue log</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Drive: <b>W A S D</b> / arrows · Faster: <b>Shift</b> · Rescue / help: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🩺 Animal Rescue Vet</h2>
+        <p class="z3-small">Drive the rescue truck, find lost animals, help them feel better at your clinic, and bring them home to their families!</p>
+        <label class="z3-label" for="vname">Your vet name</label>
+        <input id="vname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <p class="z3-label">Truck color</p>
+        <div class="z3-row" id="colors"></div>
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🚚 Start driving!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="clinic" hidden>
+      <div class="z3-card">
+        <h2>🏥 Rescue Vet Clinic</h2>
+        <p class="z3-small" id="clinic-sub"></p>
+        <div id="cliniclist"></div>
+        <div id="treat" hidden>
+          <h3 id="treat-title" style="margin:8px 0 0"></h3>
+          <canvas id="prev" width="260" height="190" style="width:100%;max-width:260px;background:linear-gradient(#e6f5ff,#fff);border-radius:16px"></canvas>
+          <p id="treat-msg" style="font-weight:700;min-height:2.6em"></p>
+          <div class="z3-bar"><i id="treat-bar"></i></div>
+          <div class="z3-row" id="tools"></div>
+          <div class="z3-row"><button class="z3-btn" id="treat-back" type="button">⬅ Back</button></div>
+        </div>
+        <div class="z3-row"><button class="z3-btn" id="clinic-close" type="button">🚚 Back to the truck</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="logm" hidden>
+      <div class="z3-card">
+        <h2>📒 Rescue log</h2>
+        <p class="z3-small" id="log-sub"></p>
+        <div id="loglist"></div>
+        <div class="z3-row"><button class="z3-btn" id="log-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xa8dcff, 0xc8ecff), scene = W.scene, camera = W.camera;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+
+  /* ---------- Save ---------- */
+  var KEY = 'animalRescueVet.v1';
+  var state = Z.load(KEY, function () { return { name: '', stars: 0, coins: 0, log: {}, truck: 0xff8fb8, capacity: 3, badges: [] }; });
+  function save() { return Z.store(KEY, state); }
+
+  /* ---------- Town ---------- */
+  var EDGE = 130, colliders = [], houses = [], CLINIC = { x: 0, z: 0 };
+  function blocked(x, z, r) {
+    if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true;
+    for (var i = 0; i < colliders.length; i++) { var c = colliders[i]; if (c.c) { if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; } else if (x > c.x1 - r && x < c.x2 + r && z > c.z1 - r && z < c.z2 + r) return true; }
+    return false;
+  }
+  var ROADS = [-90, -30, 30, 90];
+  function onRoad(x, z) { return ROADS.some(function (r) { return Math.abs(x - r) < 6 || Math.abs(z - r) < 6; }); }
+  function sign(text, x, y, z, w) { var s = Z.textSprite(text, 38); s.position.set(x, y, z); s.scale.set(w || 8, (w || 8) / 5, 1); scene.add(s); return s; }
+  (function build() {
+    var g = mk(new THREE.PlaneGeometry(EDGE * 2 + 60, EDGE * 2 + 60), lam(0x9fd77f), 0, 0, 0); g.rotation.x = -Math.PI / 2; scene.add(g);
+    var road = lam(0x5a5a64), dash = new THREE.MeshBasicMaterial({ color: 0xffffff }), walk = lam(0xd8d2c8);
+    ROADS.forEach(function (r) {
+      scene.add(mk(Z.BOXG, walk, r, 0.03, 0, 16, 0.02, EDGE * 2)); scene.add(mk(Z.BOXG, walk, 0, 0.031, r, EDGE * 2, 0.02, 16));
+    });
+    ROADS.forEach(function (r) {
+      scene.add(mk(Z.BOXG, road, r, 0.05, 0, 10, 0.02, EDGE * 2)); scene.add(mk(Z.BOXG, road, 0, 0.051, r, EDGE * 2, 0.02, 10));
+      for (var k = -EDGE; k < EDGE; k += 8) { scene.add(mk(Z.BOXG, dash, r, 0.07, k, 0.3, 0.01, 3)); scene.add(mk(Z.BOXG, dash, k, 0.071, r, 3, 0.01, 0.3)); }
+    });
+    // the clinic in the middle
+    var cl = new THREE.Group(); cl.position.set(0, 0, -14); scene.add(cl);
+    cl.add(mk(Z.BOXG, lam(0xffffff), 0, 4, 0, 20, 8, 12));
+    cl.add(mk(Z.BOXG, lam(0x6ec6ff), 0, 8.4, 0, 21, 0.8, 13));
+    cl.add(mk(Z.BOXG, lam(0x6ec6ff), 0, 2, 6.05, 5, 4, 0.2));
+    cl.add(mk(Z.BOXG, lam(0xbfe6ff), 0, 2.2, 6.15, 4.2, 3.4, 0.1));
+    [-6.5, 6.5].forEach(function (x) { cl.add(mk(Z.BOXG, lam(0xbfe6ff), x, 4.5, 6.05, 3.4, 2.2, 0.15)); });
+    // big paw print sign
+    var paw = new THREE.Group(); paw.position.set(0, 11, 0); cl.add(paw);
+    paw.add(mk(Z.SPHG, lam(0xff8fb8), 0, 0, 0, 1.4, 1.2, 0.4)); [[-1.3, 1.3], [-0.45, 1.9], [0.45, 1.9], [1.3, 1.3]].forEach(function (p) { paw.add(mk(Z.SPHG, lam(0xff8fb8), p[0], p[1], 0, 0.5, 0.6, 0.35)); });
+    sign('🐾 Rescue Vet Clinic', 0, 15.5, -14, 14);
+    colliders.push({ x1: -10.5, x2: 10.5, z1: -20.5, z2: -7.5 });
+    // parking spot in front of the clinic
+    var pk = mk(new THREE.CircleGeometry(6, 28), lam(0x9ad0ff, { transparent: true, opacity: 0.6 }), 0, 0.08, -1); pk.rotation.x = -Math.PI / 2; scene.add(pk);
+    sign('🅿️ Park here', 0, 1.6, -1, 5);
+    CLINIC = { x: 0, z: -1 };
+    // houses along the streets
+    var walls = [0xffd6e0, 0xd6ecff, 0xfff1c2, 0xdff5d8, 0xeadcff, 0xffe2c8], roofs = [0xb05a6a, 0x5a7ab0, 0x8a6a4a, 0x6a8a5a, 0xc07a3a];
+    var blocks = [-120, -60, 0, 60, 120];
+    blocks.forEach(function (bx) { blocks.forEach(function (bz) {
+      if (Math.abs(bx) < 10 && Math.abs(bz) < 10) return; // clinic block
+      if (bx === 60 && bz === -60) { park(bx, bz); return; }
+      for (var k = 0; k < 2; k++) {
+        var x = bx + (k ? 10 : -10), z = bz, wall = pick(walls), h = new THREE.Group(); h.position.set(x, 0, z); scene.add(h);
+        h.add(mk(Z.BOXG, lam(wall), 0, 2.5, 0, 9, 5, 8));
+        var rA = mk(Z.BOXG, lam(pick(roofs)), -2.35, 6, 0, 5.4, 0.35, 8.8); rA.rotation.z = 0.6; h.add(rA);
+        var rB = mk(Z.BOXG, rA.material, 2.35, 6, 0, 5.4, 0.35, 8.8); rB.rotation.z = -0.6; h.add(rB);
+        var sh = new THREE.Shape(); sh.moveTo(-4.5, 0); sh.lineTo(4.5, 0); sh.lineTo(0, 3); sh.lineTo(-4.5, 0);
+        [-4, 4].forEach(function (zz) { var gb = new THREE.Mesh(new THREE.ShapeGeometry(sh), lam(wall, { side: THREE.DoubleSide })); gb.position.set(0, 5, zz); h.add(gb); });
+        var face = bz > 0 ? -1 : 1; // front door faces the nearest road
+        h.add(mk(Z.BOXG, lam(0x8a5a3a), 0, 1.4, face * 4.05, 1.6, 2.8, 0.15));
+        [-2.6, 2.6].forEach(function (wx) { h.add(mk(Z.BOXG, lam(0xbfe6ff), wx, 2.8, face * 4.05, 1.5, 1.3, 0.12)); });
+        colliders.push({ x1: x - 4.7, x2: x + 4.7, z1: z - 4.2, z2: z + 4.2 });
+        houses.push({ x: x, z: z + face * 6.5, door: face, family: null });
+        for (var tq = 0; tq < 2; tq++) { var tx = x + rand(-4, 4), tz = z - face * rand(6, 9); tree(tx, tz, 0.8); }
+      }
+    }); });
+    for (var i = 0; i < 40; i++) { var x = rand(-EDGE, EDGE), z = rand(-EDGE, EDGE); if (onRoad(x, z) || blocked(x, z, 3)) continue; tree(x, z, rand(0.8, 1.3)); }
+    for (i = 0; i < 160; i++) { x = rand(-EDGE, EDGE); z = rand(-EDGE, EDGE); if (onRoad(x, z) || blocked(x, z, 1)) continue; scene.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff])), x, 0.3, z, 0.22, 0.14, 0.22)); }
+  })();
+  function tree(x, z, s) { scene.add(mk(Z.CYLG, lam(0x7a5232), x, 1.5 * s, z, 0.3 * s, 3 * s, 0.3 * s)); scene.add(mk(Z.SPHG, lam(pick([0x6cc45a, 0x5fae4a, 0x7ad08a])), x, 4 * s, z, 2.2 * s, 2 * s, 2.2 * s)); colliders.push({ c: true, x: x, z: z, r: 0.45 * s }); }
+  function park(x, z) {
+    scene.add(mk(Z.BOXG, lam(0x8fd06a), x, 0.04, z, 36, 0.02, 36));
+    var pond = mk(new THREE.CylinderGeometry(7, 7, 0.15, 30), lam(0x5ab8e8), x, 0.1, z); scene.add(pond); colliders.push({ c: true, x: x, z: z, r: 7 });
+    for (var i = 0; i < 8; i++) tree(x + rand(-15, 15), z + (i % 2 ? 1 : -1) * rand(10, 15), 1);
+    sign('🌳 Town park', x, 3, z + 12, 7);
+  }
+
+  /* ---------- Rescue truck ---------- */
+  var truck = { obj: new THREE.Group(), pos: new THREE.Vector3(0, 0, 10), yaw: Math.PI, speed: 0, cargo: [] };
+  var bodyMat = lam(state.truck, {}), stripe;
+  (function buildTruck() {
+    var t = truck.obj; scene.add(t);
+    t.add(mk(Z.BOXG, lam(0xffffff), 0, 1.5, -0.6, 2.6, 1.8, 4));      // back box
+    t.add(mk(Z.BOXG, lam(0xffffff), 0, 1.25, 2.1, 2.5, 1.3, 1.6));     // cab
+    t.add(mk(Z.BOXG, lam(0xbfe6ff), 0, 1.65, 2.92, 2.2, 0.7, 0.05));    // windshield
+    stripe = mk(Z.BOXG, bodyMat, 0, 1.35, -0.6, 2.65, 0.35, 4.05); t.add(stripe);
+    t.add(mk(Z.BOXG, bodyMat, 0, 1.35, 2.1, 2.55, 0.3, 1.65));
+    var paw = new THREE.Group(); paw.position.set(1.33, 1.9, -0.6); paw.rotation.y = Math.PI / 2; t.add(paw);
+    paw.add(mk(Z.SPHG, bodyMat, 0, 0, 0, 0.42, 0.36, 0.05)); [[-0.4, 0.42], [-0.14, 0.6], [0.14, 0.6], [0.4, 0.42]].forEach(function (p) { paw.add(mk(Z.SPHG, bodyMat, p[0], p[1], 0, 0.14, 0.17, 0.05)); });
+    var paw2 = paw.clone(); paw2.position.x = -1.33; paw2.rotation.y = -Math.PI / 2; t.add(paw2);
+    t.add(mk(Z.BOXG, lam(0xff5a5a, { emissive: 0x5a1010 }), -0.4, 2.0, 2.1, 0.35, 0.2, 0.3)); t.add(mk(Z.BOXG, lam(0x5a9aff, { emissive: 0x10205a }), 0.4, 2.0, 2.1, 0.35, 0.2, 0.3));
+    truck.wheels = [];
+    [[-1.3, -1.8], [1.3, -1.8], [-1.3, 2.0], [1.3, 2.0]].forEach(function (w) { var wh = mk(Z.CYLG, lam(0x2b2629), w[0], 0.5, w[1], 0.5, 0.35, 0.5); wh.rotation.z = Math.PI / 2; t.add(wh); truck.wheels.push(wh); });
+    var vet = Z.makePerson({ shirt: 0x6ec6ff, coat: 0xffffff, hair: 0x6b4a2f }); vet.scale.setScalar(0.5); vet.position.set(-0.5, 0.85, 2.1); t.add(vet); truck.vet = vet;
+    var sh = new THREE.Mesh(Z.SHADOW_G, Z.SHADOW_M); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.04; sh.scale.set(2.2, 3.6, 1); t.add(sh);
+    // arrow that points where to go next
+    truck.arrow = new THREE.Group(); truck.arrow.position.y = 4.6; t.add(truck.arrow);
+    var ar = mk(Z.CONEG, lam(0xffd84a, { emissive: 0x6a5a10 }), 0, 0, 0.6, 0.45, 1.2, 0.45); ar.rotation.x = Math.PI / 2; truck.arrow.add(ar);
+    truck.arrow.add(mk(Z.CYLG, lam(0xffd84a, { emissive: 0x6a5a10 }), 0, 0, -0.3, 0.18, 1, 0.18)).rotation.x = Math.PI / 2;
+  })();
+  function truckColor(c) { state.truck = c; bodyMat.color.setHex(c); save(); }
+
+  /* ---------- Lost animals ---------- */
+  var KINDS = ['cat', 'dog', 'bunny', 'hamster', 'parrot', 'duck', 'turtle', 'squirrel', 'raccoon', 'fox', 'pig', 'goat', 'sheep', 'owl', 'chicken', 'mouse', 'deer'];
+  var NEEDS = {
+    wash: { tool: '🛁 Bath', why: 'is all muddy', done: 'is squeaky clean!', act: 'Scrub scrub! 🫧' },
+    feed: { tool: '🍖 Food', why: 'is very hungry', done: 'has a full tummy!', act: 'Nom nom nom! 😋' },
+    bandage: { tool: '🩹 Bandage', why: 'has a scraped paw', done: 'has a cozy bandage!', act: 'All wrapped up! 🩹' },
+    brush: { tool: '🪮 Brush', why: 'has tangled fur', done: 'is fluffy and smooth!', act: 'Brush brush! ✨' },
+    water: { tool: '💧 Water', why: 'is thirsty', done: 'had a big drink!', act: 'Slurp slurp! 💧' },
+    rest: { tool: '😴 Nap bed', why: 'is very sleepy', done: 'had a cozy nap!', act: 'Zzz... 💤' }
+  };
+  var lost = [], MAX_LOST = 5;
+  function spawnLost() {
+    var type = pick(KINDS), L = Z.randomLook(type), a = { type: type, breed: L.breed, color: L.color, name: pick(Z.NAMES) };
+    for (var tries = 0; tries < 80; tries++) {
+      var x = rand(-EDGE + 8, EDGE - 8), z = rand(-EDGE + 8, EDGE - 8);
+      if (blocked(x, z, 2) || Math.hypot(x - truck.pos.x, z - truck.pos.z) < 30) continue;
+      var m = Z.makeAnimal(a); m.position.set(x, 0, z); m.rotation.y = rand(0, 6.28); scene.add(m);
+      var mark = Z.textSprite('❗', 60, 'none'); mark.scale.set(5, 1, 1); mark.position.set(0, Z.tagHeight(m) + 0.6, 0); m.add(mark);
+      var needs = Object.keys(NEEDS).sort(function () { return Math.random() - 0.5; }).slice(0, 2 + (Math.random() < 0.4 ? 1 : 0));
+      var home = pick(houses.filter(function (h) { return !h.family; }));
+      lost.push({ a: a, mesh: m, mark: mark, needs: needs, done: [], home: home, treated: false });
+      return;
+    }
+  }
+  for (var i0 = 0; i0 < MAX_LOST; i0++) spawnLost();
+
+  /* ---------- Families waiting at home ---------- */
+  function showFamily(h, an) {
+    if (h.family) return;
+    var p = Z.makePerson({ shirt: pick([0xff8fb8, 0x8fd694, 0xffd84a, 0xb79bff, 0x6ec6ff]), hair: pick([0x2f2622, 0x6b4a2f, 0xe8c36a, 0xc0623b]), skin: pick([0xffe0c7, 0xf6d2b4, 0xe0ac85, 0xc68b5e, 0x8d5a3b]), long: Math.random() < 0.5 });
+    p.position.set(h.x, 0, h.z); p.rotation.y = h.door > 0 ? 0 : Math.PI; scene.add(p);
+    var tag = Z.textSprite('🏠 Waiting for ' + an.name + ' ' + Z.kindEmoji(an), 32); tag.scale.set(6.5, 1.3, 1); tag.position.y = 3.6; p.add(tag);
+    h.family = { person: p, tag: tag };
+  }
+
+  /* ---------- Clinic: treat animals ---------- */
+  var prev = null, treating = null;
+  function previewInit() {
+    if (prev) return; var c = $('prev'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setSize(260, 190, false);
+    var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xd8f0ff, 0.85)); var dl = new THREE.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 5, 4); sc.add(dl);
+    prev = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(38, 260 / 190, 0.1, 100), obj: null };
+  }
+  function previewSet(an) {
+    previewInit(); if (prev.obj) prev.sc.remove(prev.obj);
+    prev.obj = Z.makeAnimal(an); prev.sc.add(prev.obj);
+    var b = new THREE.Box3().setFromObject(prev.obj), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), d = Math.max(s.y * 2.6, s.x * 1.8, s.z * 1.2) + 0.8;
+    prev.cam.position.set(c.x + d * 0.6, c.y + d * 0.35, c.z + d * 0.75); prev.cam.lookAt(c);
+    // mud and bandage show on the preview so you can see the difference
+    prev.mud = []; 
+  }
+  function openClinic() {
+    keys.clear(); $('clinic').hidden = false; showTruckList();
+  }
+  function showTruckList() {
+    treating = null; $('treat').hidden = true; $('cliniclist').hidden = false; var box = $('cliniclist'); box.innerHTML = ''; $('clinic-sub').textContent = truck.cargo.length ? 'Pick an animal to help.' : 'Your truck is empty! Go find lost animals with a ❗ above them.';
+    truck.cargo.forEach(function (L) {
+      var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>';
+      r.querySelector('.z3-av').textContent = Z.kindEmoji(L.a); r.querySelector('b').textContent = L.a.name + ' the ' + Z.kindLabel(L.a).toLowerCase();
+      r.querySelector('small').textContent = L.treated ? '😊 All better! Take them home.' : 'Needs: ' + L.needs.filter(function (n) { return L.done.indexOf(n) < 0; }).map(function (n) { return NEEDS[n].tool; }).join(', ');
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (L.treated ? '' : ' z3-main'); b.textContent = L.treated ? '✔ Done' : '🩺 Help'; b.disabled = L.treated; b.onclick = function () { startTreat(L); };
+      r.appendChild(b); box.appendChild(r);
+    });
+  }
+  function startTreat(L) {
+    treating = L; $('treat').hidden = false; $('cliniclist').hidden = true; $('clinic-sub').textContent = 'Tap the tool that will help!'; previewSet(L.a); renderTreat();
+  }
+  function renderTreat(msg) {
+    var L = treating, left = L.needs.filter(function (n) { return L.done.indexOf(n) < 0; });
+    $('treat-title').textContent = Z.kindEmoji(L.a) + ' ' + L.a.name;
+    $('treat-msg').textContent = msg || (left.length ? L.a.name + ' ' + NEEDS[left[0]].why + (left.length > 1 ? ' and ' + NEEDS[left[1]].why : '') + '. What will help?' : '✨ ' + L.a.name + ' is all better! 😊');
+    $('treat-bar').style.width = (L.done.length / L.needs.length * 100) + '%';
+    var box = $('tools'); box.innerHTML = '';
+    Object.keys(NEEDS).forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = NEEDS[k].tool; b.disabled = !left.length;
+      b.onclick = function () {
+        if (L.done.indexOf(k) > -1) { renderTreat(L.a.name + ' already ' + NEEDS[k].done.replace('!', '') + '.'); return; }
+        if (L.needs.indexOf(k) < 0) { renderTreat('Hmm, ' + L.a.name + ' doesn\'t need that right now. Try something else!'); return; }
+        L.done.push(k); hop = 1;
+        renderTreat(NEEDS[k].act + ' ' + L.a.name + ' ' + NEEDS[k].done);
+        if (L.done.length === L.needs.length) { L.treated = true; L.mark.visible = false; setTimeout(function () { if (treating === L) renderTreat(); }, 1400); news('😊 ' + L.a.name + ' is all better! Now drive them home. Follow the yellow arrow!'); showFamily(L.home, L.a); }
+      };
+      box.appendChild(b);
+    });
+  }
+  var hop = 0;
+  $('treat-back').addEventListener('click', showTruckList);
+  $('clinic-close').addEventListener('click', function () { $('clinic').hidden = true; keys.clear(); });
+
+  /* ---------- Pick up and drop off ---------- */
+  var near = null;
+  function nearestAction() {
+    near = null; var p = truck.pos;
+    if (Math.abs(truck.speed) > 3) return;
+    if (Math.hypot(p.x - CLINIC.x, p.z - CLINIC.z) < 8) { near = { kind: 'clinic', text: '🏥 Press E to go into the clinic' }; return; }
+    var best = 7;
+    lost.forEach(function (L) { if (L.inTruck) return; var d = Math.hypot(p.x - L.mesh.position.x, p.z - L.mesh.position.z); if (d < best) { best = d; near = { kind: 'pick', L: L, text: '🐾 Press E to rescue ' + L.a.name + ' the ' + Z.kindLabel(L.a).toLowerCase() }; } });
+    truck.cargo.forEach(function (L) { if (!L.treated) return; var h = L.home, d = Math.hypot(p.x - h.x, p.z - h.z); if (d < 9) near = { kind: 'home', L: L, text: '🏠 Press E to bring ' + L.a.name + ' home' }; });
+  }
+  function act() {
+    if (!near || anyModal()) return;
+    if (near.kind === 'clinic') return openClinic();
+    if (near.kind === 'pick') {
+      var L = near.L;
+      if (truck.cargo.length >= state.capacity) { news('🚚 Your truck is full! Take these animals to the clinic first.'); return; }
+      L.inTruck = true; truck.cargo.push(L); scene.remove(L.mesh); placeCargo();
+      news('🐾 ' + L.a.name + ' hopped into your truck! Drive to the 🏥 clinic to help them.');
+    } else if (near.kind === 'home') {
+      var M = near.L, h = M.home; truck.cargo.splice(truck.cargo.indexOf(M), 1); lost.splice(lost.indexOf(M), 1); placeCargo();
+      M.mesh.position.set(h.x + 1.5, 0, h.z + h.door * 1.5); M.mesh.rotation.y = h.door > 0 ? 0 : Math.PI; M.mesh.scale.copy(M.scale0); M.mesh.remove(M.mark); scene.add(M.mesh); M.happy = 6;
+      Z.confetti(scene, new THREE.Vector3(h.x, 2, h.z), fx); hearts(M.mesh.position);
+      state.stars++; state.coins += 10; state.log[M.a.type] = (state.log[M.a.type] || 0) + 1; save(); hud();
+      news('💛 ' + M.a.name + ' is home! The family says THANK YOU! ⭐ +1', '#ffd84a');
+      [5, 10, 25, 50].forEach(function (n) { if (state.stars === n) { news('🏅 Badge earned: ' + n + ' animals rescued!', '#ffd84a'); if (n === 10) { state.capacity = 4; news('🚚 Truck upgrade! You can now carry 4 animals.'); } save(); } });
+      var fam = h.family; setTimeout(function () { if (fam) { scene.remove(fam.person); h.family = null; } scene.remove(M.mesh); }, 7000);
+      setTimeout(spawnLost, 4000);
+    }
+  }
+  function placeCargo() {
+    truck.cargo.forEach(function (L, i) {
+      if (!L.scale0) L.scale0 = L.mesh.scale.clone();
+      var m = L.mesh; m.scale.copy(L.scale0).multiplyScalar(0.6); m.position.set(i % 2 ? 0.55 : -0.55, 2.4, -1.6 + Math.floor(i / 2) * 1.2); m.rotation.y = Math.PI; truck.obj.add(m);
+    });
+  }
+  function hearts(pos) {
+    for (var i = 0; i < 8; i++) (function (i) { var h = Z.textSprite('💗', 60, 'none'); h.scale.set(3, 0.6, 1); var sx = pos.x + rand(-1, 1), sz = pos.z + rand(-1, 1); scene.add(h);
+      fx.push({ o: h, t: -i * 0.15, life: 2, up: function (e) { e.o.visible = e.t > 0; e.o.position.set(sx, 1.5 + Math.max(0, e.t) * 2, sz); e.o.material.opacity = 1 - Math.max(0, e.t) / e.life; } }); })(i);
+  }
+
+  /* ---------- Driving ---------- */
+  var keys = Z.controls(anyModal, function (e) { if (e.code === 'KeyE' && started && !anyModal()) { act(); return true; } if (e.key === 'Escape') { closeModals(); return true; } });
+  function drive(dt) {
+    var acc = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), max = keys.run ? 30 : 20;
+    if (acc > 0) truck.speed = Math.min(max, truck.speed + dt * 18); else if (acc < 0) truck.speed = Math.max(-8, truck.speed - dt * 24); else truck.speed *= Math.pow(0.25, dt);
+    var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0); truck.yaw += turn * dt * 1.9 * Math.max(-1, Math.min(1, truck.speed / 6));
+    var nx = truck.pos.x + Math.sin(truck.yaw) * truck.speed * dt, nz = truck.pos.z + Math.cos(truck.yaw) * truck.speed * dt;
+    if (!blocked(nx, nz, 1.6)) { truck.pos.x = nx; truck.pos.z = nz; } else truck.speed *= -0.3;
+    truck.obj.position.copy(truck.pos); truck.obj.rotation.y = truck.yaw;
+    truck.wheels.forEach(function (w) { w.rotation.x += truck.speed * dt; });
+    // the arrow points to what to do next
+    var target = null, p = truck.pos;
+    var ready = truck.cargo.filter(function (L) { return L.treated; }), sick = truck.cargo.filter(function (L) { return !L.treated; });
+    if (sick.length && truck.cargo.length >= state.capacity || sick.length && !lost.some(function (L) { return !L.inTruck; })) target = CLINIC;
+    else if (ready.length) { var bd = 1e9; ready.forEach(function (L) { var d = Math.hypot(L.home.x - p.x, L.home.z - p.z); if (d < bd) { bd = d; target = L.home; } }); }
+    else if (sick.length) target = CLINIC;
+    if (!target || (sick.length < state.capacity && !ready.length)) { var bd2 = 1e9; lost.forEach(function (L) { if (L.inTruck) return; var d = Math.hypot(L.mesh.position.x - p.x, L.mesh.position.z - p.z); if (d < bd2) { bd2 = d; target = { x: L.mesh.position.x, z: L.mesh.position.z }; } }); if (sick.length && bd2 > 60) target = CLINIC; }
+    if (target) { truck.arrow.visible = true; truck.arrow.rotation.y = Math.atan2(target.x - p.x, target.z - p.z) - truck.yaw; } else truck.arrow.visible = false;
+  }
+
+  /* ---------- HUD, start, modals ---------- */
+  function hud() { $('stars').textContent = state.stars; $('cargo').textContent = truck.cargo.length + ' / ' + state.capacity; }
+  var MODALS = ['start', 'clinic', 'logm'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  $('log-btn').addEventListener('click', function () {
+    closeModals(); var box = $('loglist'); box.innerHTML = '';
+    $('log-sub').textContent = 'You have rescued ' + state.stars + ' animals! ⭐';
+    KINDS.forEach(function (k) { var n = state.log[k] || 0; var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = n ? Z.kindEmoji({ type: k }) : '❔'; r.querySelector('b').textContent = n ? Z.kindLabel({ type: k }) : '???'; r.querySelector('small').textContent = n ? 'Rescued ' + n + (n === 1 ? ' time' : ' times') : 'Not rescued yet'; box.appendChild(r); });
+    $('logm').hidden = false;
+  });
+  $('log-close').addEventListener('click', closeModals);
+  Z.fullscreen($('fs-btn'), game);
+  $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
+  var started = false;
+  (function startCard() {
+    $('vname').value = state.name || '';
+    var box = $('colors'); [0xff8fb8, 0x6ec6ff, 0x8fd694, 0xffd84a, 0xb79bff, 0xffb347].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (c === state.truck ? ' on' : ''); b.style.background = '#' + new THREE.Color(c).getHexString(); b.style.width = '42px'; b.style.height = '34px'; b.setAttribute('aria-label', 'truck color'); b.onclick = function () { truckColor(c); box.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); x.style.outline = ''; }); b.classList.add('on'); b.style.outline = '3px solid #ff8fb8'; }; if (c === state.truck) b.style.outline = '3px solid #ff8fb8'; box.appendChild(b); });
+    if (state.name) $('start-title').textContent = '🩺 Welcome back, Dr. ' + state.name + '!';
+  })();
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('vname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; save(); $('start').hidden = true; started = true; hud();
+    news('🩺 Hi Dr. ' + nm + '! Lost animals around town have a ❗ above them. Follow the yellow arrow!');
+    setTimeout(function () { news('🚚 Drive with W A S D (or the arrows). Hold Shift to go faster. Press E to rescue an animal.'); }, 4000);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+    W.resize();
+    if (started && !anyModal()) drive(dt); else truck.speed = 0;
+    lost.forEach(function (L) {
+      if (L.inTruck) { Z.animatePet(L.mesh, t, 0, null); return; }
+      L.mesh.rotation.y += Math.sin(t * 0.7 + L.mesh.position.x) * 0.004; Z.animatePet(L.mesh, t, 0, truck.pos.distanceTo(L.mesh.position) < 10 ? truck.pos : null);
+      L.mark.position.y = Z.tagHeight(L.mesh) * 0 + L.mark.userData.y0 || L.mark.position.y; L.mark.material.rotation = Math.sin(t * 3) * 0.15;
+    });
+    lost.forEach(function (L) { if (L.happy > 0) { L.happy -= dt; L.mesh.position.y = Math.abs(Math.sin(t * 8)) * 0.4; } });
+    houses.forEach(function (h) { if (h.family) Z.animatePerson(h.family.person, t, false); });
+    Z.animatePerson(truck.vet, t, false, true);
+    nearestAction(); var pr = $('prompt'); if (near && started && !anyModal()) { pr.hidden = false; pr.textContent = near.text; } else pr.hidden = true;
+    Z.runFx(scene, fx, dt); hud();
+    Z.follow(camera, camSt, truck.pos, truck.yaw, 13, 6.5, dt, 1.5);
+    W.renderer.render(scene, camera);
+    if (prev && treating && !$('clinic').hidden) { prev.obj.rotation.y += dt * 0.7; hop = Math.max(0, hop - dt * 2); prev.obj.position.y = Math.sin(hop * Math.PI) * 0.4; Z.animatePet(prev.obj, t, 0, null); prev.r.render(prev.sc, prev.cam); }
+    requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { truck: truck, lost: lost, state: function () { return state; }, CLINIC: CLINIC, act: act, camera: camera, renderer: W.renderer, scene: scene, houses: houses };
+})();
+
+</script>
+{% endraw %}

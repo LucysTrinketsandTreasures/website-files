@@ -539,6 +539,13 @@ permalink: /games/dragon-city/
       var s = ISLANDS[i];
       if (Math.hypot(x - s.x, z - s.z) < s.r && y >= s.top - 3) t = Math.max(t, s.top);
     }
+    // your Tree Nest: you can stand inside the nest and walk up the ramp
+    var H = typeof state !== 'undefined' && state && state.home;
+    if (H && H.type === 'nest') {
+      var dx = x - H.x, dz = z - H.z, c = Math.cos(-H.rot), sn = Math.sin(-H.rot), lx = dx * c + dz * sn, lz = -dx * sn + dz * c;
+      if (Math.hypot(lx, lz) < 5.6 && y >= H.y + 5) t = Math.max(t, H.y + 7.7);
+      if (Math.abs(lx) < 1.6 && lz > 3.6 && lz < 10.4) t = Math.max(t, H.y + Math.min(7.7, Math.max(0.2, 3.75 + (7 - lz) * 1.14)));
+    }
     return t;
   }
 
@@ -1506,7 +1513,7 @@ permalink: /games/dragon-city/
     if (mode === 'home' && !state.home) return 'Build a home first (🏠 Home button), then your babies can stay there!';
     b.mode = mode; save();
     var x = babyObjs.filter(function (o) { return o.b === b; })[0];
-    if (x && mode === 'home') { var h = state.home; x.pos.set(h.x + rand(-6, 6), h.y + 1, h.z + rand(-6, 6)); }
+    if (x && mode === 'home') { var h = state.home; if (h.type === 'nest') x.pos.set(h.x + rand(-2, 2), h.y + 8.3, h.z + rand(-2, 2)); else x.pos.set(h.x + rand(-6, 6), h.y + 1, h.z + rand(-6, 6)); }
     news(mode === 'carry' ? '🎒 You picked up ' + b.name + '! They\'re riding on your back.' : mode === 'home' ? '🏠 ' + b.name + ' is staying at your home.' : '🪽 ' + b.name + ' is flying with you.');
     return '';
   }
@@ -1525,7 +1532,7 @@ permalink: /games/dragon-city/
       } else if (mode === 'home' && state.home) {
         // toddle around your home
         var h = state.home;
-        if (!x.target || x.pos.distanceTo(x.target) < 0.5) { var a2 = rand(0, 6.28), r2 = rand(9.5, 15); x.target = new THREE.Vector3(h.x + Math.cos(a2) * r2, 0, h.z + Math.sin(a2) * r2); x.target.y = groundAt(x.target.x, x.target.z, h.y + 2) + 0.48; x.wait = rand(1, 4); }
+        if (!x.target || x.pos.distanceTo(x.target) < 0.5) { var a2 = rand(0, 6.28), r2 = h.type === 'nest' ? rand(0.5, 3) : rand(9.5, 15); x.target = new THREE.Vector3(h.x + Math.cos(a2) * r2, 0, h.z + Math.sin(a2) * r2); x.target.y = groundAt(x.target.x, x.target.z, h.y + 2) + 0.48; x.wait = rand(1, 4); }
         if (x.wait > 0) x.wait -= dt;
         else { var dx = x.target.x - x.pos.x, dz = x.target.z - x.pos.z, d = Math.hypot(dx, dz) || 1; x.pos.x += dx / d * Math.min(d, dt * 2.2); x.pos.z += dz / d * Math.min(d, dt * 2.2); x.yaw = turnTo(x.yaw, Math.atan2(dx, dz), dt * 6); moving = true; }
         x.pos.y = groundAt(x.pos.x, x.pos.z, h.y + 2) + 0.48; flying = false;

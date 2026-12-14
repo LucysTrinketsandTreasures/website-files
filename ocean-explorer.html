@@ -1,0 +1,370 @@
+---
+layout: default
+title: Ocean Explorer
+permalink: /games/ocean-explorer/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#7fe0d0;--z3-accent2:#3aa8d8;--z3-main:#2a8ac4">
+  <h1 class="z3-title">Ocean Explorer</h1>
+  <p class="z3-sub">Swim, explore and collect shells, pearls and treasure!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Ocean Explorer 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip" id="where">🏝️ Sandy Shallows</span>
+      <span class="z3-chip">🐚 <span id="shells">0</span></span>
+      <span class="z3-chip">⚪ <span id="pearls">0</span></span>
+      <span class="z3-chip">💰 <span id="coins">0</span></span>
+      <button class="z3-hbtn" id="guide-btn" type="button">📖 <span class="z3-hide-sm">Ocean guide</span></button>
+      <button class="z3-hbtn" id="goto-btn" type="button">🗺️ <span class="z3-hide-sm">Swim to</span></button>
+      <button class="z3-hbtn" id="save-btn" type="button">💾 <span class="z3-hide-sm">Save</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Swim: <b>W A S D</b> · Up: <b>Space</b> · Down: <b>C</b> · Fast: <b>Shift</b> · Pick up: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="jump" class="z3-tb">⬆️</button>
+        <button type="button" data-k="sink" class="z3-tb">⬇️</button>
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🐠 Ocean Explorer</h2>
+        <p class="z3-small">Swim through coral reefs, kelp forests and a sunken ship. Find shells, pearls and treasure, and meet friendly sea animals!</p>
+        <p class="z3-label">Be a…</p>
+        <div class="z3-row" id="pick"></div>
+        <p class="z3-label">Color</p>
+        <div class="z3-row" id="looks"></div>
+        <label class="z3-label" for="oname">Your name</label>
+        <input id="oname" class="z3-input" maxlength="12" placeholder="Like Bubbles" autocomplete="off">
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🌊 Dive in!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="guide" hidden>
+      <div class="z3-card">
+        <h2>📖 Ocean Guide</h2>
+        <p class="z3-small" id="guide-sub"></p>
+        <div id="guidelist"></div>
+        <div class="z3-row"><button class="z3-btn" id="guide-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="goto" hidden>
+      <div class="z3-card">
+        <h2>🗺️ Swim to…</h2>
+        <div class="z3-row" id="gotolist"></div>
+        <div class="z3-row"><button class="z3-btn" id="goto-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0x1f78b4, 0x2a8ac4), scene = W.scene, camera = W.camera;
+  scene.fog.near = 20; scene.fog.far = 150; W.hemi.color.setHex(0xbfe8ff); W.hemi.groundColor.setHex(0x2a6a7a); W.hemi.intensity = 0.62; W.sun.intensity = 0.55; W.sun.color.setHex(0xdff6ff);
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'oceanExplorer.v1';
+  var state = Z.load(KEY, function () { return { me: null, shells: 0, pearls: 0, coins: 0, seen: {}, got: {}, pos: null }; });
+  function save() { if (player.obj) state.pos = [player.pos.x, player.pos.y, player.pos.z]; return Z.store(KEY, state); }
+
+  /* ---------- The sea floor ---------- */
+  var SIZE = 170, SURF = 34;
+  function floorY(x, z) { return Math.sin(x * 0.045) * 2.2 + Math.cos(z * 0.05) * 2 + Math.sin((x + z) * 0.11) * 0.8 - (Math.hypot(x + 60, z - 50) < 30 ? (30 - Math.hypot(x + 60, z - 50)) * 0.25 : 0); }
+  var ZONES = [
+    { key: 'reef', name: '🪸 Coral Reef', x: 50, z: 40, r: 50 },
+    { key: 'kelp', name: '🌿 Kelp Forest', x: -70, z: -50, r: 50 },
+    { key: 'ship', name: '🚢 Sunken Ship', x: 60, z: -70, r: 35 },
+    { key: 'deep', name: '🌑 Deep Blue', x: -60, z: 50, r: 34 },
+    { key: 'sand', name: '🏝️ Sandy Shallows', x: 0, z: 0, r: 999 }
+  ];
+  function zoneAt(x, z) { for (var i = 0; i < ZONES.length; i++) if (Math.hypot(x - ZONES[i].x, z - ZONES[i].z) < ZONES[i].r) return ZONES[i]; return ZONES[4]; }
+  (function floor() {
+    var g = new THREE.PlaneGeometry(SIZE * 2 + 120, SIZE * 2 + 120, 120, 120); g.rotateX(-Math.PI / 2);
+    var pos = g.attributes.position, col = [];
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i), y = floorY(x, z); pos.setY(i, y);
+      var zn = zoneAt(x, z), c = new THREE.Color(0xd9c08e);
+      if (zn.key === 'reef') c.setHex(0xe0bf98); if (zn.key === 'kelp') c.setHex(0x9aaa78); if (zn.key === 'deep') c.setHex(0x3e5a78); if (zn.key === 'ship') c.setHex(0xbfa87e);
+      c.offsetHSL(0, 0, (Math.sin(x * 1.3) * Math.cos(z * 1.7)) * 0.03); col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    // the surface seen from below
+    var s = mk(new THREE.PlaneGeometry(SIZE * 2 + 400, SIZE * 2 + 400), new THREE.MeshBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false }), 0, SURF, 0); s.rotation.x = Math.PI / 2; scene.add(s);
+    // light rays
+    var rayM = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
+    for (var r = 0; r < 26; r++) { var ray = mk(new THREE.PlaneGeometry(3, 40), rayM, rand(-SIZE, SIZE), SURF - 18, rand(-SIZE, SIZE)); ray.rotation.set(0, rand(0, 3), 0.25); scene.add(ray); }
+  })();
+
+  /* ---------- Scenery ---------- */
+  var colliders = [];
+  function rock(x, z, s) { var y = floorY(x, z); var m = mk(new THREE.DodecahedronGeometry(1, 0), lam(pick([0x7a8a94, 0x8a8a86, 0x6a7a88])), x, y + s * 0.4, z, s * rand(1, 1.5), s * 0.8, s); m.rotation.y = rand(0, 3); scene.add(m); colliders.push({ x: x, y: y, z: z, r: s * 1.1 }); }
+  var CORAL = [0xff7eb6, 0xff9f68, 0xffd34d, 0xb79bff, 0x7fe0d0, 0xff6b8a, 0x9be07a];
+  function coral(x, z) {
+    var y = floorY(x, z), c = pick(CORAL), k = Math.floor(rand(0, 4)), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    if (k === 0) { // branching coral
+      (function branch(px, py, pz, len, rad, depth, ang, tilt) { var b = mk(Z.CYLG, lam(c), 0, 0, 0, rad, len, rad); b.position.set(px + Math.sin(ang) * Math.sin(tilt) * len / 2, py + Math.cos(tilt) * len / 2, pz + Math.cos(ang) * Math.sin(tilt) * len / 2); b.rotation.set(Math.cos(ang) * tilt, 0, -Math.sin(ang) * tilt); g.add(b);
+        var ex = px + Math.sin(ang) * Math.sin(tilt) * len, ey = py + Math.cos(tilt) * len, ez = pz + Math.cos(ang) * Math.sin(tilt) * len; g.add(mk(Z.SPHG, lam(c), ex, ey, ez, rad * 1.3, rad * 1.3, rad * 1.3));
+        if (depth < 3) for (var i = 0; i < 2 + (depth < 1 ? 1 : 0); i++) branch(ex, ey, ez, len * 0.72, rad * 0.75, depth + 1, ang + rand(-1.6, 1.6), rand(0.3, 0.8)); })(0, 0, 0, rand(1.4, 2.2), 0.22, 0, rand(0, 6), 0);
+    } else if (k === 1) { // brain coral
+      g.add(mk(Z.SPHG, lam(c), 0, 0.5, 0, 1.4, 1, 1.4)); for (var i = 0; i < 6; i++) { var t = mk(new THREE.TorusGeometry(0.6 + i * 0.12, 0.05, 6, 20), lam(Z.shade(c, -0.15)), 0, 0.55 + Math.sin(i) * 0.2, 0); t.rotation.set(rand(0, 3), rand(0, 3), 0); t.scale.setScalar(1.1); g.add(t); }
+    } else if (k === 2) { // sea fan
+      var fan = new THREE.Mesh(new THREE.CircleGeometry(1.8, 18, 0, Math.PI), lam(c, { side: THREE.DoubleSide, transparent: true, opacity: 0.9 })); fan.position.y = 0.3; fan.rotation.y = rand(0, 3); g.add(fan); g.add(mk(Z.CYLG, lam(Z.shade(c, -0.2)), 0, 0.3, 0, 0.1, 0.6, 0.1));
+    } else { // tube anemone
+      for (var j = 0; j < 9; j++) { var a = j / 9 * 6.28, tube = mk(Z.CYLG, lam(c), Math.cos(a) * 0.35, 0.6, Math.sin(a) * 0.35, 0.12, rand(0.8, 1.5), 0.12); tube.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); tube.userData.sway = rand(0, 6); g.add(tube); g.add(mk(Z.SPHG, lam(0xffffff), Math.cos(a) * 0.6, 1.3, Math.sin(a) * 0.6, 0.1, 0.1, 0.1)); }
+      sways.push(g);
+    }
+    g.scale.setScalar(rand(0.8, 1.6)); return g;
+  }
+  var kelps = [], sways = [];
+  function kelp(x, z) {
+    var y = floorY(x, z), h = rand(14, 26), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    var segs = 9, m = lam(pick([0x4a8a3a, 0x5a9a3a, 0x6aa84a]), { side: THREE.DoubleSide });
+    for (var i = 0; i < segs; i++) { var s = new THREE.Group(); s.position.y = i * h / segs; (i ? g.children[i - 1] : g).add(s); if (i) s.position.y = h / segs;
+      s.add(mk(Z.CYLG, lam(0x3a6a2a), 0, h / segs / 2, 0, 0.08, h / segs, 0.08)); var leaf = mk(new THREE.PlaneGeometry(0.9, h / segs * 1.1), m, 0.45, h / segs / 2, 0); leaf.rotation.y = i * 1.3; s.add(leaf); g.children[i] = g.children[i] || s; }
+    kelps.push({ g: g, ph: rand(0, 6) }); colliders.push({ x: x, y: y, z: z, r: 0.6, tall: h });
+  }
+  (function scenery() {
+    var i, x, z, zn;
+    for (i = 0; i < 150; i++) { var ca = rand(0, 6.28), cd = Math.sqrt(Math.random()) * 48; coral(50 + Math.cos(ca) * cd, 40 + Math.sin(ca) * cd).scale.multiplyScalar(1.3); }
+    for (i = 0; i < 40; i++) { x = rand(-SIZE, SIZE); z = rand(-SIZE, SIZE); if (zoneAt(x, z).key === 'sand') coral(x, z); }
+    for (i = 0; i < 90; i++) { var a = rand(0, 6.28), d = Math.sqrt(Math.random()) * 46; kelp(-70 + Math.cos(a) * d, -50 + Math.sin(a) * d); }
+    for (i = 0; i < 40; i++) rock(rand(-SIZE, SIZE), rand(-SIZE, SIZE), rand(1, 3));
+    for (i = 0; i < 300; i++) { x = rand(-SIZE, SIZE); z = rand(-SIZE, SIZE); var sg = mk(new THREE.ConeGeometry(0.12, rand(0.8, 2), 4), lam(pick([0x6aa84a, 0x8ac86a, 0x4a9a6a])), x, floorY(x, z) + 0.4, z); scene.add(sg); }
+    // a sea star here and there
+    for (i = 0; i < 30; i++) { x = rand(-SIZE, SIZE); z = rand(-SIZE, SIZE); var st = new THREE.Group(); st.position.set(x, floorY(x, z) + 0.12, z); var sc = lam(pick([0xff8a5a, 0xffc04a, 0xff6b8a, 0xb79bff])); for (var k = 0; k < 5; k++) { var arm = mk(new THREE.ConeGeometry(0.22, 0.9, 6), sc, Math.cos(k * 1.256) * 0.4, 0, Math.sin(k * 1.256) * 0.4); arm.rotation.set(0, -k * 1.256, -Math.PI / 2); arm.rotation.order = 'YXZ'; st.add(arm); } st.add(mk(Z.SPHG, sc, 0, 0, 0, 0.3, 0.12, 0.3)); scene.add(st); }
+    buildShip();
+  })();
+  function buildShip() {
+    var g = new THREE.Group(), x = 60, z = -70; g.position.set(x, floorY(x, z) + 0.8, z); g.rotation.set(0.12, 0.6, 0.18); scene.add(g);
+    var wood = lam(0x7a5232), dark = lam(0x5a3a22);
+    g.add(mk(Z.BOXG, wood, 0, 1.6, 0, 8, 3.2, 22)); g.add(mk(Z.BOXG, dark, 0, 3.3, 0, 8.4, 0.4, 22.4));
+    var bow = mk(new THREE.ConeGeometry(4, 6, 4), wood, 0, 1.6, 13.5); bow.rotation.set(Math.PI / 2, Math.PI / 4, 0); bow.scale.set(1, 1, 0.55); g.add(bow);
+    g.add(mk(Z.BOXG, wood, 0, 5, -7, 7, 3.4, 6)); for (var i = -1; i <= 1; i++) g.add(mk(Z.CYLG, lam(0xffd84a, { emissive: 0x3a3000 }), 4.05, 1.8, i * 5, 0.5, 0.1, 0.5)).rotation.z = Math.PI / 2;
+    var mast = mk(Z.CYLG, dark, 0, 9, 2, 0.35, 14, 0.35); mast.rotation.z = 0.35; g.add(mast);
+    var sail = mk(new THREE.PlaneGeometry(6, 5), lam(0xe8dcc0, { side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 1.6, 10.5, 2); sail.rotation.z = 0.35; g.add(sail);
+    var sea = mk(Z.SPHG, lam(0x6aa84a), -3, 3.6, 4, 1.4, 0.4, 1.2); g.add(sea);
+    colliders.push({ x: x, y: floorY(x, z), z: z, r: 9, box: true, h: 7 });
+    var sign = Z.textSprite('🚢 The Sunken Ship', 34); sign.position.set(x, floorY(x, z) + 17, z); sign.scale.set(10, 2, 1); scene.add(sign);
+  }
+
+  /* ---------- Treasures: shells, clams with pearls, chests ---------- */
+  var SHELLS = [['Spiral shell', 0xffd6c0], ['Scallop shell', 0xffb3c7], ['Conch shell', 0xffc48a], ['Sand dollar', 0xf6ecd0], ['Moon shell', 0xe8e0ff], ['Tiger cowrie', 0xd8a060]];
+  var items = [];
+  function makeShell(kind) {
+    var g = new THREE.Group(), c = lam(SHELLS[kind][1]);
+    if (kind === 1) { for (var i = 0; i < 7; i++) { var r = mk(new THREE.ConeGeometry(0.12, 0.9, 6), c, (i - 3) * 0.12, 0.08, 0.3); r.rotation.set(-Math.PI / 2 + 0.1, 0, (i - 3) * 0.2); g.add(r); } g.add(mk(Z.BOXG, c, 0, 0.05, -0.15, 0.35, 0.1, 0.2)); }
+    else if (kind === 3) { g.add(mk(Z.CYLG, c, 0, 0.05, 0, 0.6, 0.1, 0.6)); for (var j = 0; j < 5; j++) g.add(mk(Z.SPHG, lam(0xd8c8a0), Math.cos(j * 1.256) * 0.28, 0.11, Math.sin(j * 1.256) * 0.28, 0.06, 0.02, 0.12)); }
+    else { var n = kind === 2 ? 6 : 5; for (var k = 0; k < n; k++) g.add(mk(Z.SPHG, c, 0, 0.25 + k * 0.12, 0, 0.55 - k * 0.09, 0.32, 0.55 - k * 0.09)); if (kind === 2) g.add(mk(new THREE.ConeGeometry(0.2, 0.7, 6), c, 0.4, 0.3, 0)).rotation.z = -1.3; if (kind === 5) for (var d = 0; d < 8; d++) g.add(mk(Z.SPHG, lam(0x5a3a22), rand(-0.3, 0.3), rand(0.25, 0.6), rand(-0.3, 0.3), 0.08, 0.08, 0.08)); }
+    g.scale.setScalar(1.3); return g;
+  }
+  function spawnItem(type) {
+    for (var t = 0; t < 40; t++) {
+      var x = rand(-SIZE + 10, SIZE - 10), z = rand(-SIZE + 10, SIZE - 10), zn = zoneAt(x, z);
+      if (type === 'chest' && zn.key !== 'ship' && zn.key !== 'deep') continue;
+      if (type === 'clam' && zn.key === 'ship') continue;
+      var y = floorY(x, z), it = { type: type, x: x, y: y, z: z };
+      if (type === 'shell') { it.kind = Math.floor(rand(0, SHELLS.length)); it.obj = makeShell(it.kind); }
+      else if (type === 'clam') {
+        it.obj = new THREE.Group(); var cm = lam(pick([0x9a8ac8, 0x7aa0c8, 0xc89ab0]));
+        var bot = mk(new THREE.SphereGeometry(1, 16, 8, 0, 6.29, Math.PI / 2, Math.PI / 2), cm, 0, 0.5, 0, 1, 0.5, 1); it.obj.add(bot);
+        it.lid = new THREE.Group(); it.lid.position.set(0, 0.5, -0.9); it.obj.add(it.lid); it.lid.add(mk(new THREE.SphereGeometry(1, 16, 8, 0, 6.29, 0, Math.PI / 2), cm, 0, 0, 0.9, 1, 0.55, 1));
+        it.pearl = mk(new THREE.SphereGeometry(0.32, 16, 12), new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 120, emissive: 0x333344 }), 0, 0.7, 0); it.obj.add(it.pearl); it.obj.scale.setScalar(1.2);
+      } else {
+        it.obj = new THREE.Group(); var wd = lam(0x8a5a2a), gold = lam(0xffd84a, { emissive: 0x4a3a00 });
+        it.obj.add(mk(Z.BOXG, wd, 0, 0.6, 0, 2, 1.2, 1.3)); it.lid = new THREE.Group(); it.lid.position.set(0, 1.2, -0.65); it.obj.add(it.lid);
+        it.lid.add(mk(Z.CYLG, wd, 0, 0, 0.65, 0.65, 2, 0.65)).rotation.z = Math.PI / 2; [-0.8, 0.8].forEach(function (bx) { it.obj.add(mk(Z.BOXG, gold, bx, 0.6, 0, 0.15, 1.25, 1.35)); });
+        it.obj.add(mk(Z.BOXG, gold, 0, 0.9, 0.67, 0.3, 0.35, 0.05)); it.glow = mk(Z.SPHG, lam(0xffe680, { emissive: 0xffd84a, transparent: true, opacity: 0.0 }), 0, 1.4, 0, 0.9, 0.5, 0.6); it.obj.add(it.glow);
+      }
+      it.obj.position.set(x, y, z); it.obj.rotation.y = rand(0, 6); scene.add(it.obj); items.push(it); return it;
+    }
+  }
+  for (var a0 = 0; a0 < 22; a0++) spawnItem('shell'); for (a0 = 0; a0 < 10; a0++) spawnItem('clam'); for (a0 = 0; a0 < 4; a0++) spawnItem('chest');
+
+  /* ---------- Sea friends ---------- */
+  var CRITTERS = [
+    { type: 'fish', n: 26, zone: 'reef', school: true }, { type: 'fish', n: 14, zone: 'sand', school: true }, { type: 'fish', n: 10, zone: 'kelp', school: true },
+    { type: 'turtle', n: 4, zone: 'reef' }, { type: 'turtle', n: 2, zone: 'sand' }, { type: 'dolphin', n: 4, zone: 'sand', high: true }, { type: 'jellyfish', n: 8, zone: 'deep', drift: true },
+    { type: 'jellyfish', n: 4, zone: 'kelp', drift: true }, { type: 'crab', n: 8, zone: 'sand', floor: true }, { type: 'crab', n: 4, zone: 'ship', floor: true }, { type: 'shark', n: 2, zone: 'deep', calm: true },
+    { type: 'whale', n: 1, zone: 'deep', high: true, big: true }, { type: 'penguin', n: 0 }
+  ];
+  var critters = [];
+  CRITTERS.forEach(function (c) {
+    var zn = ZONES.filter(function (z) { return z.key === c.zone; })[0]; if (!zn || !c.n) return;
+    var base = Z.randomLook(c.type);
+    for (var i = 0; i < c.n; i++) {
+      var L = c.school && i % 5 ? base : Z.randomLook(c.type), a = { type: c.type, breed: L.breed, color: L.color, name: pick(Z.NAMES) };
+      if (c.school && i % 5 === 0) base = Z.randomLook(c.type);
+      var m = Z.makeAnimal(a), r = zn.r < 200 ? zn.r : 80, ang = rand(0, 6.28), d = rand(0, r * 0.8), x = zn.x + Math.cos(ang) * d, z = zn.z + Math.sin(ang) * d;
+      var y = c.floor ? floorY(x, z) : floorY(x, z) + (c.high ? rand(10, 22) : rand(3, 12));
+      if (c.big) m.scale.multiplyScalar(1.2); if (c.type === 'fish') m.scale.multiplyScalar(1.6);
+      m.position.set(x, y, z); scene.add(m);
+      critters.push({ a: a, m: m, c: c, home: new THREE.Vector3(zn.x, 0, zn.z), r: r, yaw: rand(0, 6.28), speed: c.floor ? 1.2 : c.drift ? 0.5 : c.big ? 3 : rand(2.5, 5), ph: rand(0, 6), y0: y });
+    }
+  });
+  function updateCritters(dt, t) {
+    critters.forEach(function (k) {
+      var m = k.m, c = k.c, toHome = Math.hypot(m.position.x - k.home.x, m.position.z - k.home.z);
+      if (toHome > k.r) k.yaw = Z.turnTo(k.yaw, Math.atan2(k.home.x - m.position.x, k.home.z - m.position.z), dt * 1.5); else k.yaw += Math.sin(t * 0.3 + k.ph) * dt * 0.5;
+      // calm animals swim away a little from you so they don't bump you
+      var dp = m.position.distanceTo(player.pos); if (dp < 5 && !c.floor) k.yaw = Z.turnTo(k.yaw, Math.atan2(m.position.x - player.pos.x, m.position.z - player.pos.z), dt * 2);
+      var sp = c.drift ? 0.4 : k.speed; m.position.x += Math.sin(k.yaw) * sp * dt; m.position.z += Math.cos(k.yaw) * sp * dt;
+      if (c.floor) m.position.y = floorY(m.position.x, m.position.z);
+      else if (c.drift) m.position.y = k.y0 + Math.sin(t * 0.8 + k.ph) * 1.5;
+      else m.position.y = Math.max(floorY(m.position.x, m.position.z) + 1.5, Math.min(SURF - 2, k.y0 + Math.sin(t * 0.5 + k.ph) * 1.2));
+      m.rotation.y = c.floor ? k.yaw + Math.PI / 2 : k.yaw;
+      Z.animatePet(m, t, c.floor ? 1 : 0.8, null);
+      if (!state.seen[k.a.type + (k.a.breed || '')] && dp < 9) spot(k.a);
+    });
+  }
+  var GUIDE = [['fish', '🐠', 'Reef fish'], ['turtle', '🐢', 'Sea turtle'], ['dolphin', '🐬', 'Dolphin'], ['jellyfish', '🪼', 'Jellyfish'], ['crab', '🦀', 'Crab'], ['shark', '🦈', 'Gentle shark'], ['whale', '🐋', 'Whale']];
+  function spot(a) {
+    var key = a.type + (a.breed || ''); state.seen[key] = 1; var first = !Object.keys(state.seen).some(function (k) { return k !== key && k.indexOf(a.type) === 0; });
+    save(); if (first) news('📖 New in your Ocean Guide: ' + Z.kindEmoji(a) + ' ' + Z.kindLabel(a) + '!', '#7fe0d0');
+  }
+
+  /* ---------- You ---------- */
+  var player = { obj: null, pos: new THREE.Vector3(0, 10, 0), yaw: 0, pitch: 0, vy: 0 };
+  function buildMe() {
+    if (player.obj) scene.remove(player.obj);
+    player.obj = Z.makeAnimal(state.me); scene.add(player.obj);
+    var tag = Z.textSprite(state.me.name + ' ' + Z.kindEmoji(state.me), 30); tag.position.y = Z.tagHeight(player.obj) + 0.4; tag.scale.set(5, 1, 1); player.obj.add(tag);
+  }
+  function swim(dt) {
+    var fwd = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 13 : 8;
+    player.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.2;
+    var vy = (keys.jump ? 1 : 0) - (keys.sink ? 1 : 0);
+    var nx = player.pos.x + Math.sin(player.yaw) * fwd * sp * dt, nz = player.pos.z + Math.cos(player.yaw) * fwd * sp * dt, ny = player.pos.y + vy * 6 * dt;
+    nx = Z.clamp(nx, -SIZE, SIZE); nz = Z.clamp(nz, -SIZE, SIZE);
+    var hit = colliders.some(function (c) { return Math.hypot(nx - c.x, nz - c.z) < c.r + 0.8 && ny < c.y + (c.tall ? c.tall : c.h || c.r * 1.2); });
+    if (!hit) { player.pos.x = nx; player.pos.z = nz; }
+    player.pos.y = Z.clamp(ny, floorY(player.pos.x, player.pos.z) + 0.8, SURF - 1.2);
+    player.obj.position.copy(player.pos); player.obj.rotation.y = player.yaw;
+    player.pitch = Z.lerp(player.pitch, -vy * 0.35, dt * 4); player.obj.rotation.x = player.pitch;
+    Z.animatePet(player.obj, performance.now() / 1000, fwd ? (keys.run ? 2 : 1.2) : 0.4, null);
+    if (Math.random() < dt * (fwd ? 6 : 2)) bubble(player.pos.clone().add(new THREE.Vector3(0, 0.5, 0)));
+  }
+  var bubM = new THREE.MeshPhongMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.55, shininess: 100 });
+  function bubble(p, big) { var b = mk(new THREE.SphereGeometry(big ? 0.25 : 0.12, 8, 6), bubM, p.x + rand(-0.3, 0.3), p.y, p.z + rand(-0.3, 0.3)); scene.add(b); fx.push({ o: b, t: 0, life: 4, up: function (e, dt) { e.o.position.y += dt * 2.5; e.o.position.x += Math.sin(e.t * 5) * dt * 0.3; } }); }
+
+  /* ---------- Collecting ---------- */
+  var near = null;
+  function findNear() {
+    near = null; var best = 4.2;
+    items.forEach(function (it) { if (it.taken || it.open) return; var d = Math.hypot(player.pos.x - it.x, player.pos.z - it.z) + Math.max(0, player.pos.y - it.y - 3); if (d < best) { best = d; near = it; } });
+  }
+  function collect() {
+    var it = near; if (!it || anyModal()) return;
+    if (it.type === 'shell') {
+      it.taken = true; scene.remove(it.obj); state.shells++; var nm = SHELLS[it.kind][0]; state.got[nm] = (state.got[nm] || 0) + 1;
+      news('🐚 You found a ' + nm.toLowerCase() + '!' + (state.got[nm] === 1 ? ' New for your collection!' : ''), '#ffb3c7'); setTimeout(function () { spawnItem('shell'); }, 8000);
+    } else if (it.type === 'clam') {
+      it.open = true; state.pearls++; news('🫧 The clam opened up and shared a shiny pearl with you! ⚪', '#ffffff'); sparkle(it.obj.position, 0xffffff);
+      setTimeout(function () { it.pearl.visible = false; }, 900); setTimeout(function () { scene.remove(it.obj); items.splice(items.indexOf(it), 1); spawnItem('clam'); }, 9000);
+    } else {
+      it.open = true; var gold = Math.floor(rand(15, 40)); state.coins += gold; news('💰 Treasure! You found ' + gold + ' gold coins and a sparkly gem! 💎', '#ffd84a'); Z.confetti(scene, it.obj.position.clone().add(new THREE.Vector3(0, 2, 0)), fx);
+      if (Math.random() < 0.5) { state.got['Ruby gem'] = (state.got['Ruby gem'] || 0) + 1; } else { state.got['Sapphire gem'] = (state.got['Sapphire gem'] || 0) + 1; }
+      setTimeout(function () { scene.remove(it.obj); items.splice(items.indexOf(it), 1); spawnItem('chest'); }, 12000);
+    }
+    save(); hud(); milestones();
+  }
+  function sparkle(p, c) { for (var i = 0; i < 14; i++) bubble(p.clone().add(new THREE.Vector3(rand(-1, 1), 1, rand(-1, 1))), true); }
+  var MILES = [[5, '🐚 Shell Seeker'], [15, '🌊 Wave Explorer'], [30, '🧜 Ocean Hero'], [60, '👑 Sea Champion']];
+  function milestones() { var tot = state.shells + state.pearls * 2 + Math.floor(state.coins / 10); MILES.forEach(function (m) { if (tot >= m[0] && !state.got['badge' + m[0]]) { state.got['badge' + m[0]] = 1; save(); news('🏅 Badge earned: ' + m[1] + '!', '#ffd84a'); } }); }
+
+  /* ---------- HUD / modals ---------- */
+  function hud() { $('shells').textContent = state.shells; $('pearls').textContent = state.pearls; $('coins').textContent = state.coins; }
+  var MODALS = ['start', 'guide', 'goto'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (e.code === 'KeyE' && started && !anyModal()) { collect(); return true; } if (e.key === 'Escape') { closeModals(); return true; } });
+  $('guide-btn').addEventListener('click', function () {
+    closeModals(); var box = $('guidelist'); box.innerHTML = '';
+    GUIDE.forEach(function (gd) { var have = Object.keys(state.seen).filter(function (k) { return k.indexOf(gd[0]) === 0; }).length; var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = have ? gd[1] : '❔'; r.querySelector('b').textContent = have ? gd[2] : '???'; r.querySelector('small').textContent = have ? 'Spotted ' + have + (have === 1 ? ' kind' : ' kinds') : 'Not spotted yet. Keep exploring!'; box.appendChild(r); });
+    SHELLS.forEach(function (s) { var n = state.got[s[0]] || 0, r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = n ? '🐚' : '❔'; r.querySelector('b').textContent = n ? s[0] : '???'; r.querySelector('small').textContent = n ? 'Found ' + n : 'Not found yet'; box.appendChild(r); });
+    $('guide-sub').textContent = '🐚 ' + state.shells + ' shells · ⚪ ' + state.pearls + ' pearls · 💰 ' + state.coins + ' gold'; $('guide').hidden = false;
+  });
+  $('guide-close').addEventListener('click', closeModals);
+  $('goto-btn').addEventListener('click', function () {
+    closeModals(); var box = $('gotolist'); box.innerHTML = '';
+    ZONES.forEach(function (z) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = z.name; b.onclick = function () { var x = z.r > 200 ? 0 : z.x + 6, zz = z.r > 200 ? 0 : z.z + 6; player.pos.set(x, floorY(x, zz) + 8, zz); closeModals(); news('🌊 Swam to the ' + z.name + '!'); }; box.appendChild(b); });
+    $('goto').hidden = false;
+  });
+  $('goto-close').addEventListener('click', closeModals);
+  Z.fullscreen($('fs-btn'), game); $('prompt').addEventListener('click', collect); $('act-touch').addEventListener('click', collect);
+  $('save-btn').addEventListener('click', function () { news(save() ? '💾 Saved!' : '😕 Saving didn\'t work in this browser.'); });
+
+  /* ---------- Start: pick your sea animal ---------- */
+  var started = false, choice = null, CHOICES = ['fish', 'turtle', 'dolphin'];
+  (function startCard() {
+    var box = $('pick'); CHOICES.forEach(function (t) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = Z.kindEmoji({ type: t }) + ' ' + ({ fish: 'Fish', turtle: 'Sea turtle', dolphin: 'Dolphin' })[t];
+      b.onclick = function () { choice = t; box.querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); showLooks(); }; box.appendChild(b);
+    });
+    if (state.me) { $('start-title').textContent = '🌊 Welcome back, ' + state.me.name + '!'; $('oname').value = state.me.name; choice = state.me.type; box.children[CHOICES.indexOf(choice)].classList.add('z3-main'); showLooks(state.me.color); }
+  })();
+  var lookPick = null;
+  function showLooks(cur) {
+    var box = $('looks'); box.innerHTML = ''; lookPick = null;
+    Z.looksOf(choice).forEach(function (n, i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = n; b.onclick = function () { lookPick = n; box.querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); }; if (n === cur || (!cur && i === 0)) { b.classList.add('z3-main'); lookPick = n; } box.appendChild(b); });
+  }
+  $('go').addEventListener('click', function () {
+    if (!choice) { $('start-err').textContent = 'Pick a sea animal first! 🐠'; return; }
+    var nm = Z.niceName($('oname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please give your sea animal a name!'; return; }
+    var L = Z.randomLook(choice); state.me = { type: choice, color: lookPick || L.color, breed: L.breed, name: nm };
+    buildMe(); if (state.pos) player.pos.set(state.pos[0], state.pos[1], state.pos[2]); else player.pos.set(0, floorY(0, 0) + 8, 0);
+    save(); $('start').hidden = true; started = true; hud();
+    news('🌊 Hi ' + nm + '! Swim around and find shells 🐚, pearls ⚪ and treasure 💰. Press E to pick things up!');
+    setTimeout(function () { news('⬆️ Space swims up, C swims down. Hold Shift to swim fast!'); }, 4500);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {}, lastZone = '', saveT = 0;
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) swim(dt);
+    kelps.forEach(function (k) { var c = k.g, i = 0; c.traverse(function (o) { if (o.type === 'Group' && o !== k.g) { o.rotation.z = Math.sin(t * 0.8 + k.ph + i * 0.5) * 0.08; o.rotation.x = Math.cos(t * 0.6 + k.ph + i) * 0.06; i++; } }); });
+    sways.forEach(function (g, i) { g.rotation.z = Math.sin(t + i) * 0.05; });
+    updateCritters(dt, t);
+    items.forEach(function (it) {
+      if (it.type === 'shell') it.obj.position.y = it.y + 0.2 + Math.sin(t * 2 + it.x) * 0.08;
+      if (it.lid) { var near2 = Math.hypot(player.pos.x - it.x, player.pos.z - it.z) < 8 || it.open; it.lid.rotation.x = Z.lerp(it.lid.rotation.x, near2 ? (it.type === 'chest' ? -1.3 : -0.9) : (it.type === 'clam' ? Math.sin(t + it.x) * 0.05 - 0.05 : 0), dt * 3); }
+      if (it.pearl) it.pearl.material.emissive.setHSL(0.6, 0.3, 0.15 + Math.sin(t * 3) * 0.08);
+      if (it.glow) it.glow.material.opacity = it.open ? 0.7 : 0.15 + Math.sin(t * 3) * 0.1;
+    });
+    if (Math.random() < dt * 3) bubble(new THREE.Vector3(rand(-SIZE, SIZE), floorY(0, 0), rand(-SIZE, SIZE)), true);
+    if (started) {
+      findNear(); var pr = $('prompt');
+      if (near && !anyModal()) { pr.hidden = false; pr.textContent = near.type === 'shell' ? '🐚 Press E to pick up the shell' : near.type === 'clam' ? '🫧 Press E to say hi to the clam' : '💰 Press E to open the treasure chest'; } else pr.hidden = true;
+      var zn = zoneAt(player.pos.x, player.pos.z); if (zn.key !== lastZone) { lastZone = zn.key; $('where').textContent = zn.name; if (t > 2) news('📍 ' + zn.name); }
+      var depth = Math.max(0, SURF - player.pos.y); scene.fog.color.setHSL(0.56, 0.62, Z.clamp(0.5 - depth * 0.006 - (zn.key === 'deep' ? 0.12 : 0), 0.22, 0.5)); scene.background.copy(scene.fog.color);
+      saveT += dt; if (saveT > 20) { saveT = 0; save(); }
+      Z.follow(camera, camSt, player.pos, player.yaw, 8, 3, dt, 0.6);
+    } else { camera.position.set(Math.sin(t * 0.1) * 30, 14, Math.cos(t * 0.1) * 30); camera.lookAt(0, 4, 0); }
+    Z.runFx(scene, fx, dt);
+    W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { player: player, items: items, critters: critters, state: function () { return state; }, collect: collect, floorY: floorY };
+})();
+
+</script>
+{% endraw %}
