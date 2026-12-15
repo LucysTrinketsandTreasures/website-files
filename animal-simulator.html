@@ -1406,8 +1406,8 @@ permalink: /games/animal-simulator/
   }
 
   /* ---------- Babies ---------- */
-  // babies arrive 10 minutes after you start a family, and grow up 10 minutes after that
-  var MAX_BABIES = 4, BABY_MS = 10 * 60 * 1000, GROW_MS = 10 * 60 * 1000, babyObjs = [];
+  // babies arrive 5 minutes after you start a family, and grow up 5 minutes after that
+  var MAX_BABIES = 4, BABY_MS = 5 * 60 * 1000, GROW_MS = 5 * 60 * 1000, babyObjs = [];
   function babyCount() { return state.babies.filter(function (b) { return !b.grown; }).length + state.pending.reduce(function (n, p) { return n + p.count; }, 0); }
   function mmss(ms) { ms = Math.max(0, ms); var m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function syncBabies() {
@@ -1665,7 +1665,7 @@ permalink: /games/animal-simulator/
       else opt('👪 Start a family together', function () {
         if (Math.random() < 0.2) { showTalk(pick(['Maybe later! I want to explore a little more first. 😊', 'Hmm, not right now. Ask me again soon!'])); return; }
         var c = startFamily(n);
-        showTalk('Yes! I\'d love to! 💛 We\'re going to have ' + (c === 1 ? 'a baby' : c + ' babies') + '! They\'ll arrive in 10 minutes. 🍼');
+        showTalk('Yes! I\'d love to! 💛 We\'re going to have ' + (c === 1 ? 'a baby' : c + ' babies') + '! They\'ll arrive in 5 minutes. 🍼');
         news('🍼 ' + (c === 1 ? 'A baby is' : c + ' babies are') + ' on the way with ' + n.a.name + '! Check 👪 Family to see how long until they arrive.');
       }, true);
     }
