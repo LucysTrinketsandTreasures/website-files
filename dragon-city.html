@@ -813,6 +813,7 @@ permalink: /games/dragon-city/
   }
   var tmpV = new THREE.Vector3();
   function updateNPC(n, dt, t) {
+    if (n.animal) return updateAnimalNPC(n, dt, t);
     var flying = true, flap = 6, walkSp = 0;
     if (chatWith === n) {
       flying = n.mode === 'fly';
@@ -858,7 +859,7 @@ permalink: /games/dragon-city/
   function turnTo(a, b, k) { var d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * clamp(k, 0, 1); }
   function say(n, text) {
     if (n.bubble) n.obj.remove(n.bubble);
-    n.bubble = bubbleSprite(text); n.bubble.position.set(0, 6.2, 0.5); n.obj.add(n.bubble); n.bubbleUntil = clock.elapsedTime + 6;
+    n.bubble = bubbleSprite(text); n.bubble.position.set(0, n.animal ? n.tagTop + 2.6 : 6.2, 0.5); n.obj.add(n.bubble); n.bubbleUntil = clock.elapsedTime + 6;
   }
   function isFollowing(n) { return state.following.indexOf(n.id) > -1; }
   function hearts(n) { return state.hearts[n.id] || 0; }
@@ -909,7 +910,7 @@ permalink: /games/dragon-city/
     logMsg('note', '💛 You and ' + n.name + ' are now friends!');
     news('💛 You made a new friend: ' + n.tribe.emoji + ' ' + n.name + '!', '#ffc94a');
     var pk = n.tribe.key;
-    if (state.learned.indexOf(pk) === -1) {
+    if (POWERS[pk] && state.learned.indexOf(pk) === -1) {
       state.learned.push(pk);
       if (state.equipped.length < MAX_POWERS) state.equipped.push(pk);
       save(); drawPowerBar();
@@ -938,16 +939,17 @@ permalink: /games/dragon-city/
     stay: ['You can go home now. Bye for now!'],
     egg: ['🥚 Want to raise a dragon egg together?']
   };
+  var ANIMAL_OPTIONS = { tribe: ['Tell me about your group!'], element: ['What are you best at?'], compliment: ['I love your fluffy fur! ✨', 'Your tail is so pretty!', 'You\'re really cool!'], fly: ['Come with me! 🐾'], stay: ['You can go home now. Bye for now!'], greet: ['Hi! Nice to meet you! 😊', 'Hello there! 👋'] };
   function renderOptions() {
     var box = $('dc-options'); box.innerHTML = ''; var n = chatWith; if (!n) return;
     var pool = ['greet', 'name', 'how', 'tribe', 'element', 'compliment', 'food', 'joke', 'where'].filter(function (k) { return !chatUsed[k]; });
     var picks = [];
     if (!isFriend(n) && hearts(n) >= 3) picks.push('askFriend');
     if (isFriend(n)) picks.push(isFollowing(n) ? 'stay' : 'fly');
-    if (isFriend(n) && !eggWith(n) && !chatUsed.egg) picks.push('egg');
+    if (isFriend(n) && !n.animal && !eggWith(n) && !chatUsed.egg) picks.push('egg');
     while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * Math.min(pool.length, 4)), 1)[0]);
     picks.forEach(function (k) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn'; b.textContent = pick(OPTIONS[k]);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn'; b.textContent = pick((n.animal && ANIMAL_OPTIONS[k]) || OPTIONS[k]);
       b.addEventListener('click', function () { respond(k, b.textContent); }); box.appendChild(b);
     });
   }
@@ -978,7 +980,7 @@ permalink: /games/dragon-city/
     if (has('eat', 'food', 'snack', 'hungry', 'yummy')) return 'food';
     if (has('other tribe', 'where', 'map', 'lost', 'help', 'how do i')) return 'where';
     if (has('power', 'magic', 'fire', 'water', 'lightning', 'earth', 'flower', ' sky', 'element', 'breathe')) return 'element';
-    if (has('tribe', 'home', 'live', 'family')) return 'tribe';
+    if (has('tribe', 'home', 'live', 'family', 'clan', 'pack')) return 'tribe';
     if (has('love', 'like your', 'cool', 'awesome', 'pretty', 'beautiful', 'cute', 'amazing', 'nice', 'great', 'best')) return 'compliment';
     if (has('thank')) return 'thanks';
     if (has(' hi ', 'hello', ' hey', 'howdy', 'hiya', 'greetings', 'good morning')) return 'greet';
@@ -995,17 +997,17 @@ permalink: /games/dragon-city/
       if (chatWith !== n) return;
       switch (intent) {
         case 'greet': reply = pick(['Hi hi! 😊', 'Hello, NAME! I\'m so glad you came by!', 'Hey there! What a nice day for flying!']); addHeart('greet'); break;
-        case 'name': reply = 'I\'m ' + n.name + ' of the ' + t.name + '! ' + (n.chief ? 'I\'m the chief here. ' : '') + 'And you\'re NAME. What a great name!'; addHeart('name'); break;
+        case 'name': reply = 'I\'m ' + n.name + ' of ' + (n.animal ? '' : 'the ') + t.name + '! ' + (n.rank ? (n.rank === 'Leader' ? 'I\'m the leader here. ' : n.rank === 'Deputy' ? 'I\'m the deputy. I help ' + t.names[0] + ' lead the pack. ' : n.rank === 'Warrior' ? 'I\'m a FireClan warrior! ' : '') : n.chief ? 'I\'m the chief here. ' : '') + 'And you\'re NAME. What a great name!'; addHeart('name'); break;
         case 'how': reply = pick(['I\'m great! Thanks for asking! 😊', 'Super! Flying always makes me happy.', 'A little sleepy, but happy you\'re here!']); addHeart('how'); break;
         case 'tribe': reply = t.tribe; addHeart('tribe'); break;
         case 'element': reply = t.element; addHeart('element'); break;
         case 'food': reply = t.food; addHeart('food'); break;
-        case 'compliment': reply = pick(['Aww, thank you! You\'re so kind! 💛', 'That made my scales sparkle! Thanks!', 'Hehe, you\'re making me blush!']); addHeart('compliment'); break;
+        case 'compliment': reply = pick(n.animal ? ['Aww, thank you! You\'re so kind! 💛', n.animal === 'cat' ? 'Purrrr! That made my whiskers twitch with happiness!' : 'Ahh-woo! That made my tail wag!', 'Hehe, you\'re making me blush!'] : ['Aww, thank you! You\'re so kind! 💛', 'That made my scales sparkle! Thanks!', 'Hehe, you\'re making me blush!']); addHeart('compliment'); break;
         case 'joke': reply = pick(JOKES); addHeart('joke'); break;
         case 'thanks': reply = 'You\'re welcome! 😊'; break;
-        case 'where': reply = 'The Flower, Earth, Fire, Lightning, Sky and Water tribes live all around the Dragon Circle. Follow the colorful flags, or tap 🗺️ Fly to!'; addHeart('where'); break;
+        case 'where': reply = 'The Flower, Earth, Fire, Lightning, Sky and Water tribes live all around the Dragon Circle. FireClan cats live under the orange trees, and the wolf pack lives up in the mountains. Tap 🗺️ Fly to!'; addHeart('where'); break;
         case 'yes': reply = pick(['Yay! 😄', 'Awesome!', 'Hooray!']); break;
-        case 'question': reply = pick(['Good question! I\'ll have to think about that one. 🤔', 'Hmm, I\'m not sure! Maybe Chief ' + t.names[0].replace('Chief ', '') + ' knows.', 'Ooh, I wonder that too!']); break;
+        case 'question': reply = pick(['Good question! I\'ll have to think about that one. 🤔', 'Hmm, I\'m not sure! Maybe ' + t.names[0] + ' knows.', 'Ooh, I wonder that too!']); break;
         case 'askFriend':
           if (isFriend(n)) reply = 'We already are friends, silly! 💛';
           else if (hearts(n) >= 3) { reply = 'Yes! I\'d love to be your friend, NAME! 💛'; theySay(fillName(reply)); becomeFriends(); renderOptions(); return; }
@@ -1015,18 +1017,19 @@ permalink: /games/dragon-city/
           if (!isFriend(n)) reply = 'Let\'s get to know each other first, then we can fly together!';
           else if (isFollowing(n)) reply = 'I\'m already flying with you! Wheee!';
           else if (state.following.length >= 3) reply = 'You already have 3 friends flying with you! Send one home first.';
-          else { state.following.push(n.id); save(); reply = 'Let\'s go! I\'ll fly right behind you! 🐉'; logMsg('note', '🐉 ' + n.name + ' is flying with you!'); hud(); }
+          else { state.following.push(n.id); save(); reply = n.animal ? 'Let\'s go! I\'ll run right beside you! 🐾' : 'Let\'s go! I\'ll fly right behind you! 🐉'; logMsg('note', (n.animal ? '🐾 ' + n.name + ' is coming with you!' : '🐉 ' + n.name + ' is flying with you!')); hud(); }
           break;
         case 'egg':
           var ew = eggWith(n);
-          if (!isFriend(n)) reply = 'Hmm, let\'s be friends first! Then maybe we can take care of a dragon egg together. 💛';
+          if (n.animal) reply = 'Hehe, I\'m a ' + n.animal + ', so I can\'t help with dragon eggs! But I\'ll always be your friend. 💛';
+          else if (!isFriend(n)) reply = 'Hmm, let\'s be friends first! Then maybe we can take care of a dragon egg together. 💛';
           else if (ew) reply = 'Our egg is still getting warm and cozy! It hatches in ' + eggLabel(ew).replace('🥚 ', '') + '. 🥚';
           else if (littleCount() >= MAX_LITTLE) reply = 'Wow, you already have so many little dragons to take care of! Let\'s wait until they\'re a bit older. 🐣';
           else if (Math.random() < 0.25) { reply = pick(['Hmm, not right now, I\'m a little busy. Ask me again later? 😊', 'Maybe later! I want to finish my nap first. 😴']); chatUsed.egg = false; }
           else { reply = pick(['Yes! I\'d love to! 🥚💛 Look, here it is!', 'Ooh, YES! A dragon egg! 🥚 Let\'s keep it warm together!']); setTimeout(function () { if (chatWith === n && !eggWith(n)) { var c = spawnEgg(n); logMsg('note', c === 1 ? '🥚 A dragon egg appeared! It will hatch in 5 minutes.' : '🥚 ' + c + ' dragon eggs appeared! They\'ll hatch in about 5 minutes.'); } }, 400); }
           break;
         case 'stay':
-          if (isFollowing(n)) { state.following.splice(state.following.indexOf(n.id), 1); save(); hud(); reply = 'Okay! I\'ll fly back home. See you soon! 👋'; } else reply = 'I\'m already home! 😊';
+          if (isFollowing(n)) { state.following.splice(state.following.indexOf(n.id), 1); save(); hud(); reply = n.animal ? 'Okay! I\'ll head back to my ' + n.tribe.camp + '. See you soon! 👋' : 'Okay! I\'ll fly back home. See you soon! 👋'; } else reply = 'I\'m already home! 😊';
           break;
         case 'bye': theySay(fillName(pick(['Bye NAME! Come back soon! 👋', 'See you later, NAME!', 'Fly safe, NAME! 💨']))); setTimeout(closeChat, 900); return;
         default: reply = pick(UNKNOWN);
@@ -1047,6 +1050,206 @@ permalink: /games/dragon-city/
     sky: { home: 'floating islands', thing: 'clouds and wind', care: 'Let me send you a soft, gentle breeze. Ahhh. 🍃', weather: 'We fly above the rain clouds, so it\'s always sunny up here! ☀️', doing: ['Cloud-watching! That one looks like a bunny.', 'Gliding on the breeze.', 'Fluffing up the clouds.'], color: 'sky blue, of course!' },
     water: { home: 'sea', thing: 'water', care: 'Let me make a cool, gentle mist for you. 💧 Ahhh, refreshing!', weather: 'We LOVE rain. Extra splashes for everyone! 🌧️', doing: ['Collecting pretty seashells!', 'Swimming with the sea turtles.', 'Making rainbows with splashes.'], color: 'blue-green, like the sea' }
   };
+  /* ---------- Cats and wolves, built the same detailed way as the dragons ---------- */
+  var BG = {};
+  function beastGeos(kind) {
+    if (BG[kind]) return BG[kind];
+    var W = kind === 'wolf', k = W ? 1.32 : 1, L = W ? 1.28 : 1, G = {};
+    // body: a smooth curved tube from hips to shoulders, plus a lighter chest and belly underneath
+    G.body = taperedTube([V(0, 1.0 * L, -0.95 * k), V(0, 1.06 * L, -0.45 * k), V(0, 1.02 * L, 0.1 * k), V(0, 1.1 * L, 0.6 * k), V(0, 1.2 * L, 0.82 * k)], W ? [0.3, 0.38, 0.36, 0.42, 0.36] : [0.28, 0.36, 0.34, 0.33, 0.28], 16, 0.86, 1, 36);
+    G.belly = taperedTube([V(0, 0.86 * L, -0.7 * k), V(0, 0.82 * L, -0.15 * k), V(0, 0.88 * L, 0.45 * k), V(0, 1.05 * L, 0.85 * k)], W ? [0.2, 0.26, 0.3, 0.24] : [0.18, 0.24, 0.24, 0.2], 14, 0.9, 0.85, 28);
+    G.neck = taperedTube([V(0, 1.12 * L, 0.62 * k), V(0, 1.32 * L, 0.88 * k), V(0, 1.5 * L, 1.02 * k)], W ? [0.34, 0.27, 0.22] : [0.26, 0.2, 0.17], 14, 0.9, 1, 14);
+    // legs: an upper part with a muscle shape and a slim lower part, ending in a paw
+    G.upperF = taperedTube([V(0, 0.05, 0), V(0, -0.25 * L, 0.04), V(0, -0.47 * L, 0.02)], W ? [0.15, 0.11, 0.08] : [0.12, 0.09, 0.07], 10, 1, 1, 10);
+    G.lowerF = taperedTube([V(0, -0.47 * L, 0.02), V(0, -0.7 * L, 0.02), V(0, -0.9 * L, 0.05)], W ? [0.075, 0.065, 0.06] : [0.065, 0.055, 0.05], 10, 1, 1, 10);
+    G.thigh = taperedTube([V(0, 0.08, 0.02), V(0, -0.28 * L, 0.14), V(0, -0.55 * L, -0.08)], W ? [0.24, 0.16, 0.08] : [0.21, 0.14, 0.07], 12, 0.8, 1, 12);
+    G.hock = taperedTube([V(0, -0.55 * L, -0.08), V(0, -0.74 * L, -0.04), V(0, -0.9 * L, 0.02)], W ? [0.07, 0.06, 0.06] : [0.06, 0.05, 0.05], 10, 1, 1, 10);
+    G.legY = 0.9 * L;
+    // head parts
+    G.muzzle = W ? taperedTube([V(0, -0.03, 0.1), V(0, -0.07, 0.34), V(0, -0.1, 0.58)], [0.19, 0.13, 0.085], 14, 1, 0.8, 14) : null;
+    G.ear = new THREE.ConeGeometry(1, 1, 4); G.ear.rotateY(Math.PI / 4);
+    G.tuft = new THREE.ConeGeometry(1, 1, 6);
+    G.whisker = new THREE.CylinderGeometry(1, 1, 1, 4);
+    G.tailSeg = []; var tr = W ? [0.1, 0.17, 0.21, 0.22, 0.19, 0.13, 0.04] : [0.075, 0.068, 0.062, 0.056, 0.05, 0.045, 0.035]; G.tailR = tr;
+    for (var i = 0; i < 6; i++) G.tailSeg.push(taperedTube([V(0, 0, 0), V(0, 0, -0.13 * k), V(0, 0, -0.26 * k)], [tr[i], (tr[i] + tr[i + 1]) / 2, tr[i + 1]], 10, 1, 1, 6));
+    G.tailLen = 0.26 * k; G.k = k; G.L = L;
+    BG[kind] = G; return G;
+  }
+  function makeBeast(o) {
+    var W = o.kind === 'wolf', G = beastGeos(o.kind), k = G.k, L = G.L;
+    var fur = new THREE.MeshPhongMaterial({ color: o.fur, shininess: 6, specular: 0x111111, side: THREE.DoubleSide });
+    var light = new THREE.MeshPhongMaterial({ color: o.light, shininess: 4, specular: 0x0a0a0a, side: THREE.DoubleSide });
+    var dark = new THREE.MeshPhongMaterial({ color: o.dark, shininess: 4, side: THREE.DoubleSide });
+    var pink = mat(0xf2a0b0), black = basic(0x1a1418);
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    var add = function (geo, m, parent, x, y, z, sx, sy, sz) { return mesh(geo, m, x, y, z, sx, sy, sz, parent || g); };
+    add(G.body, fur); add(G.belly, light); add(G.neck, fur);
+    var i, s;
+    // fluffy fur: a soft chest bib (and a thick neck ruff on wolves)
+    if (W) { add(SPH, fur, g, 0, 1.3 * L, 0.8 * k, 0.37, 0.36, 0.3); add(SPH, light, g, 0, 1.13 * L, 0.98 * k, 0.22, 0.3, 0.14); }
+    else add(SPH, light, g, 0, 1.0 * L, 0.84 * k, 0.19, 0.27, 0.12);
+    // markings: tabby stripes for tabbies, a darker saddle for wolves
+    if (o.stripes) for (i = 0; i < 6; i++) { var z = (-0.7 + i * 0.24) * k, y = 1.04 * L, r = 0.35; var wv = (i % 2 ? 0.05 : -0.04); var st = add(taperedTube([V(-r * 0.8, y + 0.02, z + wv), V(-r * 0.55, y + 0.27, z + 0.03), V(0, y + 0.36, z + 0.05), V(r * 0.55, y + 0.27, z + 0.03), V(r * 0.8, y + 0.02, z - wv)], [0.004, 0.02, 0.026, 0.02, 0.004], 6, 1, 1, 14), dark); }
+    if (W) add(taperedTube([V(0, 1.22 * L, -0.85 * k), V(0, 1.3 * L, -0.3 * k), V(0, 1.28 * L, 0.2 * k), V(0, 1.42 * L, 0.6 * k)], [0.1, 0.2, 0.2, 0.12], 12, 1.55, 0.35, 24), dark);
+    // head
+    var head = new THREE.Group(); head.position.set(0, 1.56 * L, 1.1 * k); g.add(head);
+    var hs = W ? 1.2 : 1;
+    add(SPH, fur, head, 0, 0, W ? -0.02 : 0, 0.27 * hs, (W ? 0.22 : 0.24) * hs, (W ? 0.33 : 0.27) * hs);
+    [-1, 1].forEach(function (s) {
+      add(SPH, W ? fur : light, head, s * 0.13 * hs, -0.07 * hs, 0.08 * hs, 0.16 * hs, 0.14 * hs, 0.15 * hs);           // cheeks
+      for (var c = 0; c < 3; c++) { var ct = add(G.tuft, W ? light : fur, head, s * (0.24 + c * 0.02) * hs, (-0.1 - c * 0.05) * hs, (-0.02 - c * 0.02) * hs, 0.05, 0.16, 0.05); ct.rotation.z = s * (1.9 + c * 0.2); }
+      // ears: tall and pointy, with a soft pink inside
+      var ear = new THREE.Group(); ear.position.set(s * 0.15 * hs, 0.2 * hs, -0.04 * hs); ear.rotation.set(-0.1, 0, -s * 0.28); head.add(ear);
+      add(G.ear, fur, ear, 0, 0.1 * hs, 0, 0.11 * hs, (W ? 0.3 : 0.24) * hs, 0.06 * hs); add(G.ear, W ? light : pink, ear, 0, 0.09 * hs, 0.02 * hs, 0.07 * hs, (W ? 0.22 : 0.18) * hs, 0.04 * hs);
+      if (o.earTips) add(G.ear, dark, ear, 0, 0.19 * hs, -0.004, 0.05 * hs, 0.1 * hs, 0.064 * hs);
+      // eyes: almond shaped, with a shiny highlight (cats get slit pupils)
+      var eye = new THREE.Group(); eye.position.set(s * 0.115 * hs, 0.04 * hs, 0.22 * hs); eye.rotation.set(0, s * 0.35, -s * 0.18); head.add(eye);
+      add(SPH, black, eye, 0, 0, 0, 0.07 * hs, 0.05 * hs, 0.04 * hs);
+      add(SPH, mat(o.eye), eye, 0, 0, 0.008, 0.062 * hs, 0.044 * hs, 0.04 * hs);
+      add(SPH, black, eye, 0, 0, 0.016, W ? 0.024 * hs : 0.012 * hs, W ? 0.024 * hs : 0.04 * hs, 0.035 * hs);
+      add(SPH, basic(0xffffff), eye, s * 0.015 * hs, 0.018 * hs, 0.03, 0.012 * hs, 0.012 * hs, 0.02 * hs);
+      if (!W) for (var w = -1; w <= 1; w++) { var wh = add(G.whisker, basic(0xffffff), head, s * 0.22, -0.11 + w * 0.025, 0.27, 0.004, 0.32, 0.004); wh.rotation.set(0, 0, s * (1.45 + w * 0.12)); wh.rotation.y = -s * 0.25; }
+    });
+    if (W) { add(G.muzzle, light, head); add(SPH, black, head, 0, -0.08, 0.62, 0.07, 0.05, 0.05); add(taperedTube([V(0, 0.12, 0.05), V(0, 0.08, 0.3), V(0, 0.0, 0.52)], [0.1, 0.07, 0.04], 10, 1.3, 0.5, 10), fur, head); add(BOX, black, head, 0, -0.2, 0.46, 0.1, 0.012, 0.02); }
+    else { add(SPH, light, head, 0, -0.08, 0.2, 0.12, 0.09, 0.1); add(SPH, pink, head, 0, -0.03, 0.28, 0.035, 0.025, 0.02); [-1, 1].forEach(function (s) { add(SPH, black, head, s * 0.025, -0.085, 0.29, 0.028, 0.008, 0.008).rotation.z = s * 0.5; }); add(SPH, light, head, 0, -0.14, 0.18, 0.07, 0.04, 0.06); }
+    if (o.star) { var star = new THREE.Shape(); for (i = 0; i < 10; i++) { var ra = i % 2 ? 0.03 : 0.07, an = i / 10 * Math.PI * 2 + Math.PI / 2; star[i ? 'lineTo' : 'moveTo'](Math.cos(an) * ra, Math.sin(an) * ra); } var sm = mesh(new THREE.ShapeGeometry(star), basic(0xffffff), 0, 0.13, 0.245, 1, 1, 1, head); sm.rotation.x = -0.45; }
+    if (o.stripes) for (i = -1; i <= 1; i++) { var hl = add(BOX, dark, head, i * 0.05, 0.16, 0.19, 0.016, 0.1, 0.012); hl.rotation.set(-0.6, 0, i * 0.35); }
+    if (o.flower) { for (i = 0; i < 5; i++) { var fa = i / 5 * Math.PI * 2; add(SPH, mat(0xff8fc8), head, 0.2 + Math.cos(fa) * 0.05, 0.2 + Math.sin(fa) * 0.05, 0.05, 0.04, 0.04, 0.02); } add(SPH, mat(0xffe27a), head, 0.2, 0.2, 0.06, 0.025, 0.025, 0.02); }
+    // legs: front-left, back-left, front-right, back-right
+    var legs = [];
+    [-1, 1].forEach(function (s) {
+      var fl = new THREE.Group(); fl.position.set(s * 0.17 * (W ? 1.15 : 1), G.legY, 0.58 * k); g.add(fl);
+      add(G.upperF, fur, fl); add(G.lowerF, o.socks ? light : fur, fl); add(SPH, fur, fl, 0, -0.47 * L, 0.02, W ? 0.08 : 0.068, W ? 0.08 : 0.068, W ? 0.08 : 0.068); add(SPH, fur, fl, 0, 0.02, 0, W ? 0.16 : 0.13, W ? 0.18 : 0.15, W ? 0.17 : 0.14); add(SPH, o.socks ? light : fur, fl, 0, -0.91 * L, 0.08, 0.085 * (W ? 1.2 : 1), 0.05, 0.11 * (W ? 1.2 : 1));
+      for (var t = -1; t <= 1; t++) add(SPH, o.socks ? light : fur, fl, t * 0.045 * (W ? 1.2 : 1), -0.92 * L, 0.18 * (W ? 1.1 : 1), 0.03, 0.03, 0.035);
+      legs.push(fl);
+      var bl = new THREE.Group(); bl.position.set(s * 0.19 * (W ? 1.15 : 1), G.legY, -0.68 * k); g.add(bl);
+      add(G.thigh, fur, bl); add(G.hock, o.socks ? light : fur, bl); add(SPH, fur, bl, 0, -0.55 * L, -0.08, W ? 0.08 : 0.07, W ? 0.08 : 0.07, W ? 0.08 : 0.07); add(SPH, o.socks ? light : fur, bl, 0, -0.91 * L, 0.07, 0.09 * (W ? 1.2 : 1), 0.05, 0.12 * (W ? 1.2 : 1));
+      for (t = -1; t <= 1; t++) add(SPH, o.socks ? light : fur, bl, t * 0.045 * (W ? 1.2 : 1), -0.92 * L, 0.17 * (W ? 1.1 : 1), 0.03, 0.03, 0.035);
+      legs.splice(s < 0 ? 1 : 3, 0, bl);
+    });
+    legs = [legs[0], legs[1], legs[2], legs[3]];
+    // tail: a chain of segments so it can swish (wolves get a big bushy one)
+    var tail = [], parent = g;
+    for (i = 0; i < G.tailSeg.length; i++) {
+      var seg = new THREE.Group(); seg.position.copy(i ? V(0, 0, -G.tailLen) : V(0, 1.06 * L, -1.0 * k)); parent.add(seg);
+      var last = i === G.tailSeg.length - 1;
+      add(G.tailSeg[i], last && o.tailTip ? mat(o.tailTip) : (o.stripes && i % 2 ? dark : fur), seg);
+      if (i) add(SPH, o.stripes && i % 2 ? dark : fur, seg, 0, 0, 0, G.tailR[i], G.tailR[i], G.tailR[i]);
+      tail.push(seg); parent = seg;
+    }
+    root.userData = { body: g, head: head, legs: legs, tail: tail, ph: rand(0, 6), wolf: W, look: 0, bob: 0 };
+    return root;
+  }
+  function animBeast(d, dt, moving, lookYaw) {
+    var u = d.userData; u.ph += dt * (moving ? (moving > 1 ? 13 : 8) : 1.2);
+    var sw = moving ? Math.sin(u.ph) * (moving > 1 ? 0.75 : 0.5) : 0;
+    u.legs.forEach(function (l, i) { l.rotation.x = (i === 0 || i === 3) ? sw : -sw; });
+    u.body.position.y = moving ? Math.abs(Math.cos(u.ph)) * 0.05 : Math.sin(u.ph) * 0.008; // walking bounce, or gentle breathing
+    u.look += ((lookYaw || 0) - u.look) * Math.min(1, dt * 4); u.head.rotation.y = u.look; u.head.rotation.x = moving ? Math.sin(u.ph * 2) * 0.04 : Math.sin(u.ph * 0.4) * 0.05;
+    u.tail.forEach(function (t, i) {
+      var base = u.wolf ? (i === 0 ? 0.55 : -0.12) : (i === 0 ? -0.55 : i < 3 ? -0.28 : -0.12);  // cats hold their tails up in a curve, wolves let theirs hang low
+      t.rotation.x = base + (moving && u.wolf ? -0.05 : 0); t.rotation.y = Math.sin(u.ph * (moving ? 0.5 : 1.4) - i * 0.6) * (u.wolf ? 0.12 : 0.18);
+    });
+  }
+  /* ---------- FireClan cats and the Mountain Wolf Pack (friendly animals, built with the shared animal kit) ---------- */
+  var CLANS = [
+    { key: 'fireclan', name: 'FireClan', emoji: '🐱', bg: '#ffd7b0', kind: 'cat', scale: 2.3, angle: 10 * Math.PI / 180, r: 200, camp: 'camp',
+      members: [['Silverstar', 'Leader', { fur: 0xb8bcc4, light: 0xeef0f4, dark: 0x5a5e68, eye: 0x6ad0ff, stripes: true, star: true }], ['Sunny', 'Warrior', { fur: 0xf0b040, light: 0xfff0cc, dark: 0xc07a20, eye: 0x8ad04a, stripes: true }],
+        ['Thorntail', 'Warrior', { fur: 0x8a5a3a, light: 0xd8b890, dark: 0x3e2618, eye: 0xf2c24a, stripes: true, tailTip: 0x3e2618 }], ['Mossfur', 'Warrior', { fur: 0x9a8a6a, light: 0xe8e0c8, dark: 0x5a6a3a, eye: 0x6ac06a, stripes: true, socks: true }],
+        ['Ashwhisker', 'Warrior', { fur: 0x6a6a72, light: 0xb0b0b8, dark: 0x3a3a42, eye: 0xf0a83a, earTips: true }], ['Brightheart', 'Warrior', { fur: 0xf6f2ea, light: 0xffffff, dark: 0xd8c8b8, eye: 0x4aa8ff }]],
+      greet: ['Welcome to FireClan camp, NAME! 🐾', 'Hello, NAME! Any friend of the dragons is a friend of FireClan!'],
+      chat: ['I helped gather soft moss for the nursery today!', 'We keep watch on our borders so everyone stays safe.', 'Silverstar is the wisest leader in the whole forest!', 'Have you seen our orange trees? That\'s how FireClan got its name!', 'I\'m practicing my super-quiet stalking walk. Shhh!'],
+      tribe: 'We\'re FireClan! We\'re a clan of cats who live in a cozy camp under the orange trees. Silverstar is our leader.',
+      element: 'FireClan cats are brave, loyal and super quick. We can climb trees and sneak without a sound! 🐾',
+      food: 'Warm milk and crunchy kibble treats! 😋' },
+    { key: 'wolfpack', name: 'Mountain Wolf Pack', emoji: '🐺', bg: '#d8dde6', kind: 'wolf', scale: 2.2, angle: 100 * Math.PI / 180, r: 365, camp: 'den',
+      members: [['Thorn', 'Leader', { fur: 0x3a3a42, light: 0x8a8a94, dark: 0x1e1e24, eye: 0xf2b23a, earTips: true }], ['Flower', 'Deputy', { fur: 0xf2eee6, light: 0xffffff, dark: 0xd8d2c8, eye: 0x6ab8ff, flower: true }],
+        ['Storm', 'Pack member', { fur: 0x8a8e98, light: 0xe8e8ec, dark: 0x4a4e58, eye: 0xf2c24a, socks: true }], ['Misty', 'Pack member', { fur: 0xc8ccd4, light: 0xf6f6f8, dark: 0x8a8e98, eye: 0x9ad0ff, tailTip: 0xffffff }], ['Echo', 'Pack member', { fur: 0x9a8270, light: 0xeadccc, dark: 0x5a4636, eye: 0xe8a040, socks: true }]],
+      greet: ['Ahh-wooo! Welcome to the mountains, NAME! 🐺', 'Hi NAME! Did you hear us howling at the moon?'],
+      chat: ['Our pack sticks together, always.', 'The view from the mountain top is the best in all of Dragon City!', 'Thorn leads us and Flower helps him. They\'re the best!', 'Want to hear me howl? Ahh-wooooo! 🌙', 'I love rolling in the fresh mountain snow!'],
+      tribe: 'We\'re the Mountain Wolf Pack! We live up in the snowy mountains. Thorn is our leader and Flower is our deputy.',
+      element: 'Wolves are strong, loyal and great at teamwork. And we have the best howls! 🌙',
+      food: 'Crunchy biscuits and a big bowl of fresh mountain water!' }
+  ];
+  CLANS.forEach(function (c) { c.names = c.members.map(function (m) { return m[0]; }); c.home = { x: Math.cos(c.angle) * c.r, z: Math.sin(c.angle) * c.r }; TRIBE[c.key] = c; });
+  FLAVOR.fireclan = { home: 'camp', thing: 'the forest', care: 'Let me curl up next to you and purr. Purring helps everything feel better! 🐾', weather: 'Rain? We stay dry in our cozy dens and tell stories.', doing: ['Sharpening my claws on a log!', 'Sharing tongues with my clanmates.', 'Napping in a sunny spot. Purrrr.'], color: 'sunset orange' };
+  FLAVOR.wolfpack = { home: 'mountains', thing: 'the snow', care: 'Lean on me, friend. Wolves always look after their pack! 🐺', weather: 'Snow is the BEST weather. We roll in it!', doing: ['Practicing my howl!', 'Watching the clouds go by from the cliffs.', 'Playing chase with Storm!'], color: 'moonlight silver' };
+  function clanSpot(c, x, z) { return { x: c.home.x + x, z: c.home.z + z }; }
+  function buildClanPlaces() {
+    var fc = CLANS[0], wp = CLANS[1], i, p, y;
+    // FireClan camp: orange trees, a ring of bushes, the Highrock and mossy dens
+    var g = new THREE.Group(); g.position.set(fc.home.x, groundAt(fc.home.x, fc.home.z, 0), fc.home.z); scene.add(g); fc.group = g;
+    var toCenter = Math.atan2(-fc.home.x, -fc.home.z);
+    for (i = 0; i < 26; i++) { var a = i / 26 * Math.PI * 2; if (Math.abs(((a - toCenter + Math.PI * 3) % (Math.PI * 2)) - Math.PI) > Math.PI - 0.35) continue; mesh(SPH, mat(i % 2 ? 0x3f7a3a : 0x4f8a3e), Math.sin(a) * 19, 1.2, Math.cos(a) * 19, rand(2.2, 3), rand(1.6, 2.2), rand(2.2, 3), g); }
+    for (i = 0; i < 16; i++) { var a2 = rand(0, 6.28), r2 = rand(24, 40), tx = Math.sin(a2) * r2, tz = Math.cos(a2) * r2, ty = groundAt(fc.home.x + tx, fc.home.z + tz, 0) - g.position.y, s = rand(1, 1.5);
+      mesh(CYL, mat(0x6a4a32), tx, ty + 2.5 * s, tz, 0.5 * s, 5 * s, 0.5 * s, g); mesh(SPH, mat(pick([0xf08a3a, 0xe8662e, 0xf2b04a, 0xd8502a])), tx, ty + 6.5 * s, tz, 3.2 * s, 2.8 * s, 3.2 * s, g); }
+    var rock = mesh(new THREE.DodecahedronGeometry(1, 0), mat(0x9a9aa4), -6, 2.2, -6, 4, 3.4, 3.4, g); fc.rockTop = { x: fc.home.x - 6, z: fc.home.z - 6, y: g.position.y + 5.1 };
+    mesh(CYL, mat(0x8a8a94), -6, 4.6, -6, 2.6, 0.8, 2.6, g);
+    for (i = 0; i < 4; i++) { var a3 = i / 4 * Math.PI * 2 + 0.6, dx = Math.sin(a3) * 11, dz = Math.cos(a3) * 11; mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x5a8a48), dx, 0, dz, 3, 2.2, 3, g); var dh = mesh(new THREE.CircleGeometry(1.1, 12, 0, Math.PI), basic(0x22301e), dx - Math.sin(a3) * 2.9, 0.05, dz - Math.cos(a3) * 2.9, 1, 1, 1, g); dh.rotation.y = a3 + Math.PI; }
+    var s1 = textSprite('🔥🐱 FireClan Camp', { bg: 'rgba(255,224,190,.95)', size: 36 }); s1.scale.set(12, 2.4, 1); s1.position.set(0, 13, 0); g.add(s1);
+    // Mountain Wolf Pack: snowy pines, boulders, a cave and the Howling Rock
+    var w = new THREE.Group(); w.position.set(wp.home.x, groundAt(wp.home.x, wp.home.z, 0), wp.home.z); scene.add(w); wp.group = w;
+    var out = Math.atan2(wp.home.x, wp.home.z);
+    for (i = 0; i < 22; i++) { var a4 = rand(0, 6.28), r4 = rand(14, 34), px = Math.sin(a4) * r4, pz = Math.cos(a4) * r4, py = groundAt(wp.home.x + px, wp.home.z + pz, 0) - w.position.y, s4 = rand(1, 1.6);
+      mesh(CYL, mat(0x5a3a2a), px, py + 1.2 * s4, pz, 0.35 * s4, 2.4 * s4, 0.35 * s4, w); for (var k = 0; k < 3; k++) { mesh(new THREE.ConeGeometry((2.6 - k * 0.7) * s4, 3.4 * s4, 8), mat(0x2f6a48), px, py + (3.2 + k * 1.9) * s4, pz, 1, 1, 1, w); mesh(new THREE.ConeGeometry((1.4 - k * 0.35) * s4, 1.2 * s4, 8), mat(0xffffff), px, py + (4.4 + k * 1.9) * s4, pz, 1, 1, 1, w); } }
+    for (i = 0; i < 10; i++) { var a5 = rand(0, 6.28), r5 = rand(6, 16); mesh(new THREE.DodecahedronGeometry(1, 0), mat(0x8a8f9a), Math.sin(a5) * r5, 0.6, Math.cos(a5) * r5, rand(1, 2.2), rand(0.8, 1.6), rand(1, 2), w); }
+    for (i = 0; i < 60; i++) { var a6 = rand(0, 6.28), r6 = Math.sqrt(Math.random()) * 34, sx = Math.sin(a6) * r6, sz = Math.cos(a6) * r6; mesh(SPH, mat(0xf4f8ff), sx, groundAt(wp.home.x + sx, wp.home.z + sz, 0) - w.position.y, sz, rand(2, 4.5), rand(0.25, 0.6), rand(2, 4.5), w); }
+    var caveX = Math.sin(out) * 14, caveZ = Math.cos(out) * 14, cy = groundAt(wp.home.x + caveX, wp.home.z + caveZ, 0) - w.position.y;
+    mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7a7f8a), caveX, cy, caveZ, 7, 6, 7, w); mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffffff), caveX, cy + 4.2, caveZ, 4.5, 2.4, 4.5, w);
+    var cave = mesh(new THREE.CircleGeometry(2.6, 16, 0, Math.PI), basic(0x1a1a22), caveX - Math.sin(out) * 6.8, cy + 0.05, caveZ - Math.cos(out) * 6.8, 1, 1, 1, w); cave.rotation.y = out + Math.PI;
+    mesh(new THREE.DodecahedronGeometry(1, 0), mat(0x9aa0aa), 0, 2, 0, 3.4, 3, 3, w);
+    wp.rockTop = { x: wp.home.x, z: wp.home.z, y: w.position.y + 4.6 }; mesh(CYL, mat(0xffffff), 0, 4.3, 0, 2.4, 0.5, 2.4, w);
+    var s2 = textSprite('🐺 Mountain Wolf Pack', { bg: 'rgba(225,232,245,.95)', size: 36 }); s2.scale.set(12, 2.4, 1); s2.position.set(0, 14, 0); w.add(s2);
+  }
+  function buildClans() {
+    buildClanPlaces();
+    CLANS.forEach(function (c) {
+      c.members.forEach(function (m, i) {
+        var look = m[2]; look.kind = c.kind;
+        var obj = new THREE.Group(), body = makeBeast(look); body.scale.setScalar(c.scale * (i === 0 ? 1.15 : 1)); obj.add(body); obj.userData.body = body; scene.add(obj);
+        var top = new THREE.Box3().setFromObject(body).max.y + 0.7;
+        var tag = textSprite(c.emoji + ' ' + m[0] + (m[1] === 'Warrior' || m[1] === 'Pack member' ? '' : ' · ' + m[1]), { size: 34, bg: i === 0 ? 'rgba(255,230,140,.95)' : undefined }); tag.scale.set(6.4, 1.28, 1); tag.position.set(0, top, 0); obj.add(tag);
+        var n = { id: c.key + i, name: m[0], rank: m[1], tribe: c, obj: obj, chief: i === 0, animal: c.kind, tagTop: top,
+          center: { x: c.home.x, z: c.home.z }, radius: c.kind === 'cat' ? 13 : 12, mode: 'rest', modeUntil: rand(2, 10), bubble: null, bubbleUntil: 0, pos: new THREE.Vector3(), yaw: rand(0, 6.28), target: null };
+        if (i === 0 && c.rockTop) n.pos.set(c.rockTop.x, c.rockTop.y, c.rockTop.z);
+        else { var a = rand(0, 6.28), r = rand(3, n.radius); n.pos.set(c.home.x + Math.cos(a) * r, 0, c.home.z + Math.sin(a) * r); n.pos.y = groundAt(n.pos.x, n.pos.z, 0); }
+        if (i === 1 && c.kind === 'wolf') { n.pos.set(c.rockTop.x + 2.5, c.rockTop.y - 1.2, c.rockTop.z + 2.5); n.deputySpot = n.pos.clone(); }
+        n.home0 = n.pos.clone();
+        npcs.push(n);
+      });
+    });
+  }
+  function updateAnimalNPC(n, dt, t) {
+    var moving = 0, body = n.obj.userData.body, lookAt = null;
+    if (chatWith === n) { n.yaw = turnTo(n.yaw, Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z), dt * 4); lookAt = player.pos; }
+    else if (isFollowing(n)) {
+      // friends run beside you on the ground, even while you fly above them
+      var idx = state.following.indexOf(n.id), side = idx === 1 ? 1 : -1, back = idx === 2 ? 9 : 4;
+      var tx = player.pos.x - Math.cos(player.yaw) * side * 7 - Math.sin(player.yaw) * back, tz = player.pos.z + Math.sin(player.yaw) * side * 7 - Math.cos(player.yaw) * back, d = Math.hypot(tx - n.pos.x, tz - n.pos.z);
+      if (d > 120) { n.pos.x = tx; n.pos.z = tz; d = 0; }
+      if (d > 1) { var a = Math.atan2(tx - n.pos.x, tz - n.pos.z), sp = Math.min(d * 2.2, 60); n.pos.x += Math.sin(a) * sp * dt; n.pos.z += Math.cos(a) * sp * dt; n.yaw = turnTo(n.yaw, a, dt * 6); moving = sp > 14 ? 2 : 1; }
+      else n.yaw = turnTo(n.yaw, player.yaw, dt * 3);
+      n.pos.y = groundAt(n.pos.x, n.pos.z, 0);
+    } else if (n.chief || n.deputySpot) {
+      // the leader sits on the high rock (the deputy waits close by)
+      var h = n.chief ? n.tribe.rockTop : n.deputySpot; n.pos.x = lerp(n.pos.x, h.x, clamp(dt * 2, 0, 1)); n.pos.z = lerp(n.pos.z, h.z, clamp(dt * 2, 0, 1)); n.pos.y = h.y;
+      if (player.pos.distanceTo(n.pos) < 30) { n.yaw = turnTo(n.yaw, Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z), dt * 2); lookAt = player.pos; } else n.yaw += Math.sin(t * 0.3 + n.radius) * dt * 0.2;
+    } else {
+      n.modeUntil -= dt;
+      if (n.modeUntil <= 0 || (n.target && Math.hypot(n.target.x - n.pos.x, n.target.z - n.pos.z) < 0.6)) {
+        if (n.mode === 'rest') { var a2 = rand(0, 6.28), r2 = rand(2, n.radius); n.target = { x: n.center.x + Math.cos(a2) * r2, z: n.center.z + Math.sin(a2) * r2 }; n.mode = 'walk'; n.modeUntil = rand(6, 12); }
+        else { n.mode = 'rest'; n.target = null; n.modeUntil = rand(4, 12); }
+      }
+      if (n.mode === 'walk' && n.target) { var a3 = Math.atan2(n.target.x - n.pos.x, n.target.z - n.pos.z); n.yaw = turnTo(n.yaw, a3, dt * 4); n.pos.x += Math.sin(n.yaw) * 4 * dt; n.pos.z += Math.cos(n.yaw) * 4 * dt; moving = 1; }
+      n.pos.y = groundAt(n.pos.x, n.pos.z, 0);
+      if (player.pos.distanceTo(n.pos) < 14 && !moving) lookAt = player.pos;
+    }
+    n.obj.position.copy(n.pos); n.obj.rotation.y = n.yaw;
+    var vis = n.pos.distanceTo(camera.position) < 260; n.obj.visible = vis;
+    var ly = 0; if (lookAt && !moving) { ly = Math.atan2(lookAt.x - n.pos.x, lookAt.z - n.pos.z) - n.yaw; ly = Math.atan2(Math.sin(ly), Math.cos(ly)); ly = clamp(ly, -0.9, 0.9); }
+    if (vis) animBeast(body, dt, moving, ly);
+    if (n.bubble && t > n.bubbleUntil) { n.obj.remove(n.bubble); n.bubble = null; }
+  }
   var YES = /^(yes|yeah|yep|yup|ya|sure|ok|okay|i do|of course|definitely|totally|uh huh|mhm)\b/;
   var NO = /^(no|nope|nah|not really|i don'?t|never)\b/;
   function otherTribe(n) { var list = TRIBES.filter(function (t) { return t !== n.tribe; }); return pick(list); }
@@ -1166,6 +1369,7 @@ permalink: /games/dragon-city/
     var w = weights(x, z), b = 0; for (var i = 1; i < 6; i++) if (w[i] > w[b]) b = i; return TRIBES[b].key;
   }
   function checkWhere() {
+    CLANS.forEach(function (c) { if (!state.visited[c.key] && Math.hypot(player.pos.x - c.home.x, player.pos.z - c.home.z) < 50) { state.visited[c.key] = true; save(); news(c.emoji + ' ' + c.names[0] + ': ' + fillName(c.kind === 'cat' ? 'Welcome to FireClan camp, NAME! I\'m Silverstar, the leader. Come say hello! 🐾' : 'Ahh-wooo! Welcome to the mountains, NAME! I\'m Thorn, leader of the pack. Come meet us! 🐺'), '#ffc94a'); } });
     var k = whereKey(player.pos.x, player.pos.z);
     if (k === lastWhere) return; lastWhere = k;
     nextIcon = 0;
@@ -1932,7 +2136,7 @@ permalink: /games/dragon-city/
       var row = document.createElement('div'); row.className = 'dc-friend';
       row.innerHTML = '<span class="dc-avatar"></span><div><b></b><small></small></div>';
       row.querySelector('.dc-avatar').textContent = n.tribe.emoji; row.querySelector('.dc-avatar').style.background = n.tribe.bg;
-      row.querySelector('b').textContent = n.name + (n.grown ? ' 🎓' : ''); row.querySelector('small').textContent = n.tribe.name + (n.grown ? ' · your grown-up baby' : '') + (isFollowing(n) ? ' · 🐉 Flying with you' : '');
+      row.querySelector('b').textContent = n.name + (n.grown ? ' 🎓' : ''); row.querySelector('small').textContent = n.tribe.name + (n.grown ? ' · your grown-up baby' : '') + (isFollowing(n) ? (n.animal ? ' · 🐾 With you' : ' · 🐉 Flying with you') : '');
       var b = document.createElement('button'); b.type = 'button'; b.className = 'dc-btn';
       if (isFollowing(n)) { b.textContent = '🏠 Send home'; b.onclick = function () { state.following.splice(state.following.indexOf(id), 1); save(); hud(); renderFriends(); }; }
       else { b.textContent = '🐉 Fly with me'; b.disabled = state.following.length >= 3; b.onclick = function () { state.following.push(id); n.pos.copy(player.pos).add(new THREE.Vector3(0, 3, -6)); save(); hud(); renderFriends(); news('🐉 ' + n.name + ' is flying with you!'); }; }
@@ -1967,7 +2171,7 @@ permalink: /games/dragon-city/
   $('dc-powers-btn').addEventListener('click', function () { if (!started) return; closeModals(); renderPowers(); $('dc-powers').hidden = false; });
   $('dc-powers-close').addEventListener('click', closeModals);
 
-  var PLACES = [{ label: '✨ Dragon Circle', x: 0, z: 22, yaw: Math.PI }].concat(TRIBES.map(function (t) { var a = t.angle; return { label: t.emoji + ' ' + t.name, x: t.home.x - Math.cos(a) * 30, z: t.home.z - Math.sin(a) * 30, yaw: Math.atan2(Math.cos(a), Math.sin(a)), sky: t.key === 'sky' }; }));
+  var PLACES = [{ label: '✨ Dragon Circle', x: 0, z: 22, yaw: Math.PI }].concat(TRIBES.concat(CLANS).map(function (t) { var a = t.angle; return { label: t.emoji + ' ' + t.name, x: t.home.x - Math.cos(a) * 30, z: t.home.z - Math.sin(a) * 30, yaw: Math.atan2(Math.cos(a), Math.sin(a)), sky: t.key === 'sky' }; }));
   function travelTo(p) {
     if (player.pose) stopPose();
     player.pos.set(p.x, Math.max(groundAt(p.x, p.z, 999) + 12, p.sky ? 82 : 0), p.z); player.yaw = p.yaw; player.speed = 0; first = true;
@@ -2068,11 +2272,11 @@ permalink: /games/dragon-city/
 
   fill(state);
   buildScenery();
-  buildNPCs();
+  buildNPCs(); buildClans();
   (state.grown || []).forEach(addGrownNPC);
   buildPlayer(); hud(); drawPowerBar(); syncBabies(); syncHome();
   openStart(false);
-  window.__dc = { player: player, npcs: npcs, openChat: openChat, respond: respond, intentOf: intentOf, usePower: usePower, getState: function () { return state; }, travelTo: travelTo, PLACES: PLACES, camera: camera, renderer: renderer, scene: scene };
+  window.__dc = { makeBeast: makeBeast, animBeast: animBeast, CLANS: CLANS, player: player, npcs: npcs, openChat: openChat, respond: respond, intentOf: intentOf, usePower: usePower, getState: function () { return state; }, travelTo: travelTo, PLACES: PLACES, camera: camera, renderer: renderer, scene: scene };
   requestAnimationFrame(loop);
 })();
 </script>
