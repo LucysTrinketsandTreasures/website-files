@@ -96,36 +96,52 @@ permalink: /games/pony-ranch/
   var game = $('g'), W = Z.setup(game, $('cv'), 0xaee0ff, 0xd8f0ff), scene = W.scene, camera = W.camera;
   var fx = [], newsBox = $('news');
   function news(t, c) { Z.news(newsBox, t, c); }
-  var KEY = 'ponyRanch.v1', GROW_MS = 10 * 60 * 1000, MAX_HORSES = 6;
-  var state = Z.load(KEY, function () { return { name: '', shirt: 0xff8fb8, coins: 20, horses: [], ribbons: [], nextId: 1, best: null }; });
+  var KEY = 'ponyRanch.v1', GROW_MS = 10 * 60 * 1000, BABY_MS = 5 * 60 * 1000, REST_MS = 5 * 60 * 1000, BASE_CAP = 4, MAX_CAP = 12;
+  var state = Z.load(KEY, function () { return { name: '', shirt: 0xff8fb8, coins: 20, horses: [], ribbons: [], nextId: 1, best: null, cap: 0, pending: [] }; });
   function save() { return Z.store(KEY, state); }
+  // everyone already in your paddock keeps a spot, and every horse is a boy or a girl
+  state.cap = Math.max(state.cap || 0, BASE_CAP, Math.min(MAX_CAP, state.horses.length + (state.horses.length % 2)));
+  state.horses.forEach(function (h) { if (!h.gender) h.gender = Math.random() < 0.5 ? 'boy' : 'girl'; });
+  function used() { return state.horses.length + state.pending.length; }
+  function capLevel() { return (state.cap - BASE_CAP) / 2; }
+  function upgradeCost() { return 40 + capLevel() * 40; }
+  function genderTag(h) { return h.gender === 'boy' ? '♂ Boy' : '♀ Girl'; }
 
   /* ---------- The ranch ---------- */
   var EDGE = 140, colliders = [];
   function blocked(x, z, r) { if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true; for (var i = 0; i < colliders.length; i++) { var c = colliders[i]; if (c.c ? Math.hypot(x - c.x, z - c.z) < c.r + r : (x > c.x1 - r && x < c.x2 + r && z > c.z1 - r && z < c.z2 + r)) return true; } return false; }
-  var PADDOCK = { x: -30, z: 20, w: 34, d: 28 }, ARENA = { x: 40, z: 25, w: 50, d: 34 }, BARN = { x: -30, z: -12 }, MARKET = { x: 8, z: -20 };
+  var PADDOCK = { x: -30, z: 20, w: 30, d: 24 }, ARENA = { x: 40, z: 25, w: 50, d: 34 }, BARN = { x: -30, z: -12 }, MARKET = { x: 8, z: -20 };
+  var fenceParent = null;
   function fenceLine(x1, z1, x2, z2, gapAt) {
     var len = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(len / 3), wood = lam(0xffffff);
-    for (var i = 0; i <= n; i++) { var t = i / n, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t; if (gapAt != null && Math.abs(t - gapAt) < 0.08) continue; scene.add(mk(Z.BOXG, wood, x, 0.8, z, 0.25, 1.6, 0.25)); }
+    for (var i = 0; i <= n; i++) { var t = i / n, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t; if (gapAt != null && Math.abs(t - gapAt) < 0.08) continue; (fenceParent || scene).add(mk(Z.BOXG, wood, x, 0.8, z, 0.25, 1.6, 0.25)); }
     var ang = Math.atan2(x2 - x1, z2 - z1);
     [0.6, 1.25].forEach(function (y) {
-      if (gapAt == null) { var r = mk(Z.BOXG, wood, (x1 + x2) / 2, y, (z1 + z2) / 2, 0.1, 0.18, len); r.rotation.y = ang; scene.add(r); }
-      else { [[0, gapAt - 0.08], [gapAt + 0.08, 1]].forEach(function (s) { var a = s[0], b = s[1], l = len * (b - a), cx = x1 + (x2 - x1) * (a + b) / 2, cz = z1 + (z2 - z1) * (a + b) / 2; var r = mk(Z.BOXG, wood, cx, y, cz, 0.1, 0.18, l); r.rotation.y = ang; scene.add(r); }); }
+      if (gapAt == null) { var r = mk(Z.BOXG, wood, (x1 + x2) / 2, y, (z1 + z2) / 2, 0.1, 0.18, len); r.rotation.y = ang; (fenceParent || scene).add(r); }
+      else { [[0, gapAt - 0.08], [gapAt + 0.08, 1]].forEach(function (s) { var a = s[0], b = s[1], l = len * (b - a), cx = x1 + (x2 - x1) * (a + b) / 2, cz = z1 + (z2 - z1) * (a + b) / 2; var r = mk(Z.BOXG, wood, cx, y, cz, 0.1, 0.18, l); r.rotation.y = ang; (fenceParent || scene).add(r); }); }
     });
   }
   function fencedArea(a, gapSide) {
     var x1 = a.x - a.w / 2, x2 = a.x + a.w / 2, z1 = a.z - a.d / 2, z2 = a.z + a.d / 2;
     fenceLine(x1, z1, x2, z1, gapSide === 'n' ? 0.5 : null); fenceLine(x1, z2, x2, z2, gapSide === 's' ? 0.5 : null); fenceLine(x1, z1, x1, z2); fenceLine(x2, z1, x2, z2);
   }
-  var path = [];
+  var path = [], paddockGroup = null;
+  function buildPaddock() {
+    var lv = capLevel(); PADDOCK.w = 30 + lv * 6; PADDOCK.d = 24 + lv * 4; PADDOCK.z = 20 + lv * 2;
+    if (paddockGroup) scene.remove(paddockGroup); paddockGroup = new THREE.Group(); scene.add(paddockGroup); fenceParent = paddockGroup;
+    paddockGroup.add(mk(Z.BOXG, lam(0xa8d880), PADDOCK.x, 0.02, PADDOCK.z, PADDOCK.w, 0.02, PADDOCK.d)); fencedArea(PADDOCK, 'n'); fenceParent = null;
+    var s1 = Z.textSprite('🐴 Paddock · ' + state.cap + ' spots', 36); s1.position.set(PADDOCK.x, 3.4, PADDOCK.z - PADDOCK.d / 2); s1.scale.set(8, 1.6, 1); paddockGroup.add(s1);
+    // a water trough and hay rack inside
+    paddockGroup.add(mk(Z.BOXG, lam(0x8a5a3a), PADDOCK.x + PADDOCK.w / 2 - 3, 0.5, PADDOCK.z + 2, 1.4, 1, 4)); paddockGroup.add(mk(Z.BOXG, lam(0x6ec6ff), PADDOCK.x + PADDOCK.w / 2 - 3, 0.95, PADDOCK.z + 2, 1.1, 0.1, 3.7));
+    paddockGroup.add(mk(Z.CYLG, lam(0xf0d070), PADDOCK.x - PADDOCK.w / 2 + 3, 0.9, PADDOCK.z + 3, 1, 1.8, 1)).rotation.z = Math.PI / 2;
+  }
   (function build() {
     var g = new THREE.PlaneGeometry(EDGE * 2 + 80, EDGE * 2 + 80, 60, 60); g.rotateX(-Math.PI / 2); var col = [], pos = g.attributes.position;
     for (var i = 0; i < pos.count; i++) { var c = new THREE.Color(0x96d46e); c.offsetHSL(rand(-0.01, 0.01), 0, rand(-0.03, 0.03)); col.push(c.r, c.g, c.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
     // arena sand + paddock dirt
     scene.add(mk(Z.BOXG, lam(0xe6cf9a), ARENA.x, 0.03, ARENA.z, ARENA.w, 0.04, ARENA.d)); fencedArea(ARENA, 'n');
-    scene.add(mk(Z.BOXG, lam(0xa8d880), PADDOCK.x, 0.02, PADDOCK.z, PADDOCK.w, 0.02, PADDOCK.d)); fencedArea(PADDOCK, 'n');
-    var s1 = Z.textSprite('🐴 Paddock', 36); s1.position.set(PADDOCK.x, 3.4, PADDOCK.z - PADDOCK.d / 2); s1.scale.set(7, 1.4, 1); scene.add(s1);
+    buildPaddock();
     var s2 = Z.textSprite('🏆 Jumping Arena', 36); s2.position.set(ARENA.x, 3.6, ARENA.z - ARENA.d / 2); s2.scale.set(9, 1.8, 1); scene.add(s2);
     // barn
     var b = new THREE.Group(); b.position.set(BARN.x, 0, BARN.z); scene.add(b); var red = lam(0xc0443a), wht = lam(0xffffff);
@@ -210,7 +226,7 @@ permalink: /games/pony-ranch/
     Object.keys(horseObjs).forEach(function (id) { if (!ids[id]) { scene.remove(horseObjs[id].m); delete horseObjs[id]; } });
   }
   function horseById(id) { return state.horses.filter(function (h) { return h.id === id; })[0]; }
-  function newHorse(type, color, name, foal) { var h = { id: state.nextId++, type: type, color: color, name: name, shine: 50, happy: 60, braid: null, bornAt: foal ? Date.now() : 0 }; state.horses.push(h); save(); syncHorses(); return h; }
+  function newHorse(type, color, name, foal, gender) { var h = { id: state.nextId++, type: type, color: color, name: name, gender: gender || (Math.random() < 0.5 ? 'boy' : 'girl'), shine: 50, happy: 60, braid: null, bornAt: foal ? Date.now() : 0 }; state.horses.push(h); save(); syncHorses(); return h; }
 
   /* ---------- You (rider) ---------- */
   var me = { obj: null, pos: new THREE.Vector3(-8, 0, 0), yaw: 0, vy: 0, y: 0, riding: null };
@@ -283,7 +299,7 @@ permalink: /games/pony-ranch/
   }
   function renderCare(msg) {
     var h = horseById(careId); if (!h) return;
-    $('care-title').textContent = Z.kindEmoji(h) + ' ' + h.name + (isFoal(h) ? ' (foal)' : '');
+    $('care-title').textContent = Z.kindEmoji(h) + ' ' + h.name + ' · ' + genderTag(h) + (isFoal(h) ? ' (foal)' : '');
     $('care-msg').textContent = msg || (isFoal(h) ? '🍼 Grows up in ' + Math.ceil((GROW_MS - (Date.now() - h.bornAt)) / 60000) + ' min' : 'What would you like to do with ' + h.name + '?');
     $('shine').style.width = h.shine + '%'; $('happy').style.width = h.happy + '%';
   }
@@ -304,12 +320,12 @@ permalink: /games/pony-ranch/
   /* ---------- Horse market ---------- */
   var MARKET_STOCK = [['horse', 30, false], ['horse', 15, true], ['unicorn', 60, false], ['unicorn', 30, true]];
   function openMarket() {
-    closeModals(); var box = $('marketlist'); box.innerHTML = ''; $('market-sub').textContent = 'You have 🪙 ' + state.coins + ' coins and ' + state.horses.length + ' of ' + MAX_HORSES + ' horses.';
+    closeModals(); var box = $('marketlist'); box.innerHTML = ''; $('market-sub').textContent = 'You have 🪙 ' + state.coins + ' coins. Paddock: ' + used() + ' of ' + state.cap + ' spots used' + (used() >= state.cap ? ' (make it bigger in 🐴 My horses!)' : '') + '.';
     MARKET_STOCK.forEach(function (s) {
       Z.looksOf(s[0]).forEach(function (col) {
         var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = Z.kindEmoji({ type: s[0] });
         r.querySelector('b').textContent = col + ' ' + (s[2] ? (s[0] === 'horse' ? 'foal' : 'baby unicorn') : s[0]); r.querySelector('small').textContent = '🪙 ' + s[1] + (s[2] ? ' · grows up in 10 minutes' : '');
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn z3-main'; b.textContent = 'Adopt'; b.disabled = state.coins < s[1] || state.horses.length >= MAX_HORSES;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn z3-main'; b.textContent = 'Adopt'; b.disabled = state.coins < s[1] || used() >= state.cap;
         b.onclick = function () { state.coins -= s[1]; var h = newHorse(s[0], col, pick(Z.NAMES), s[2]); hud(); news('🎉 Welcome to the ranch, ' + h.name + '! ' + (s[2] ? 'They\'ll grow up in 10 minutes.' : 'They\'re in the paddock.'), '#ffd84a'); openMarket(); };
         r.appendChild(b); box.appendChild(r);
       });
@@ -319,20 +335,76 @@ permalink: /games/pony-ranch/
   $('market-close').addEventListener('click', closeModals);
 
   /* ---------- Stable list ---------- */
+  /* ---------- Breeding ---------- */
+  var breedPick = null;
+  function resting(h) { return h.restUntil && h.restUntil > Date.now(); }
+  function mins(ms) { return Math.max(1, Math.ceil(ms / 60000)); }
+  function expecting(h) { return state.pending.filter(function (p) { return p.parents.indexOf(h.id) > -1; })[0]; }
+  function whyNot(a, b) {
+    if (isFoal(b)) return '🍼 Too little';
+    if (b.type !== a.type) return 'Needs a ' + a.type;
+    if (b.gender === a.gender) return 'Needs a ' + (a.gender === 'boy' ? 'girl' : 'boy');
+    if (expecting(b)) return '🍼 Expecting already';
+    if (resting(b)) return '😴 Resting';
+    return '';
+  }
+  function breed(a, b) {
+    if (used() >= state.cap) { news('🐴 The paddock is full! Make it bigger in 🐴 My horses first.'); return; }
+    var L = Z.looksOf(a.type), color = Math.random() < 0.12 ? pick(L) : pick([a.color, b.color]);
+    state.pending.push({ type: a.type, color: color, parents: [a.id, b.id], at: Date.now() + BABY_MS });
+    a.restUntil = b.restUntil = Date.now() + BABY_MS + REST_MS; save(); breedPick = null;
+    news('💞 ' + a.name + ' and ' + b.name + ' are expecting a ' + (a.type === 'horse' ? 'foal' : 'baby unicorn') + '! It will arrive in 5 minutes.', '#ff8fb8');
+    hearts(horseObjs[a.id].m.position); hearts(horseObjs[b.id].m.position); openStable();
+  }
+  function checkFoals() {
+    var now = Date.now(), changed = false;
+    state.pending.slice().forEach(function (p) {
+      if (now < p.at) return;
+      state.pending.splice(state.pending.indexOf(p), 1); changed = true;
+      var pa = horseById(p.parents[0]), pb = horseById(p.parents[1]), h = newHorse(p.type, p.color, pick(Z.NAMES), true);
+      news('🍼 ' + (pa ? pa.name : 'Mom') + ' and ' + (pb ? pb.name : 'Dad') + ' welcomed a ' + p.color.toLowerCase() + ' ' + (p.type === 'horse' ? 'foal' : 'baby unicorn') + ' named ' + h.name + ' (' + genderTag(h) + ')! It grows up in 10 minutes.', '#ffd84a');
+      Z.confetti(scene, new THREE.Vector3(PADDOCK.x, 3, PADDOCK.z), fx);
+    });
+    if (changed) { save(); if (!$('stable').hidden) openStable(); }
+  }
+
+  /* ---------- Stable list ---------- */
   function openStable() {
     closeModals(); var box = $('stablelist'); box.innerHTML = '';
+    // paddock size and the upgrade button
+    var top = document.createElement('div'); top.className = 'z3-item'; top.innerHTML = '<span class="z3-av">🏗️</span><div><b></b><small></small></div>';
+    top.querySelector('b').textContent = 'Paddock: ' + used() + ' of ' + state.cap + ' spots used';
+    top.querySelector('small').textContent = state.cap >= MAX_CAP ? 'Your paddock is as big as it can get!' : 'Make it bigger to fit 2 more horses · 🪙 ' + upgradeCost();
+    var up = document.createElement('button'); up.type = 'button'; up.className = 'z3-btn z3-main'; up.textContent = '🏗️ Make bigger'; up.disabled = state.cap >= MAX_CAP || state.coins < upgradeCost();
+    up.onclick = function () { state.coins -= upgradeCost(); state.cap = Math.min(MAX_CAP, state.cap + 2); save(); buildPaddock(); hud(); Z.confetti(scene, new THREE.Vector3(PADDOCK.x, 3, PADDOCK.z), fx); news('🏗️ Your paddock is bigger! Now it fits ' + state.cap + ' horses.', '#ffd84a'); openStable(); };
+    top.appendChild(up); box.appendChild(top);
+    var first = breedPick && horseById(breedPick);
+    if (first) { var hd = document.createElement('p'); hd.className = 'z3-label'; hd.textContent = '💞 Pick a partner for ' + first.name + ' (' + genderTag(first) + ')'; box.appendChild(hd); }
+    state.pending.forEach(function (p) {
+      var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av">🍼</span><div><b></b><small></small></div>';
+      var pa = horseById(p.parents[0]), pb = horseById(p.parents[1]); r.querySelector('b').textContent = (p.type === 'horse' ? 'Foal' : 'Baby unicorn') + ' on the way';
+      r.querySelector('small').textContent = (pa ? pa.name : '') + ' + ' + (pb ? pb.name : '') + ' · arrives in ' + mins(p.at - Date.now()) + ' min'; box.appendChild(r);
+    });
     state.horses.forEach(function (h) {
-      var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = Z.kindEmoji(h);
-      r.querySelector('b').textContent = h.name; r.querySelector('small').textContent = h.color + ' ' + h.type + (isFoal(h) ? ' · 🍼 foal' : '') + (h.braid ? ' · 🎀 ' + h.braid : '') + ' · ✨ ' + Math.round(h.shine) + '% · 💛 ' + Math.round(h.happy) + '%';
+      var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; var av = r.querySelector('.z3-av'); av.textContent = Z.kindEmoji(h); av.style.background = h.gender === 'boy' ? '#cfe6ff' : '#ffd6ea';
+      var ex = expecting(h), st = isFoal(h) ? ' · 🍼 foal, grows up in ' + mins(GROW_MS - (Date.now() - h.bornAt)) + ' min' : ex ? ' · 🍼 baby in ' + mins(ex.at - Date.now()) + ' min' : resting(h) ? ' · 😴 resting ' + mins(h.restUntil - Date.now()) + ' min' : '';
+      r.querySelector('b').textContent = h.name + ' · ' + genderTag(h); r.querySelector('small').textContent = h.color + ' ' + h.type + st + (h.braid ? ' · 🎀 ' + h.braid : '') + ' · ✨ ' + Math.round(h.shine) + '% · 💛 ' + Math.round(h.happy) + '%';
+      if (first) {
+        if (h.id === first.id) { var c = document.createElement('button'); c.type = 'button'; c.className = 'z3-btn'; c.textContent = '✖ Cancel'; c.onclick = function () { breedPick = null; openStable(); }; r.appendChild(c); }
+        else { var why = whyNot(first, h), pb2 = document.createElement('button'); pb2.type = 'button'; pb2.className = 'z3-btn z3-main'; pb2.textContent = why || '💞 Pick'; pb2.disabled = !!why; pb2.onclick = function () { breed(first, h); }; r.appendChild(pb2); }
+        box.appendChild(r); return;
+      }
       var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = '🪮 Care'; b.onclick = function () { openCare(h.id); }; r.appendChild(b);
+      var bb = document.createElement('button'); bb.type = 'button'; bb.className = 'z3-btn'; bb.textContent = '💞 Breed'; bb.disabled = isFoal(h) || !!expecting(h) || resting(h);
+      bb.onclick = function () { if (used() >= state.cap) { news('🐴 The paddock is full! Tap 🏗️ Make bigger first so the baby has room.'); return; } breedPick = h.id; openStable(); }; r.appendChild(bb);
       var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'z3-btn z3-main'; b2.textContent = '🏇 Ride'; b2.disabled = isFoal(h) || (me.riding && me.riding.id === h.id); b2.onclick = function () { var o = horseObjs[h.id]; if (me.riding) dismount(); o.m.position.set(me.pos.x + 2, 0, me.pos.z); mount(h); }; r.appendChild(b2);
       box.appendChild(r);
     });
     var rb = $('ribbonlist'); rb.innerHTML = ''; var counts = [0, 0, 0, 0]; state.ribbons.forEach(function (x) { counts[x.r]++; });
-    rb.textContent = '🥇 ' + counts[0] + '  🥈 ' + counts[1] + '  🥉 ' + counts[2] + '  🎀 ' + counts[3] + (state.best ? '   ·   ⏱ Best time: ' + state.best + 's' : '');
+    rb.textContent = '🥇 ' + counts[0] + '  🥈 ' + counts[1] + '  🥉 ' + counts[2] + '  🎀 ' + counts[3] + (state.best ? '   ·   ⏱ Best time: ' + state.best + 's' : '') + '   ·   🪙 ' + state.coins;
     $('stable').hidden = false;
   }
-  $('stable-btn').addEventListener('click', openStable); $('stable-close').addEventListener('click', closeModals);
+  $('stable-btn').addEventListener('click', function () { breedPick = null; openStable(); }); $('stable-close').addEventListener('click', function () { breedPick = null; closeModals(); });
 
   /* ---------- Interact ---------- */
   var near = null;
@@ -373,7 +445,7 @@ permalink: /games/pony-ranch/
   });
 
   /* ---------- Loop ---------- */
-  var clock = new THREE.Clock(), camSt = {}, grownChecked = {}, lastPos = new THREE.Vector3();
+  var clock = new THREE.Clock(), camSt = {}, grownChecked = {}, lastPos = new THREE.Vector3(), babyT = 0;
   function loop() {
     var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
     if (started && !anyModal()) move(dt, t); else if (started) { Z.animatePerson(me.obj, t, false, !!me.riding); }
@@ -394,6 +466,7 @@ permalink: /games/pony-ranch/
     if (started) { findNear(); var pr = $('prompt'); if (near && !anyModal()) { pr.hidden = false; pr.textContent = near.text; } else pr.hidden = true; Z.follow(camera, camSt, new THREE.Vector3(me.pos.x, me.y, me.pos.z), me.yaw, me.riding ? 12 : 8, me.riding ? 6.5 : 4, dt, me.riding ? 2.2 : 1.8); }
     else { camera.position.set(-30 + Math.sin(t * 0.1) * 40, 18, 20 + Math.cos(t * 0.1) * 40); camera.lookAt(-30, 0, 20); }
     if (prev && !$('care').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.5; prev.hop = Math.max(0, prev.hop - dt * 2); prev.obj.position.y = Math.sin(prev.hop * Math.PI) * 0.4; Z.animatePet(prev.obj, t, 0, null); prev.r.render(prev.sc, prev.cam); }
+    babyT += dt; if (babyT > 1) { babyT = 0; checkFoals(); }
     lastPos.copy(me.pos); Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
   }
   if (state.horses.length) { syncHorses(); }
