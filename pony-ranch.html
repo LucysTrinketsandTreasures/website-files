@@ -334,7 +334,6 @@ permalink: /games/pony-ranch/
   }
   $('market-close').addEventListener('click', closeModals);
 
-  /* ---------- Stable list ---------- */
   /* ---------- Breeding ---------- */
   var breedPick = null;
   function resting(h) { return h.restUntil && h.restUntil > Date.now(); }
@@ -368,6 +367,22 @@ permalink: /games/pony-ranch/
     if (changed) { save(); if (!$('stable').hidden) openStable(); }
   }
 
+  /* ---------- Selling a horse to a loving new home ---------- */
+  var sellAsk = null;
+  function sellPrice(h) { return (h.type === 'unicorn' ? 40 : 20) / (isFoal(h) ? 2 : 1); }
+  function whyNoSell(h) {
+    if (state.horses.length <= 1) return 'Keep at least one';
+    if (expecting(h)) return '🍼 Expecting';
+    return '';
+  }
+  function sell(h) {
+    if (whyNoSell(h)) return;
+    if (me.riding && me.riding.id === h.id) dismount();
+    var price = sellPrice(h); state.horses.splice(state.horses.indexOf(h), 1); state.coins += price; sellAsk = null;
+    if (careId === h.id) careId = null; save(); syncHorses(); hud();
+    news('👋 ' + h.name + ' went to a loving new home! 🪙 +' + price, '#ffd84a'); openStable();
+  }
+
   /* ---------- Stable list ---------- */
   function openStable() {
     closeModals(); var box = $('stablelist'); box.innerHTML = '';
@@ -398,13 +413,18 @@ permalink: /games/pony-ranch/
       var bb = document.createElement('button'); bb.type = 'button'; bb.className = 'z3-btn'; bb.textContent = '💞 Breed'; bb.disabled = isFoal(h) || !!expecting(h) || resting(h);
       bb.onclick = function () { if (used() >= state.cap) { news('🐴 The paddock is full! Tap 🏗️ Make bigger first so the baby has room.'); return; } breedPick = h.id; openStable(); }; r.appendChild(bb);
       var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'z3-btn z3-main'; b2.textContent = '🏇 Ride'; b2.disabled = isFoal(h) || (me.riding && me.riding.id === h.id); b2.onclick = function () { var o = horseObjs[h.id]; if (me.riding) dismount(); o.m.position.set(me.pos.x + 2, 0, me.pos.z); mount(h); }; r.appendChild(b2);
+      // sell: tap once, then tap again to be sure
+      var no = whyNoSell(h), sb = document.createElement('button'), nb = null; sb.type = 'button'; sb.className = 'z3-btn'; sb.disabled = !!no;
+      sb.textContent = no ? no : sellAsk === h.id ? '✔ Sure? 🪙 ' + sellPrice(h) : '🪙 Sell';
+      if (sellAsk === h.id) { sb.style.background = '#ffd6ea'; nb = document.createElement('button'); nb.type = 'button'; nb.className = 'z3-btn'; nb.textContent = '✖ Keep'; nb.onclick = function () { sellAsk = null; openStable(); }; }
+      sb.onclick = function () { if (sellAsk === h.id) sell(h); else { sellAsk = h.id; openStable(); } }; r.appendChild(sb); if (nb) r.appendChild(nb);
       box.appendChild(r);
     });
     var rb = $('ribbonlist'); rb.innerHTML = ''; var counts = [0, 0, 0, 0]; state.ribbons.forEach(function (x) { counts[x.r]++; });
     rb.textContent = '🥇 ' + counts[0] + '  🥈 ' + counts[1] + '  🥉 ' + counts[2] + '  🎀 ' + counts[3] + (state.best ? '   ·   ⏱ Best time: ' + state.best + 's' : '') + '   ·   🪙 ' + state.coins;
     $('stable').hidden = false;
   }
-  $('stable-btn').addEventListener('click', function () { breedPick = null; openStable(); }); $('stable-close').addEventListener('click', function () { breedPick = null; closeModals(); });
+  $('stable-btn').addEventListener('click', function () { breedPick = null; sellAsk = null; openStable(); }); $('stable-close').addEventListener('click', function () { breedPick = null; sellAsk = null; closeModals(); });
 
   /* ---------- Interact ---------- */
   var near = null;
