@@ -411,11 +411,17 @@ permalink: /games/pony-ranch/
   function findNear() {
     near = null; var p = me.pos;
     if (me.riding) { if (!show && Math.hypot(p.x - START.x, p.z - START.z) < 5) near = { k: 'show', text: '🏁 Press E to start the jumping show' }; return; }
-    var best = 3.6; state.horses.forEach(function (h) { var o = horseObjs[h.id]; if (!o) return; var d = Math.hypot(p.x - o.m.position.x, p.z - o.m.position.z); if (d < best) { best = d; near = { k: 'horse', id: h.id, text: '🐴 Press E to take care of ' + h.name }; } });
+    var best = 6.5; state.horses.forEach(function (h) { var o = horseObjs[h.id]; if (!o) return; var d = Math.hypot(p.x - o.m.position.x, p.z - o.m.position.z); if (d < best) { best = d; near = { k: 'horse', id: h.id, text: '🐴 Press E to take care of ' + h.name }; } });
     if (Math.hypot(p.x - MARKET.x, p.z - MARKET.z - 2) < 4.5) near = { k: 'market', text: '🐎 Press E to visit the horse market' };
     if (!near && Math.hypot(p.x - START.x, p.z - START.z) < 5) near = { k: 'show', text: '🏁 Ride a horse here to start the jumping show' };
   }
-  function act() { if (!near || anyModal()) return; if (near.k === 'horse') openCare(near.id); else if (near.k === 'market') openMarket(); else if (near.k === 'show') startShow(); }
+  function act() {
+    if (anyModal()) return;
+    if (!near) {
+      var bd = 1e9, bh = null; state.horses.forEach(function (h) { var o = horseObjs[h.id]; if (!o || (me.riding && me.riding.id === h.id)) return; var d = Math.hypot(me.pos.x - o.m.position.x, me.pos.z - o.m.position.z); if (d < bd) { bd = d; bh = h; } });
+      news(me.riding ? '🏇 You\'re riding! Ride to the 🏁 Start gate in the arena and press E, or press R to hop off.' : bh ? '🐴 Walk a little closer to a horse first. ' + bh.name + ' is the closest! (To breed, tap 🐴 My horses.)' : '🐴 Walk up to a horse and press E.');
+      return;
+    } if (near.k === 'horse') openCare(near.id); else if (near.k === 'market') openMarket(); else if (near.k === 'show') startShow(); }
 
   /* ---------- HUD, modals, start ---------- */
   function hud() { $('coins').textContent = state.coins; $('ribbons').textContent = state.ribbons.length; $('ride-btn').hidden = !me.riding; if (me.riding) $('ride-label').textContent = 'Get off ' + me.riding.name; }
@@ -455,7 +461,9 @@ permalink: /games/pony-ranch/
     state.horses.forEach(function (h) {
       var o = horseObjs[h.id]; if (!o || (me.riding && me.riding.id === h.id)) return; var m = o.m;
       if (isFoal(h) === false && h.bornAt && !grownChecked[h.id]) { grownChecked[h.id] = 1; h.bornAt = 0; save(); syncHorses(); news('🎉 ' + h.name + ' grew up into a beautiful ' + h.type + '! Now you can ride them.', '#ffd84a'); return; }
+      var dMe = Math.hypot(m.position.x - me.pos.x, m.position.z - me.pos.z);
       o.t -= dt; if (o.t < 0) { o.t = rand(2, 6); o.moving = Math.random() < 0.6; o.yaw = rand(0, 6.28); }
+      if (dMe < 9 && started && !me.riding) { o.moving = false; o.yaw = Math.atan2(me.pos.x - m.position.x, me.pos.z - m.position.z); }
       var inP = Math.abs(m.position.x - PADDOCK.x) < PADDOCK.w / 2 - 2 && Math.abs(m.position.z - PADDOCK.z) < PADDOCK.d / 2 - 2;
       if (!inP) { o.yaw = Math.atan2(PADDOCK.x - m.position.x, PADDOCK.z - m.position.z); o.moving = true; }
       if (o.moving) { m.position.x += Math.sin(o.yaw) * 2 * dt; m.position.z += Math.cos(o.yaw) * 2 * dt; }
