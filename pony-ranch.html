@@ -92,6 +92,7 @@ permalink: /games/pony-ranch/
 <script>
 (function () {
   'use strict';
+  function addTo(p, o) { p.add(o); return o; }
   var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
   var game = $('g'), W = Z.setup(game, $('cv'), 0xaee0ff, 0xd8f0ff), scene = W.scene, camera = W.camera;
   var fx = [], newsBox = $('news');
@@ -133,7 +134,7 @@ permalink: /games/pony-ranch/
     var s1 = Z.textSprite('🐴 Paddock · ' + state.cap + ' spots', 36); s1.position.set(PADDOCK.x, 3.4, PADDOCK.z - PADDOCK.d / 2); s1.scale.set(8, 1.6, 1); paddockGroup.add(s1);
     // a water trough and hay rack inside
     paddockGroup.add(mk(Z.BOXG, lam(0x8a5a3a), PADDOCK.x + PADDOCK.w / 2 - 3, 0.5, PADDOCK.z + 2, 1.4, 1, 4)); paddockGroup.add(mk(Z.BOXG, lam(0x6ec6ff), PADDOCK.x + PADDOCK.w / 2 - 3, 0.95, PADDOCK.z + 2, 1.1, 0.1, 3.7));
-    paddockGroup.add(mk(Z.CYLG, lam(0xf0d070), PADDOCK.x - PADDOCK.w / 2 + 3, 0.9, PADDOCK.z + 3, 1, 1.8, 1)).rotation.z = Math.PI / 2;
+    addTo(paddockGroup, mk(Z.CYLG, lam(0xf0d070), PADDOCK.x - PADDOCK.w / 2 + 3, 0.9, PADDOCK.z + 3, 1, 1.8, 1)).rotation.z = Math.PI / 2;
   }
   (function build() {
     var g = new THREE.PlaneGeometry(EDGE * 2 + 80, EDGE * 2 + 80, 60, 60); g.rotateX(-Math.PI / 2); var col = [], pos = g.attributes.position;
@@ -198,7 +199,7 @@ permalink: /games/pony-ranch/
     if (k === 0) { var cr = mk(new THREE.ConeGeometry(0.25, 1.1, 10), c, 0, 0, 0); cr.rotation.z = Math.PI; g.add(cr); g.add(mk(Z.CONEG, lam(0x5fae4a), 0, 0.7, 0, 0.18, 0.5, 0.18)); }
     else if (k === 1) { g.add(mk(Z.SPHG, c, 0, 0, 0, 0.42, 0.4, 0.42)); g.add(mk(Z.CYLG, lam(0x6a4a2a), 0, 0.45, 0, 0.04, 0.25, 0.04)); g.add(mk(Z.SPHG, lam(0x5fae4a), 0.15, 0.5, 0, 0.15, 0.05, 0.08)); }
     else if (k === 2) { var hs = mk(new THREE.TorusGeometry(0.45, 0.1, 8, 18, Math.PI * 1.4), c, 0, 0, 0); hs.rotation.z = -Math.PI * 0.2; g.add(hs); }
-    else { for (var i = 0; i < 5; i++) g.add(mk(Z.SPHG, c, Math.cos(i * 1.256) * 0.25, 0, Math.sin(i * 1.256) * 0.25, 0.2, 0.08, 0.2)).rotation.x = 0; g.children.forEach(function (p) { p.position.set(p.position.x, p.position.z, 0); }); g.add(mk(Z.SPHG, lam(0xffd34d), 0, 0, 0.05, 0.14, 0.14, 0.08)); }
+    else { for (var i = 0; i < 5; i++) addTo(g, mk(Z.SPHG, c, Math.cos(i * 1.256) * 0.25, 0, Math.sin(i * 1.256) * 0.25, 0.2, 0.08, 0.2)).rotation.x = 0; g.children.forEach(function (p) { p.position.set(p.position.x, p.position.z, 0); }); g.add(mk(Z.SPHG, lam(0xffd34d), 0, 0, 0.05, 0.14, 0.14, 0.08)); }
     g.scale.setScalar(1.3); return g;
   }
   function spawnTreat() { var p = pick(path), k = Math.floor(rand(0, TREATS.length)), m = treatMesh(k); m.position.set(p.x + rand(-2, 2), 1.6, p.z + rand(-2, 2)); scene.add(m); treats.push({ k: k, m: m }); }
@@ -212,7 +213,7 @@ permalink: /games/pony-ranch/
     var m = Z.makeAnimal({ type: h.type, color: h.color, name: h.name }); m.scale.multiplyScalar(isFoal(h) ? 0.9 : 1.55);
     var box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
     if (h.braid) { var bows = new THREE.Group(); m.add(bows); var cols = h.braid === 'rainbow' ? [0xff6b8a, 0xffd34d, 0x8fd694, 0x5aa8ff, 0xa87aff] : [BOW_COLS[h.braid]]; var s0 = 1;
-      for (var i = 0; i < 4; i++) { var bw = new THREE.Group(), c = lam(cols[i % cols.length]); bw.add(mk(Z.CONEG, c, -0.12, 0, 0, 0.1, 0.2, 0.1)).rotation.z = Math.PI / 2; bw.add(mk(Z.CONEG, c, 0.12, 0, 0, 0.1, 0.2, 0.1)).rotation.z = -Math.PI / 2; bw.add(mk(Z.SPHG, c, 0, 0, 0, 0.06, 0.06, 0.06)); bw.position.set(0, (size.y * (0.68 + i * 0.07)) / m.scale.y, (size.z * (0.06 + i * 0.07)) / m.scale.z); bw.scale.setScalar(1.6 / m.scale.x * s0); bows.add(bw); } }
+      for (var i = 0; i < 4; i++) { var bw = new THREE.Group(), c = lam(cols[i % cols.length]); addTo(bw, mk(Z.CONEG, c, -0.12, 0, 0, 0.1, 0.2, 0.1)).rotation.z = Math.PI / 2; addTo(bw, mk(Z.CONEG, c, 0.12, 0, 0, 0.1, 0.2, 0.1)).rotation.z = -Math.PI / 2; bw.add(mk(Z.SPHG, c, 0, 0, 0, 0.06, 0.06, 0.06)); bw.position.set(0, (size.y * (0.68 + i * 0.07)) / m.scale.y, (size.z * (0.06 + i * 0.07)) / m.scale.z); bw.scale.setScalar(1.6 / m.scale.x * s0); bows.add(bw); } }
     var tag = Z.textSprite((isFoal(h) ? '🍼 ' : '') + h.name, 30); tag.position.y = Z.tagHeight(m) / m.scale.y + 0.3; tag.scale.set(4.5 / m.scale.x, 0.9 / m.scale.y, 1); m.add(tag);
     m.userData.seatY = size.y * 0.6; m.userData.seatZ = -size.z * 0.05;
     return m;

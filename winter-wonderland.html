@@ -1,0 +1,277 @@
+---
+layout: default
+title: Winter Wonderland
+permalink: /games/winter-wonderland/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#dff0ff;--z3-accent2:#8ec8ff;--z3-main:#5aa8ff">
+  <h1 class="z3-title">Winter Wonderland</h1>
+  <p class="z3-sub">Skate, sled, build snowmen and toss snowballs at targets!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Winter Wonderland 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">⛸️ <span id="sparks">0</span></span>
+      <span class="z3-chip">🎯 <span id="rings">0</span></span>
+      <span class="z3-chip">🛷 Best: <span id="best">—</span></span>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Walk: <b>W A S D</b> · Fast: <b>Shift</b> · Use: <b>E</b> · Toss a snowball: <b>Space</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="toss-touch" class="z3-tb">❄️</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">❄️ Winter Wonderland</h2>
+        <p class="z3-small">Ice-skate on the frozen pond, sled down the big hill, build snowmen, toss snowballs at the target rings, and warm up in the cozy cabin!</p>
+        <label class="z3-label" for="wname">Your name</label>
+        <input id="wname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <p class="z3-label">Hat and scarf color</p><div class="z3-row" id="scarves"></div>
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">❄️ Let's play in the snow!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="snowman" hidden>
+      <div class="z3-card">
+        <h2>⛄ Build a snowman</h2>
+        <canvas id="prev" width="260" height="220" style="width:100%;max-width:260px;background:linear-gradient(#dff0ff,#fff);border-radius:16px"></canvas>
+        <div id="smopts"></div>
+        <input id="smname" class="z3-input" maxlength="12" placeholder="Snowman name (optional)" autocomplete="off">
+        <div class="z3-row"><button class="z3-btn z3-main" id="sm-build" type="button">⛄ Build it!</button><button class="z3-btn" id="sm-clear" type="button">🧹 Melt the newest</button><button class="z3-btn" id="sm-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xcfe6f8, 0xe8f2fa), scene = W.scene, camera = W.camera;
+  W.hemi.color.setHex(0xffffff); W.hemi.groundColor.setHex(0xc8d8e8); W.hemi.intensity = 0.75;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'winterWonderland.v1';
+  var state = Z.load(KEY, function () { return { name: '', scarf: 0xe0403a, snowmen: [], bestSled: null, rings: 0, sparkles: 0, cocoa: 0 }; });
+  function save() { return Z.store(KEY, state); }
+
+  /* ---------- Snowy land ---------- */
+  var POND = { x: -30, z: 10, r: 16 }, HILL = { x: 30, z: -10 }, RANGE = { x: 0, z: -40 }, CABIN = { x: 10, z: 30 }, FIELD = { x: -10, z: -12 };
+  // the sled hill: a long slope going down toward +z
+  function hillY(x, z) { var dx = x - HILL.x, dz = z - HILL.z; if (Math.abs(dx) > 12 || dz < -40 || dz > 30) return 0; var t = (dz + 40) / 70, edge = Math.max(0, 1 - Math.pow(Math.abs(dx) / 12, 4)); return Math.max(0, 18 * (1 - t)) * edge; }
+  function groundY(x, z) { return hillY(x, z); }
+  (function build() {
+    var g = new THREE.PlaneGeometry(400, 400, 120, 120); g.rotateX(-Math.PI / 2); var pos = g.attributes.position, col = [];
+    for (var i = 0; i < pos.count; i++) { var x = pos.getX(i), z = pos.getZ(i); pos.setY(i, hillY(x, z) + Math.sin(x * 0.3) * Math.cos(z * 0.25) * 0.15); var c = new THREE.Color(0xf6faff); c.offsetHSL(0, 0, rand(-0.025, 0)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    // frozen pond with a sparkly edge
+    scene.add(mk(Z.CYLG, new THREE.MeshPhongMaterial({ color: 0xbfe6ff, shininess: 120, specular: 0xffffff }), POND.x, 0.12, POND.z, POND.r, 0.1, POND.r));
+    for (i = 0; i < 40; i++) { var a = i / 40 * 6.28; scene.add(mk(Z.SPHG, lam(0xffffff), POND.x + Math.cos(a) * POND.r, 0.25, POND.z + Math.sin(a) * POND.r, rand(0.8, 1.4), 0.5, rand(0.8, 1.4))); }
+    sign('⛸️ Skating pond', POND.x, 4, POND.z - POND.r - 2);
+    // sled hill flags and a start hut
+    sign('🛷 Sled hill', HILL.x, 23, HILL.z - 40); for (i = 0; i < 10; i++) { var fz = HILL.z - 36 + i * 7; [-1, 1].forEach(function (s) { var fy = hillY(HILL.x + s * 10, fz); scene.add(mk(Z.CYLG, lam(0x8a5a3a), HILL.x + s * 10, fy + 1, fz, 0.06, 2, 0.06)); scene.add(mk(Z.BOXG, lam(i % 2 ? 0xe0403a : 0x5a7ad8), HILL.x + s * 10 + 0.4, fy + 1.8, fz, 0.8, 0.5, 0.04)); }); }
+    // snowball target range
+    sign('🎯 Snowball toss', RANGE.x, 9, RANGE.z - 34);
+    // cozy cabin
+    var cb = new THREE.Group(); cb.position.set(CABIN.x, 0, CABIN.z); scene.add(cb);
+    for (i = 0; i < 9; i++) addTo(cb, mk(Z.CYLG, lam(i % 2 ? 0x8a5a3a : 0x9a6a42), 0, 0.4 + i * 0.6, 0, 0.3, 10, 0.3)).rotation.z = Math.PI / 2;
+    for (i = 0; i < 9; i++) [-1, 1].forEach(function (s) { addTo(cb, mk(Z.CYLG, lam(i % 2 ? 0x8a5a3a : 0x9a6a42), s * 4.9, 0.4 + i * 0.6, 0, 0.3, 7, 0.3)).rotation.x = Math.PI / 2; });
+    cb.add(mk(Z.BOXG, lam(0x9a6a42), 0, 2.8, 0, 9.6, 5.4, 6.6));
+    var r1 = mk(Z.BOXG, lam(0xffffff), -2.6, 6.6, 0, 6, 0.5, 8); r1.rotation.z = 0.6; cb.add(r1); var r2 = mk(Z.BOXG, lam(0xffffff), 2.6, 6.6, 0, 6, 0.5, 8); r2.rotation.z = -0.6; cb.add(r2);
+    cb.add(mk(Z.BOXG, lam(0x8a8a94), 3, 8, -1.5, 1.2, 3, 1.2)); smokeSpot = new THREE.Vector3(CABIN.x + 3, 9.6, CABIN.z - 1.5);
+    cb.add(mk(Z.BOXG, lam(0x6a3a2a), 0, 1.5, -3.32, 1.6, 3, 0.1)); [-3, 3].forEach(function (x) { cb.add(mk(Z.BOXG, lam(0xffd27a, { emissive: 0xffa83a }), x, 3, -3.32, 1.5, 1.3, 0.1)); });
+    cb.rotation.y = Math.PI; sign('☕ Cozy cabin', CABIN.x, 11, CABIN.z);
+    // snowman field sign
+    sign('⛄ Snowman field', FIELD.x, 4, FIELD.z - 6);
+    // snowy pines and mountains
+    for (i = 0; i < 180; i++) { var tx = rand(-180, 180), tz = rand(-180, 180); if (Math.hypot(tx, tz) < 60 || Math.abs(tx - HILL.x) < 16 && tz > HILL.z - 44 && tz < HILL.z + 34) continue; pine(tx, tz, rand(0.9, 1.8)); }
+    for (i = 0; i < 16; i++) { var ma = i / 16 * Math.PI * 2, mx = Math.cos(ma) * 230, mz = Math.sin(ma) * 230, mh = rand(50, 90); scene.add(mk(new THREE.ConeGeometry(rand(40, 60), mh, 6), lam(pick([0x9ab0c8, 0xa8bcd4])), mx, mh / 2 - 5, mz)); scene.add(mk(new THREE.ConeGeometry(18, mh * 0.35, 6), lam(0xffffff), mx, mh * 0.85 - 5, mz)); }
+    // falling snow
+    var sg = new THREE.BufferGeometry(), pts = []; for (i = 0; i < 1500; i++) pts.push(rand(-80, 80), rand(0, 50), rand(-80, 80)); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35 })); scene.add(snow);
+  })();
+  var snow, smokeSpot;
+  function sign(text, x, y, z) { var s = Z.textSprite(text, 36); s.position.set(x, y, z); s.scale.set(8, 1.6, 1); scene.add(s); }
+  function pine(x, z, s) { var y = groundY(x, z); scene.add(mk(Z.CYLG, lam(0x5a3a2a), x, y + 1 * s, z, 0.3 * s, 2 * s, 0.3 * s)); for (var k = 0; k < 3; k++) { scene.add(mk(new THREE.ConeGeometry((2.4 - k * 0.6) * s, 3 * s, 8), lam(0x2f6a48), x, y + (2.8 + k * 1.7) * s, z)); scene.add(mk(new THREE.ConeGeometry((1.3 - k * 0.3) * s, 1.1 * s, 8), lam(0xffffff), x, y + (3.9 + k * 1.7) * s, z)); } }
+
+  /* ---------- Snowmen ---------- */
+  var snowmanObjs = [];
+  function snowman(o) {
+    var g = new THREE.Group(), white = new THREE.MeshPhongMaterial({ color: 0xf2f6ff, shininess: 30, specular: 0x334455 }), y = 0;
+    var sh = new THREE.Mesh(Z.SHADOW_G, Z.SHADOW_M); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.05; sh.scale.set(o.sizes[0] * 2.4, o.sizes[0] * 2.4, 1); g.add(sh);
+    o.sizes.forEach(function (r, i) { y += r * (i ? 0.85 : 1); g.add(mk(Z.SPHG, white, 0, y, 0, r, r, r)); if (i === 1 && o.buttons) for (var b = 0; b < 3; b++) g.add(mk(Z.SPHG, lam(0x2a2a30), 0, y + 0.4 - b * 0.4 * r, r * 0.97, 0.08 * r, 0.08 * r, 0.06 * r)); y += r * 0.85; });
+    var hr = o.sizes[2], hy = y - hr * 0.85;
+    [-1, 1].forEach(function (s) { g.add(mk(Z.SPHG, lam(0x2a2a30), s * hr * 0.35, hy + hr * 0.2, hr * 0.9, hr * 0.1, hr * 0.12, hr * 0.06)); });
+    if (o.nose) { var n = mk(Z.CONEG, lam(0xff8a2a), 0, hy, hr * 1.05, hr * 0.12, hr * 0.7, hr * 0.12); n.rotation.x = Math.PI / 2; g.add(n); }
+    for (var m = 0; m < 5; m++) g.add(mk(Z.SPHG, lam(0x2a2a30), (m - 2) * hr * 0.16, hy - hr * 0.35 - Math.abs(m - 2) * -0.04 * hr, hr * 0.92, hr * 0.05, hr * 0.05, hr * 0.04));
+    if (o.hat === 'top') { g.add(mk(Z.CYLG, lam(0x2a2a30), 0, hy + hr * 0.85, 0, hr * 0.85, hr * 0.08, hr * 0.85)); g.add(mk(Z.CYLG, lam(0x2a2a30), 0, hy + hr * 1.35, 0, hr * 0.55, hr, hr * 0.55)); g.add(mk(Z.CYLG, lam(o.scarf), 0, hy + hr * 1, 0, hr * 0.56, hr * 0.15, hr * 0.56)); }
+    if (o.hat === 'beanie') { g.add(mk(new THREE.SphereGeometry(1, 16, 8, 0, 6.29, 0, Math.PI / 2), lam(o.scarf), 0, hy + hr * 0.5, 0, hr * 0.95, hr * 0.8, hr * 0.95)); g.add(mk(Z.SPHG, lam(0xffffff), 0, hy + hr * 1.35, 0, hr * 0.22, hr * 0.22, hr * 0.22)); }
+    if (o.hat === 'bucket') { var bk = mk(new THREE.CylinderGeometry(hr * 0.6, hr * 0.75, hr * 0.8, 14), lam(0x6ec6ff), 0, hy + hr * 1.1, 0); g.add(bk); }
+    if (o.scarfOn) { var sr = o.sizes[1], sy = o.sizes[0] * 2 * 0.85 + sr * 2 * 0.85 - sr * 0.1; addTo(g, mk(new THREE.TorusGeometry(hr * 0.75, hr * 0.17, 8, 20), lam(o.scarf), 0, sy, 0)).rotation.x = Math.PI / 2; g.add(mk(Z.BOXG, lam(o.scarf), hr * 0.4, sy - hr * 0.5, hr * 0.65, hr * 0.3, hr * 0.9, hr * 0.12)); }
+    if (o.arms) { var ay = o.sizes[0] * 1.7 + o.sizes[1] * 0.85; [-1, 1].forEach(function (s) { var arm = mk(Z.CYLG, lam(0x6a4a2a), s * o.sizes[1] * 1.5, ay + 0.3, 0, 0.06, o.sizes[1] * 1.6, 0.06); arm.rotation.z = s * -1.1; g.add(arm); }); }
+    return g;
+  }
+  function syncSnowmen() { snowmanObjs.forEach(function (o) { scene.remove(o); }); snowmanObjs = state.snowmen.map(function (s) { var m = snowman(s); m.position.set(s.x, 0, s.z); m.rotation.y = s.r; scene.add(m); var tg = Z.textSprite('⛄ ' + s.name, 30); tg.position.y = s.sizes.reduce(function (a, b) { return a + b * 1.7; }, 0) + 1.2; tg.scale.set(4, 0.8, 1); m.add(tg); return m; }); }
+  var smDraft = null;
+  function openSnowman() {
+    closeModals(); if (!smDraft) smDraft = { sizes: [1.4, 1.0, 0.7], hat: 'top', nose: true, buttons: true, scarfOn: true, arms: true, scarf: state.scarf, name: '' };
+    var o = smDraft, box = $('smopts'); box.innerHTML = '';
+    function row(label, opts, get, set) { var p = document.createElement('p'); p.className = 'z3-label'; p.textContent = label; box.appendChild(p); var r = document.createElement('div'); r.className = 'z3-row'; box.appendChild(r); opts.forEach(function (op) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (get() === op[0] ? ' z3-main' : ''); b.textContent = op[1]; if (op[2]) { b.style.background = op[2]; } b.onclick = function () { set(op[0]); openSnowman(); }; r.appendChild(b); }); }
+    row('⛄ Size', [['small', 'Little'], ['mid', 'Medium'], ['big', 'Giant']], function () { return o.sizes[0] < 1.2 ? 'small' : o.sizes[0] < 1.6 ? 'mid' : 'big'; }, function (v) { o.sizes = { small: [1, 0.75, 0.55], mid: [1.4, 1.0, 0.7], big: [2, 1.5, 1.05] }[v]; });
+    row('🎩 Hat', [['top', '🎩 Top hat'], ['beanie', '🧶 Beanie'], ['bucket', '🪣 Bucket'], ['none', '✖ None']], function () { return o.hat; }, function (v) { o.hat = v; });
+    row('🧣 Scarf and beanie color', [[0xe0403a, 'Red', '#e0403a'], [0x5a7ad8, 'Blue', '#5a7ad8'], [0x6ac06a, 'Green', '#6ac06a'], [0xff8fc8, 'Pink', '#ff8fc8'], [0xb79bff, 'Purple', '#b79bff'], [0xffc83a, 'Yellow', '#ffc83a']], function () { return o.scarf; }, function (v) { o.scarf = v; });
+    row('✨ Extras', [['nose', (o.nose ? '✅' : '⬜') + ' 🥕 Carrot nose'], ['buttons', (o.buttons ? '✅' : '⬜') + ' ⚫ Buttons'], ['scarfOn', (o.scarfOn ? '✅' : '⬜') + ' 🧣 Scarf'], ['arms', (o.arms ? '✅' : '⬜') + ' 🌿 Stick arms']], function () { return ''; }, function (v) { o[v] = !o[v]; });
+    previewInit(); if (prev.obj) prev.sc.remove(prev.obj); prev.obj = snowman(o); prev.sc.add(prev.obj); var h = o.sizes[0] * 2 + o.sizes[1] * 1.7 + o.sizes[2] * 2.5; prev.cam.position.set(0, h * 0.6, h * 1.5); prev.cam.lookAt(0, h * 0.45, 0);
+    $('snowman').hidden = false;
+  }
+  var prev = null;
+  function previewInit() { if (prev) return; var c = $('prev'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setSize(260, 220, false); var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xc8d8e8, 0.9)); var dl = new THREE.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 5, 4); sc.add(dl); prev = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(36, 260 / 220, 0.1, 100), obj: null }; }
+  $('sm-build').addEventListener('click', function () {
+    if (state.snowmen.length >= 10) { news('⛄ The field is full of snowmen! Knock one over with 🧹 first.'); return; }
+    var nm = Z.niceName($('smname').value) || pick(['Frosty', 'Snowy', 'Flurry', 'Chilly', 'Blizzard', 'Sparkle', 'Puff', 'Twinkle']); if (Z.niceName($('smname').value) === null) { news('Let\'s pick a different name! 😊'); return; }
+    var f = { x: me.pos.x + Math.sin(me.yaw) * 4, z: me.pos.z + Math.cos(me.yaw) * 4 }, o = JSON.parse(JSON.stringify(smDraft)); o.x = +f.x.toFixed(1); o.z = +f.z.toFixed(1); o.r = me.yaw + Math.PI; o.name = nm;
+    state.snowmen.push(o); save(); syncSnowmen(); closeModals(); $('smname').value = ''; Z.confetti(scene, new THREE.Vector3(f.x, 3, f.z), fx); news('⛄ Say hello to ' + nm + ' the snowman!', '#8ec8ff'); smDraft = null;
+  });
+  $('sm-close').addEventListener('click', closeModals);
+  $('sm-clear').addEventListener('click', function () { state.snowmen.pop(); save(); syncSnowmen(); news('🧹 The newest snowman melted away into a puddle. Bye!'); });
+
+  /* ---------- Sledding ---------- */
+  var sled = null, sledObj = null, gifts = [];
+  function makeSled() { var g = new THREE.Group(); g.add(mk(Z.BOXG, lam(0xe0403a), 0, 0.5, 0, 1.4, 0.15, 2.6)); [-0.6, 0.6].forEach(function (x) { g.add(mk(Z.BOXG, lam(0xc8c8d0), x, 0.25, 0, 0.08, 0.08, 2.8)); addTo(g, mk(new THREE.TorusGeometry(0.3, 0.05, 6, 10, Math.PI / 2), lam(0xc8c8d0), x, 0.5, 1.4)).rotation.y = Math.PI / 2; }); return g; }
+  function startSled() {
+    sled = { z: HILL.z - 38, x: HILL.x, vx: 0, sp: 6, t: 0, got: 0 }; me.pos.set(sled.x, 0, sled.z); me.yaw = 0;
+    if (!sledObj) { sledObj = makeSled(); scene.add(sledObj); }
+    gifts.forEach(function (gf) { scene.remove(gf); }); gifts = [];
+    for (var i = 0; i < 10; i++) { var gz = HILL.z - 30 + i * 6, gx = HILL.x + rand(-7, 7), gf = new THREE.Group(); gf.add(mk(Z.BOXG, lam(pick([0xe0403a, 0x5a7ad8, 0x6ac06a, 0xb79bff])), 0, 0, 0, 1, 1, 1)); gf.add(mk(Z.BOXG, lam(0xffd84a), 0, 0, 0, 1.02, 1.02, 0.2)); gf.add(mk(Z.BOXG, lam(0xffd84a), 0, 0, 0, 0.2, 1.02, 1.02)); gf.position.set(gx, hillY(gx, gz) + 1, gz); scene.add(gf); gifts.push(gf); }
+    news('🛷 Wheee! Steer with A and D (or the arrows) and grab the 🎁 presents!');
+  }
+  function updateSled(dt, t) {
+    var s = sled; s.t += dt; s.sp = Math.min(17, s.sp + dt * 5); s.vx = Z.lerp(s.vx, ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * 9, dt * 4);
+    s.x = Z.clamp(s.x + s.vx * dt, HILL.x - 9.5, HILL.x + 9.5); s.z += s.sp * dt;
+    var y = hillY(s.x, s.z), ny = hillY(s.x, s.z + 1); me.pos.set(s.x, y, s.z); me.yaw = -s.vx * 0.04;
+    sledObj.position.set(s.x, y, s.z); sledObj.rotation.set(Math.atan(y - ny) * 0.9, me.yaw, -s.vx * 0.02); me.obj.position.set(s.x, y + 0.4, s.z - 0.3); me.obj.rotation.copy(sledObj.rotation); Z.animatePerson(me.obj, t, false, true);
+    for (var i = gifts.length - 1; i >= 0; i--) if (gifts[i].position.distanceTo(new THREE.Vector3(s.x, y + 1, s.z)) < 2) { sparkle(gifts[i].position); scene.remove(gifts[i]); gifts.splice(i, 1); s.got++; }
+    if (Math.random() < dt * 20) snowPuff(new THREE.Vector3(s.x, y + 0.2, s.z - 1));
+    if (s.z > HILL.z + 38) {
+      var tm = s.t.toFixed(1); news('🎉 You made it to the bottom in ' + tm + ' seconds and grabbed ' + s.got + ' of 10 presents! 🎁', '#ffd84a');
+      if (!state.bestSled || s.got > state.bestSled.got || (s.got === state.bestSled.got && s.t < state.bestSled.t)) { state.bestSled = { got: s.got, t: +tm }; save(); news('🏆 New best sled run!', '#ffd84a'); }
+      sled = null; me.pos.set(HILL.x + 14, 0, HILL.z + 40); me.yaw = Math.PI; sledObj.visible = false; hud(); setTimeout(function () { if (!sled && sledObj) sledObj.visible = true; }, 10);
+    }
+  }
+  function snowPuff(p) { var d = mk(Z.SPHG, lam(0xffffff, { transparent: true, opacity: 0.8 }), p.x + rand(-0.4, 0.4), p.y, p.z, 0.3, 0.3, 0.3); scene.add(d); fx.push({ o: d, t: 0, life: 0.6, up: function (e, dt) { e.o.scale.multiplyScalar(1 + dt * 3); e.o.material.opacity = 0.8 * (1 - e.t / e.life); e.o.position.y += dt; } }); }
+  function sparkle(p) { for (var i = 0; i < 10; i++) (function () { var d = mk(Z.SPHG, new THREE.MeshBasicMaterial({ color: pick([0xfff27a, 0x9ad8ff, 0xffffff]), transparent: true }), p.x, p.y, p.z, 0.2, 0.2, 0.2), v = new THREE.Vector3(rand(-1, 1), rand(0, 1.5), rand(-1, 1)).multiplyScalar(5); scene.add(d); fx.push({ o: d, t: 0, life: 0.7, up: function (e, dt) { e.o.position.addScaledVector(v, dt); e.o.material.opacity = 1 - e.t / e.life; } }); })(); }
+
+  /* ---------- Snowball toss at targets (only at targets!) ---------- */
+  var targets = [], balls = [], tossing = false;
+  (function buildTargets() { [[-8, 14, 0xe0403a], [0, 20, 0x5a7ad8], [8, 14, 0x6ac06a], [-4, 28, 0xffc83a], [5, 30, 0xb79bff]].forEach(function (d) { var g = new THREE.Group(); g.position.set(RANGE.x + d[0], 0, RANGE.z - d[1]); scene.add(g); g.add(mk(Z.CYLG, lam(0x8a5a3a), 0, 1.5, 0, 0.12, 3, 0.12)); var ring = mk(new THREE.TorusGeometry(1.2, 0.2, 8, 24), lam(d[2]), 0, 3.6, 0); g.add(ring); var bell = mk(new THREE.SphereGeometry(0.35, 12, 8, 0, 6.29, 0, Math.PI / 1.6), lam(0xffd84a, { emissive: 0x4a3a00 }), 0, 4.95, 0); g.add(bell); targets.push({ g: g, ring: ring, bell: bell, wob: 0 }); }); })();
+  function toss() {
+    var dir = new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw)), b = mk(Z.SPHG, lam(0xffffff), me.pos.x + dir.x, 2.4, me.pos.z + dir.z, 0.28, 0.28, 0.28); scene.add(b);
+    balls.push({ m: b, v: dir.multiplyScalar(27).add(new THREE.Vector3(0, 8, 0)), t: 0 });
+  }
+  function updateBalls(dt) {
+    for (var i = balls.length - 1; i >= 0; i--) { var b = balls[i]; b.v.y -= 18 * dt; b.m.position.addScaledVector(b.v, dt); b.t += dt; var hit = false;
+      targets.forEach(function (tg) { var c = tg.ring.getWorldPosition(new THREE.Vector3()); if (b.m.position.distanceTo(c) < 1.9) { hit = true; tg.wob = 1.2; state.rings++; save(); hud(); sparkle(c); ding(); news(pick(['🔔 Ding! Great throw!', '🎯 Right through the ring!', '⭐ Bullseye!'])); } });
+      if (hit || b.m.position.y < groundY(b.m.position.x, b.m.position.z) || b.t > 4) { if (!hit) snowPuff(b.m.position); scene.remove(b.m); balls.splice(i, 1); } }
+    targets.forEach(function (tg, k) { if (tg.wob > 0) { tg.wob -= dt; tg.ring.rotation.y = Math.sin(tg.wob * 20) * 0.4; tg.bell.rotation.z = Math.sin(tg.wob * 25) * 0.4; } });
+  }
+  var actx = null; function ding() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); [880, 1320].forEach(function (f, i) { var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.05, actx.currentTime + i * 0.08); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + i * 0.08 + 0.5); o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + i * 0.08); o.stop(actx.currentTime + i * 0.08 + 0.5); }); } catch (e) {} }
+
+  /* ---------- Skating sparkles on the pond ---------- */
+  var sparkles = [];
+  function spawnSparkle() { var a = rand(0, 6.28), r = rand(0, POND.r - 2), s = mk(new THREE.OctahedronGeometry(0.4, 0), lam(0x9ad8ff, { emissive: 0x3a7aaa }), POND.x + Math.cos(a) * r, 1, POND.z + Math.sin(a) * r); scene.add(s); sparkles.push(s); }
+  for (var sp0 = 0; sp0 < 8; sp0++) spawnSparkle();
+  function onIce(x, z) { return Math.hypot(x - POND.x, z - POND.z) < POND.r - 0.5; }
+
+  /* ---------- Friendly snow animals ---------- */
+  var critters = [];
+  ['penguin', 'penguin', 'penguin', 'bunny', 'bunny', 'fox', 'polarbear', 'owl'].forEach(function (t) { var L = Z.randomLook(t), col = t === 'bunny' || t === 'fox' ? (Z.looksOf(t).indexOf('White') > -1 ? 'White' : (Z.looksOf(t).indexOf('Arctic') > -1 ? 'Arctic' : L.color)) : L.color, m = Z.makeAnimal({ type: t, color: col, breed: L.breed }); m.scale.multiplyScalar(t === 'polarbear' ? 1.4 : 1.6); var x = rand(-50, 50), z = rand(-20, 60); m.position.set(x, groundY(x, z), z); scene.add(m); critters.push({ m: m, yaw: rand(0, 6), t: 0, tgt: null }); });
+
+  /* ---------- You ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 0, 14), yaw: Math.PI, vx: 0, vz: 0 };
+  function buildMe() { if (me.obj) scene.remove(me.obj); me.obj = Z.makePerson({ shirt: 0x6ec6ff, pants: 0x3a4a7a, hair: 0x6b4a2f, long: true, coat: true }); var hat = new THREE.Group(); hat.add(mk(new THREE.SphereGeometry(0.45, 14, 8, 0, 6.29, 0, Math.PI / 2), lam(state.scarf))); hat.add(mk(Z.SPHG, lam(0xffffff), 0, 0.5, 0, 0.14, 0.14, 0.14)); hat.position.y = 0.1; me.obj.userData.head.add(hat); addTo(me.obj.userData.body, mk(new THREE.TorusGeometry(0.4, 0.12, 8, 16), lam(state.scarf), 0, 2.05, 0)).rotation.x = Math.PI / 2; scene.add(me.obj); }
+  var near = null;
+  function findNear() {
+    near = null; var p = me.pos;
+    if (Math.hypot(p.x - HILL.x, p.z - (HILL.z - 40)) < 6 || Math.hypot(p.x - (HILL.x + 14), p.z - (HILL.z + 40)) < 6) near = { k: 'sled', text: '🛷 Press E to go sledding!' };
+    else if (Math.hypot(p.x - CABIN.x, p.z - (CABIN.z - 4)) < 5) near = { k: 'cabin', text: '☕ Press E to warm up with hot cocoa' };
+    else if (Math.hypot(p.x - FIELD.x, p.z - FIELD.z) < 10) near = { k: 'snowman', text: '⛄ Press E to build a snowman' };
+    else if (Math.hypot(p.x - RANGE.x, p.z - RANGE.z) < 8) near = { k: 'toss', text: tossing ? '❄️ Press Space to toss! (E to stop)' : '🎯 Press E to toss snowballs at the rings' };
+  }
+  function act() {
+    if (anyModal() || sled) return; if (!near) return;
+    if (near.k === 'sled') startSled();
+    else if (near.k === 'cabin') { state.cocoa++; save(); news(pick(['☕ Mmm, hot cocoa with marshmallows! So warm and cozy.', '🔥 You warm your hands by the fire. Toasty!', '🍪 Cocoa and a gingerbread cookie. Yum!']), '#ffb86a'); for (var i = 0; i < 6; i++) snowPuff(new THREE.Vector3(me.pos.x + rand(-0.3, 0.3), 3 + i * 0.3, me.pos.z)); }
+    else if (near.k === 'snowman') openSnowman();
+    else if (near.k === 'toss') { tossing = !tossing; if (tossing) { me.pos.set(RANGE.x, 0, RANGE.z + 4); me.yaw = Math.PI; news('❄️ Turn with A and D, and press Space to toss a snowball at the rings!'); } }
+  }
+
+  /* ---------- HUD, keys, start ---------- */
+  function hud() { $('rings').textContent = state.rings; $('sparks').textContent = state.sparkles; $('best').textContent = state.bestSled ? state.bestSled.got + '🎁 ' + state.bestSled.t + 's' : '—'; }
+  var MODALS = ['start', 'snowman'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) {
+    if (!started) return false; if (e.key === 'Escape') { closeModals(); tossing = false; return true; } if (anyModal()) return false;
+    if (e.code === 'KeyE') { act(); return true; } if (e.code === 'Space' && tossing) { toss(); return true; }
+  });
+  $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act); $('toss-touch').addEventListener('click', function () { if (tossing) toss(); });
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  (function startCard() {
+    [[0xe0403a, 'Red'], [0x5a7ad8, 'Blue'], [0x6ac06a, 'Green'], [0xff8fc8, 'Pink'], [0xb79bff, 'Purple'], [0xffc83a, 'Yellow']].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (state.scarf === c[0] ? ' z3-main' : ''); b.textContent = c[1]; b.onclick = function () { state.scarf = c[0]; $('scarves').querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); }; $('scarves').appendChild(b); });
+    if (state.name) { $('start-title').textContent = '❄️ Welcome back, ' + state.name + '!'; $('wname').value = state.name; }
+  })();
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('wname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; save(); buildMe(); syncSnowmen(); $('start').hidden = true; started = true; hud();
+    news('❄️ Hi ' + nm + '! Skate on the ⛸️ pond, sled down the 🛷 hill, build a ⛄ snowman, and toss snowballs at the 🎯 rings!');
+    setTimeout(function () { news('☕ Get chilly? Warm up with cocoa at the cozy cabin!'); }, 5000);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && sled) { updateSled(dt, t); Z.follow(camera, camSt, me.pos, 0, 9, 5, dt, 1); }
+    else if (started) {
+      if (!anyModal()) {
+        var ice = onIce(me.pos.x, me.pos.z), f = tossing ? 0 : (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 10 : 6; me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * (tossing ? 1.4 : 2.6);
+        var tvx = Math.sin(me.yaw) * f * sp * (ice ? 1.4 : 1), tvz = Math.cos(me.yaw) * f * sp * (ice ? 1.4 : 1), k = ice ? dt * 0.8 : 1; me.vx = Z.lerp(me.vx, tvx, Math.min(1, k * (ice ? 1 : 1))); me.vz = Z.lerp(me.vz, tvz, Math.min(1, k));
+        me.pos.x = Z.clamp(me.pos.x + me.vx * dt, -170, 170); me.pos.z = Z.clamp(me.pos.z + me.vz * dt, -170, 170); me.pos.y = groundY(me.pos.x, me.pos.z) + (ice ? 0.17 : 0);
+        me.obj.position.copy(me.pos); me.obj.rotation.set(0, me.yaw, ice ? -Math.sin(t * 3) * 0.08 * Math.min(1, Math.hypot(me.vx, me.vz) / 6) : 0); Z.animatePerson(me.obj, t, Math.hypot(me.vx, me.vz) > 0.5 && !ice || (ice && f && Math.sin(t * 4) > 0), false);
+        if (ice) for (var i = sparkles.length - 1; i >= 0; i--) if (sparkles[i].position.distanceTo(new THREE.Vector3(me.pos.x, 1, me.pos.z)) < 1.6) { sparkle(sparkles[i].position); scene.remove(sparkles[i]); sparkles.splice(i, 1); state.sparkles++; hud(); if (state.sparkles % 10 === 0) { save(); news('⛸️ ' + state.sparkles + ' ice sparkles! You\'re a skating star!', '#8ec8ff'); } setTimeout(spawnSparkle, 2500); }
+      }
+      findNear(); var pr = $('prompt'); if (near && !anyModal()) { pr.hidden = false; pr.textContent = near.text; } else pr.hidden = true;
+      Z.follow(camera, camSt, me.pos, me.yaw, tossing ? 7 : 10, tossing ? 4 : 5, dt, tossing ? 3 : 1.5);
+    } else { camera.position.set(Math.sin(t * 0.1) * 50, 22, Math.cos(t * 0.1) * 50); camera.lookAt(0, 3, 0); }
+    updateBalls(dt);
+    var ps = snow.geometry.attributes.position; for (var j = 0; j < ps.count; j++) { var y = ps.getY(j) - dt * 3; if (y < 0) y = 50; ps.setY(j, y); ps.setX(j, ps.getX(j) + Math.sin(t + j) * dt * 0.3); } ps.needsUpdate = true; snow.position.set(me.pos.x, 0, me.pos.z);
+    if (Math.random() < dt * 3) { var sm = mk(Z.SPHG, lam(0xdddddd, { transparent: true, opacity: 0.6 }), smokeSpot.x, smokeSpot.y, smokeSpot.z, 0.5, 0.5, 0.5); scene.add(sm); fx.push({ o: sm, t: 0, life: 3, up: function (e, dt) { e.o.position.y += dt * 1.5; e.o.position.x += dt * 0.5; e.o.scale.multiplyScalar(1 + dt * 0.6); e.o.material.opacity = 0.6 * (1 - e.t / e.life); } }); }
+    sparkles.forEach(function (s, i) { s.rotation.y += dt * 2; s.position.y = 1 + Math.sin(t * 3 + i) * 0.2; });
+    critters.forEach(function (c) { c.t -= dt; if (c.t < 0) { c.t = rand(3, 8); c.tgt = Math.random() < 0.6 ? { x: c.m.position.x + rand(-12, 12), z: c.m.position.z + rand(-12, 12) } : null; } var mv = false; if (c.tgt) { var dx = c.tgt.x - c.m.position.x, dz = c.tgt.z - c.m.position.z, d = Math.hypot(dx, dz); if (d > 0.4) { var a = Math.atan2(dx, dz); c.m.position.x += Math.sin(a) * 2 * dt; c.m.position.z += Math.cos(a) * 2 * dt; c.yaw = Z.turnTo(c.yaw, a, dt * 5); mv = true; } } c.m.position.y = groundY(c.m.position.x, c.m.position.z); c.m.rotation.y = c.yaw; Z.animatePet(c.m, t, mv ? 1 : 0, null); });
+    if (prev && !$('snowman').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.6; prev.r.render(prev.sc, prev.cam); }
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, HILL: HILL, POND: POND, RANGE: RANGE, FIELD: FIELD, CABIN: CABIN, sled: function () { return sled; }, toss: toss, sparkles: sparkles };
+})();
+
+</script>
+{% endraw %}

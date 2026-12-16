@@ -65,6 +65,7 @@ permalink: /games/night-forest/
 <script>
 (function () {
   'use strict';
+  function addTo(p, o) { p.add(o); return o; }
   var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
   var game = $('g'), W = Z.setup(game, $('cv'), 0x141a3a, 0x1c2450), scene = W.scene, camera = W.camera;
   scene.fog.near = 25; scene.fog.far = 130; W.hemi.color.setHex(0x8aa0ff); W.hemi.groundColor.setHex(0x1a2a30); W.hemi.intensity = 0.42; W.sun.color.setHex(0xbfd0ff); W.sun.intensity = 0.35; W.sun.position.set(-60, 120, -40);
@@ -119,8 +120,8 @@ permalink: /games/night-forest/
   function buildDen(d, i) {
     var a = i / DENS.length * Math.PI * 2 + 0.3, r = rand(55, 95), x = Math.cos(a) * r, z = Math.sin(a) * r, y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
     if (d.type === 'bear') { var cave = mk(new THREE.SphereGeometry(1, 16, 10, 0, 6.29, 0, Math.PI / 2), lam(0x5a5a66), 0, 0, 0, 5, 4, 5); g.add(cave); g.add(mk(new THREE.CircleGeometry(1.8, 16, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 0, 0.02, 4.85)); }
-    else if (d.type === 'owl' || d.type === 'squirrel') { g.add(mk(Z.CYLG, lam(0x4a3428), 0, 3, 0, 1.2, 6, 1.2)); g.add(mk(Z.SPHG, lam(0x24563e), 0, 7, 0, 3.4, 2.6, 3.4)); g.add(mk(Z.CYLG, new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 0, 3.6, 1.15, 0.5, 0.1, 0.7)).rotation.x = Math.PI / 2; }
-    else if (d.type === 'raccoon') { var lg = mk(Z.CYLG, lam(0x5a4030), 0, 0.8, 0, 0.9, 5, 0.9); lg.rotation.z = Math.PI / 2; g.add(lg); g.add(mk(Z.CYLG, new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 2.52, 0.8, 0, 0.7, 0.05, 0.7)).rotation.z = Math.PI / 2; }
+    else if (d.type === 'owl' || d.type === 'squirrel') { g.add(mk(Z.CYLG, lam(0x4a3428), 0, 3, 0, 1.2, 6, 1.2)); g.add(mk(Z.SPHG, lam(0x24563e), 0, 7, 0, 3.4, 2.6, 3.4)); addTo(g, mk(Z.CYLG, new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 0, 3.6, 1.15, 0.5, 0.1, 0.7)).rotation.x = Math.PI / 2; }
+    else if (d.type === 'raccoon') { var lg = mk(Z.CYLG, lam(0x5a4030), 0, 0.8, 0, 0.9, 5, 0.9); lg.rotation.z = Math.PI / 2; g.add(lg); addTo(g, mk(Z.CYLG, new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 2.52, 0.8, 0, 0.7, 0.05, 0.7)).rotation.z = Math.PI / 2; }
     else if (d.type === 'deer') { for (var k = 0; k < 14; k++) { var aa = k / 14 * 6.28; g.add(mk(Z.CONEG, lam(0x4a7a4a), Math.cos(aa) * 3, 0.6, Math.sin(aa) * 3, 0.3, 1.2, 0.3)); } g.add(mk(Z.CYLG, lam(0x6a9a5a), 0, 0.05, 0, 3, 0.1, 3)); }
     else { g.add(mk(new THREE.SphereGeometry(1, 14, 8, 0, 6.29, 0, Math.PI / 2), lam(0x6a5038), 0, 0, 0, 2.2, 1.2, 2.2)); g.add(mk(new THREE.CircleGeometry(d.type === 'mouse' ? 0.4 : 0.8, 14, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x0a0a14 }), 0, 0.02, 2.15)); }
     // lantern on a post
@@ -235,7 +236,7 @@ permalink: /games/night-forest/
     else { var best = null, bd = 1e9; babies.forEach(function (b) { if (b.home) return; var d = Math.hypot(b.m.position.x - me.pos.x, b.m.position.z - me.pos.z); if (d < bd) { bd = d; best = b; } }); if (best) { arrow.target = { x: best.m.position.x, z: best.m.position.z }; news('🧭 A little one is lost over there! Follow the glowing arrow.'); } }
     arrow.t = 8; this.blur();
   });
-  var arrow = new THREE.Group(); arrow.add(mk(Z.CONEG, lam(0xfff27a, { emissive: 0xaa9a30 }), 0, 0, 0.6, 0.35, 1, 0.35)).rotation.x = Math.PI / 2; arrow.visible = false; scene.add(arrow); arrow.t = 0;
+  var arrow = new THREE.Group(); addTo(arrow, mk(Z.CONEG, lam(0xfff27a, { emissive: 0xaa9a30 }), 0, 0, 0.6, 0.35, 1, 0.35)).rotation.x = Math.PI / 2; arrow.visible = false; scene.add(arrow); arrow.t = 0;
   Z.fullscreen($('fs-btn'), game); $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
   var started = false, choice = null;
   (function startCard() {

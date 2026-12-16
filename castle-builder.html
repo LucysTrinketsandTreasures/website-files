@@ -1,0 +1,286 @@
+---
+layout: default
+title: Castle Builder
+permalink: /games/castle-builder/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#c8d6ff;--z3-accent2:#8aa0ff;--z3-main:#6a7aff">
+  <h1 class="z3-title">Castle Builder</h1>
+  <p class="z3-sub">Build a castle and invite knights, royals, pets and a dragon to live there!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Castle Builder 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">🧱 <span id="count">0</span> pieces</span>
+      <button class="z3-hbtn" id="res-btn" type="button">👥 <span class="z3-hide-sm">Residents</span></button>
+      <button class="z3-hbtn" id="color-btn" type="button">🎨 <span class="z3-hide-sm">Colors</span></button>
+      <button class="z3-hbtn" id="clear-btn" type="button">🧹 Start over</button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Walk: <b>W A S D</b> · Build: <b>E</b> · Remove: <b>Q</b> · Pick a piece: <b>1–0</b> · Turn gates: <b>R</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" id="place-touch" class="z3-tb">🔨</button>
+        <button type="button" id="remove-touch" class="z3-tb">↩️</button>
+      </div>
+    </div>
+    <div class="z3-toolbar" id="tools"></div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🏰 Castle Builder</h2>
+        <p class="z3-small">Build your very own castle with walls, towers, gates, moats and bridges. The bigger it gets, the more friends move in!</p>
+        <label class="z3-label" for="bname">Your name</label>
+        <input id="bname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🔨 Start building!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="res" hidden>
+      <div class="z3-card">
+        <h2>👥 Castle residents</h2>
+        <p class="z3-small" id="res-sub"></p>
+        <div id="reslist"></div>
+        <div class="z3-row"><button class="z3-btn" id="res-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="colors" hidden>
+      <div class="z3-card">
+        <h2>🎨 Castle colors</h2>
+        <p class="z3-label">Stone</p><div class="z3-row" id="stones"></div>
+        <p class="z3-label">Roofs and flags</p><div class="z3-row" id="roofs"></div>
+        <div class="z3-row"><button class="z3-btn z3-main" id="colors-close" type="button">✔ Done</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+.z3-toolbar{position:absolute;left:50%;transform:translateX(-50%);bottom:40px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:94%;z-index:3}
+.z3-toolbar .z3-btn{padding:4px 8px;min-width:58px;line-height:1.1}
+@media (hover: none), (max-width: 700px){.z3-toolbar{bottom:auto;top:52px;max-width:100%}.z3-toolbar small{display:none!important}}
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xaee0ff, 0xd8f0ff), scene = W.scene, camera = W.camera;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'castleBuilder.v1', N = 22, CS = 3, MAXH = 4;
+  var state = Z.load(KEY, function () { return { name: '', grid: {}, residents: [], stone: 0xc8c0b8, roof: 0x5a7ad8 }; });
+  function save() { return Z.store(KEY, state); }
+
+  /* ---------- Land ---------- */
+  var EDGE = N * CS / 2;
+  (function land() {
+    var g = new THREE.PlaneGeometry(400, 400, 40, 40); g.rotateX(-Math.PI / 2); var col = [], pos = g.attributes.position;
+    for (var i = 0; i < pos.count; i++) { var c = new THREE.Color(0x96d46e); c.offsetHSL(rand(-0.01, 0.01), 0, rand(-0.03, 0.03)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    // a faint build grid
+    var gl = new THREE.GridHelper(N * CS, N, 0x7ab85a, 0x86c466); gl.position.y = 0.02; gl.material.transparent = true; gl.material.opacity = 0.35; scene.add(gl);
+    for (i = 0; i < 70; i++) { var a = rand(0, 6.28), r = rand(EDGE + 10, 150), x = Math.cos(a) * r, z = Math.sin(a) * r; scene.add(mk(Z.CYLG, lam(0x7a5232), x, 1.6, z, 0.35, 3.2, 0.35)); scene.add(mk(Z.SPHG, lam(pick([0x6cc45a, 0x5fae4a, 0x8fd06a])), x, 4.4, z, 2.6, 2.4, 2.6)); }
+    for (i = 0; i < 10; i++) { var ma = i / 10 * Math.PI * 2; scene.add(mk(new THREE.ConeGeometry(rand(30, 50), rand(40, 70), 6), lam(pick([0x8ab0c8, 0x9ac0d4])), Math.cos(ma) * 230, 15, Math.sin(ma) * 230)); }
+    for (i = 0; i < 200; i++) { var fx2 = rand(-120, 120), fz = rand(-120, 120); if (Math.abs(fx2) < EDGE + 2 && Math.abs(fz) < EDGE + 2) continue; scene.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff])), fx2, 0.25, fz, 0.22, 0.14, 0.22)); }
+  })();
+
+  /* ---------- Castle pieces ---------- */
+  var PIECES = [
+    { k: 'wall', name: 'Wall', emoji: '🧱', solid: true, stack: true },
+    { k: 'window', name: 'Window wall', emoji: '🪟', solid: true, stack: true },
+    { k: 'tower', name: 'Tower', emoji: '🏰', solid: true, stack: true },
+    { k: 'gate', name: 'Gate', emoji: '🚪', solid: false, stack: true },
+    { k: 'moat', name: 'Moat', emoji: '🌊', ground: true },
+    { k: 'bridge', name: 'Bridge', emoji: '🌉', ground: true },
+    { k: 'path', name: 'Path', emoji: '🟫', ground: true },
+    { k: 'garden', name: 'Garden', emoji: '🌷', ground: true },
+    { k: 'flag', name: 'Flag', emoji: '🚩', top: true },
+    { k: 'lamp', name: 'Lantern', emoji: '🏮', top: true }
+  ];
+  var P = {}; PIECES.forEach(function (p) { P[p.k] = p; });
+  var tool = 'wall', cells = {};
+  function key(i, j) { return i + ',' + j; }
+  function cellPos(i, j) { return { x: (i - N / 2 + 0.5) * CS, z: (j - N / 2 + 0.5) * CS }; }
+  function stackOf(i, j) { return state.grid[key(i, j)] || (state.grid[key(i, j)] = { g: null, s: [], t: null, r: 0 }); }
+  function buildCell(i, j) {
+    var k = key(i, j), c = state.grid[k]; if (cells[k]) { scene.remove(cells[k]); delete cells[k]; } if (!c || (!c.g && !c.s.length && !c.t)) { delete state.grid[k]; return; }
+    var grp = new THREE.Group(), p = cellPos(i, j); grp.position.set(p.x, 0, p.z); grp.rotation.y = (c.r || 0) * Math.PI / 2; scene.add(grp); cells[k] = grp;
+    var stone = lam(state.stone), dark = lam(Z.shade(state.stone, -0.18)), roof = lam(state.roof);
+    if (c.g === 'moat') { grp.add(mk(Z.BOXG, lam(0x4aa8e8, { transparent: true, opacity: 0.9 }), 0, 0.05, 0, CS, 0.1, CS)); grp.add(mk(Z.BOXG, lam(0x9a8a6a), 0, 0.02, 0, CS + 0.02, 0.04, CS + 0.02)); }
+    if (c.g === 'bridge') { grp.add(mk(Z.BOXG, lam(0x4aa8e8), 0, 0.03, 0, CS, 0.06, CS)); for (var b = 0; b < 5; b++) grp.add(mk(Z.BOXG, lam(b % 2 ? 0x9a6a3a : 0xaa7a4a), -1.2 + b * 0.6, 0.35, 0, 0.55, 0.15, CS)); [-1, 1].forEach(function (s) { grp.add(mk(Z.BOXG, lam(0x7a4a2a), s * 1.45, 0.8, 0, 0.12, 0.12, CS)); grp.add(mk(Z.BOXG, lam(0x7a4a2a), s * 1.45, 0.55, -1.3, 0.15, 0.5, 0.15)); grp.add(mk(Z.BOXG, lam(0x7a4a2a), s * 1.45, 0.55, 1.3, 0.15, 0.5, 0.15)); }); }
+    if (c.g === 'path') grp.add(mk(Z.BOXG, lam(0xd8c49a), 0, 0.04, 0, CS, 0.04, CS));
+    if (c.g === 'garden') { grp.add(mk(Z.BOXG, lam(0x8a5a3a), 0, 0.15, 0, CS * 0.9, 0.3, CS * 0.9)); for (var f = 0; f < 7; f++) { var fx3 = rand(-1.1, 1.1), fz3 = rand(-1.1, 1.1); grp.add(mk(Z.CYLG, lam(0x4f9a3c), fx3, 0.6, fz3, 0.05, 0.6, 0.05)); grp.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff, 0xff8a5a])), fx3, 0.95, fz3, 0.22, 0.18, 0.22)); } grp.add(mk(Z.SPHG, lam(0x5fae4a), 1, 0.6, -1, 0.6, 0.5, 0.6)); }
+    var y = 0, h = 2.6;
+    c.s.forEach(function (t, n) {
+      var last = n === c.s.length - 1;
+      if (t === 'wall' || t === 'window') {
+        grp.add(mk(Z.BOXG, stone, 0, y + h / 2, 0, CS, h, CS));
+        for (var bk = 0; bk < 3; bk++) grp.add(mk(Z.BOXG, dark, 0, y + 0.6 + bk * 0.75, 0, CS + 0.02, 0.06, CS + 0.02));   // brick lines
+        if (t === 'window') [-1, 1].forEach(function (s) { grp.add(mk(Z.BOXG, lam(0x3a3050), 0, y + 1.4, s * (CS / 2 + 0.01), 0.8, 1.2, 0.04)); addTo(grp, mk(Z.CYLG, lam(0x3a3050), 0, y + 2.0, s * (CS / 2 + 0.01), 0.4, 0.04, 0.4)).rotation.x = Math.PI / 2; });
+        if (last) for (var m = 0; m < 4; m++) [-1, 1].forEach(function (s) { grp.add(mk(Z.BOXG, stone, -1.1 + m * 0.73, y + h + 0.35, s * 1.15, 0.5, 0.7, 0.5)); grp.add(mk(Z.BOXG, stone, s * 1.15, y + h + 0.35, -1.1 + m * 0.73, 0.5, 0.7, 0.5)); });
+      } else if (t === 'tower') {
+        grp.add(mk(new THREE.CylinderGeometry(1.45, 1.55, h, 16), stone, 0, y + h / 2, 0));
+        grp.add(mk(Z.BOXG, lam(0x3a3050), 0, y + 1.5, 1.5, 0.45, 0.8, 0.1));
+        if (last) { grp.add(mk(new THREE.CylinderGeometry(1.7, 1.5, 0.5, 16), stone, 0, y + h + 0.25, 0)); grp.add(mk(new THREE.ConeGeometry(1.9, 2.6, 16), roof, 0, y + h + 1.8, 0)); }
+      } else if (t === 'gate') {
+        [-1, 1].forEach(function (s) { grp.add(mk(Z.BOXG, stone, s * 1.15, y + h / 2, 0, 0.7, h, CS)); });
+        grp.add(mk(Z.BOXG, stone, 0, y + h - 0.35, 0, CS, 0.7, CS)); addTo(grp, mk(new THREE.CylinderGeometry(0.8, 0.8, CS, 16, 1, false, 0, Math.PI), stone, 0, y + h - 0.7, 0)).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+        if (last) for (var m2 = 0; m2 < 3; m2++) grp.add(mk(Z.BOXG, stone, -1.0 + m2 * 1.0, y + h + 0.35, 0, 0.55, 0.7, CS));
+      }
+      y += h;
+    });
+    var topY = y + (c.s.length && c.s[c.s.length - 1] !== 'tower' ? 0.7 : c.s.length ? 3.1 : 0);
+    if (c.t === 'flag') { grp.add(mk(Z.CYLG, lam(0x6a4a2a), 0, topY + 1.5, 0, 0.07, 3, 0.07)); var fl = mk(Z.BOXG, roof, 0.55, topY + 2.6, 0, 1.1, 0.7, 0.05); grp.add(fl); fl.userData.wave = true; flags.push(fl); }
+    if (c.t === 'lamp') { grp.add(mk(Z.CYLG, lam(0x3a3030), 0, topY + 0.6, 0, 0.08, 1.2, 0.08)); grp.add(mk(Z.BOXG, lam(0xffd27a, { emissive: 0xffa83a }), 0, topY + 1.4, 0, 0.45, 0.55, 0.45)); grp.add(mk(Z.CONEG, lam(0x3a3030), 0, topY + 1.85, 0, 0.35, 0.35, 0.35)); }
+  }
+  var flags = [];
+  function rebuildAll() { flags = []; Object.keys(cells).forEach(function (k) { scene.remove(cells[k]); }); cells = {}; Object.keys(state.grid).forEach(function (k) { var a = k.split(','); buildCell(+a[0], +a[1]); }); }
+  function pieceCount() { var n = 0; Object.keys(state.grid).forEach(function (k) { var c = state.grid[k]; n += c.s.length + (c.g ? 1 : 0) + (c.t ? 1 : 0); }); return n; }
+
+  /* ---------- Building ---------- */
+  var cursor = { i: 0, j: 0, ok: false }, curMesh = mk(Z.BOXG, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.35, depthWrite: false }), 0, 0, 0, CS, 0.2, CS); scene.add(curMesh);
+  var curEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CS, 0.2, CS)), new THREE.LineBasicMaterial({ color: 0xff8fb8 })); scene.add(curEdge);
+  function updateCursor() {
+    var fx = me.pos.x + Math.sin(me.yaw) * 4, fz = me.pos.z + Math.cos(me.yaw) * 4, i = Math.floor(fx / CS + N / 2), j = Math.floor(fz / CS + N / 2);
+    cursor.i = i; cursor.j = j; cursor.ok = i >= 0 && j >= 0 && i < N && j < N;
+    var p = cellPos(i, j), c = state.grid[key(i, j)], h = c ? c.s.length * 2.6 : 0; curMesh.visible = curEdge.visible = cursor.ok && started && !anyModal();
+    curMesh.position.set(p.x, h + 0.1, p.z); curEdge.position.copy(curMesh.position); curMesh.scale.y = 1;
+  }
+  function place() {
+    if (!cursor.ok || anyModal()) return; var i = cursor.i, j = cursor.j, c = stackOf(i, j), pc = P[tool];
+    var pi = Math.floor(me.pos.x / CS + N / 2), pj = Math.floor(me.pos.z / CS + N / 2);
+    if (pi === i && pj === j && (pc.solid || tool === 'moat')) { news('🙈 You\'re standing there! Step back a little.'); return; }
+    if (pc.ground) { if (c.s.length) { news('That spot already has a building on it.'); return; } c.g = tool; if (tool === 'moat' || tool === 'bridge' || tool === 'path' || tool === 'garden') c.t = c.t && tool === 'moat' ? null : c.t; }
+    else if (pc.top) { if (c.g === 'moat') { news('🌊 Can\'t put that in the water!'); return; } c.t = tool; }
+    else { if (c.g === 'moat') { news('🌊 Put a 🌉 bridge on the moat, or build somewhere else.'); return; } if (c.s.length >= MAXH) { news('🏰 That\'s as tall as it can go!'); return; } if (c.s.length && c.s[c.s.length - 1] === 'tower' && tool !== 'tower') { news('🏰 Only more tower can go on top of a tower.'); return; } c.s.push(tool); if (c.g === 'garden') c.g = null; }
+    c.r = tool === 'gate' || tool === 'bridge' ? rot : c.r; buildCell(i, j); save(); hud(); pop(i, j); unlocks();
+  }
+  function removeTop() {
+    if (!cursor.ok || anyModal()) return; var c = state.grid[key(cursor.i, cursor.j)]; if (!c) return;
+    if (c.t) c.t = null; else if (c.s.length) c.s.pop(); else c.g = null;
+    buildCell(cursor.i, cursor.j); save(); hud();
+  }
+  var rot = 0;
+  function pop(i, j) { var p = cellPos(i, j); for (var k = 0; k < 6; k++) (function () { var d = mk(Z.SPHG, lam(0xe8e0d0, { transparent: true, opacity: 0.8 }), p.x + rand(-1.4, 1.4), 0.4, p.z + rand(-1.4, 1.4), 0.4, 0.4, 0.4); scene.add(d); fx.push({ o: d, t: 0, life: 0.7, up: function (e, dt) { e.o.scale.multiplyScalar(1 + dt * 2); e.o.material.opacity = 0.8 * (1 - e.t / e.life); e.o.position.y += dt * 2; } }); })(); }
+  function blocked(x, z) {
+    if (Math.abs(x) > 150 || Math.abs(z) > 150) return true;
+    var i = Math.floor(x / CS + N / 2), j = Math.floor(z / CS + N / 2); var c = state.grid[key(i, j)]; if (!c) return false;
+    if (c.g === 'moat') return true;
+    if (c.s.length && c.s[0] !== 'gate') return true;
+    if (c.s[0] === 'gate') { var p = cellPos(i, j), lx = x - p.x, lz = z - p.z, along = (c.r || 0) % 2 ? lz : lx; return Math.abs(along) > 0.7; }
+    return false;
+  }
+
+  /* ---------- You ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 0, EDGE + 8), yaw: Math.PI };
+  function buildMe() { if (me.obj) scene.remove(me.obj); me.obj = Z.makePerson({ shirt: 0xff8fb8, pants: 0x4a5a8a, hair: 0x6b4a2f, long: true, hat: 0xffd84a }); scene.add(me.obj); }
+
+  /* ---------- Residents ---------- */
+  var RES = [
+    { k: 'knight', name: 'Knight', emoji: '🛡️', need: 8 }, { k: 'princess', name: 'Princess', emoji: '👸', need: 15 }, { k: 'prince', name: 'Prince', emoji: '🤴', need: 15 },
+    { k: 'cat', name: 'Royal cat', emoji: '🐱', need: 20 }, { k: 'dog', name: 'Royal dog', emoji: '🐶', need: 20 }, { k: 'unicorn', name: 'Unicorn', emoji: '🦄', need: 35 },
+    { k: 'dragon', name: 'Friendly dragon', emoji: '🐉', need: 50 }, { k: 'owl', name: 'Wise owl', emoji: '🦉', need: 30 }
+  ];
+  var resObjs = [];
+  function crown(head, s) { var cr = new THREE.Group(), gm = lam(0xffd84a, { emissive: 0x4a3a00 }); cr.add(mk(Z.CYLG, gm, 0, 0, 0, 0.3 * s, 0.15 * s, 0.3 * s)); for (var i = 0; i < 5; i++) { var a = i / 5 * 6.28; cr.add(mk(Z.CONEG, gm, Math.cos(a) * 0.27 * s, 0.15 * s, Math.sin(a) * 0.27 * s, 0.07 * s, 0.2 * s, 0.07 * s)); } head.add(cr); return cr; }
+  function resMesh(r) {
+    var m;
+    if (r.k === 'knight') { m = Z.makePerson({ shirt: 0x9aa4b4, pants: 0x6a7484, hair: 0x6b4a2f, hat: 0xa8b0bc }); m.userData.body.add(mk(Z.BOXG, lam(state.roof), 0, 1.6, 0.48, 0.5, 0.6, 0.06)); m.person = true; }
+    else if (r.k === 'princess' || r.k === 'prince') { m = Z.makePerson({ shirt: r.k === 'princess' ? 0xff8fd0 : 0x6a7aff, pants: r.k === 'princess' ? 0xff8fd0 : 0x3a4a7a, hair: pick([0xe8c36a, 0x6b4a2f, 0x2f2622]), long: r.k === 'princess' }); crown(m.userData.head, 1); m.person = true; }
+    else { var L = Z.randomLook(r.k), a = { type: r.k, color: L.color, breed: L.breed, name: r.name }; m = Z.makeAnimal(a); if (r.k === 'dragon') m.scale.multiplyScalar(0.8); if ((r.k === 'cat' || r.k === 'dog') && m.userData.head) { m.updateMatrixWorld(true); var hb = new THREE.Box3().setFromObject(m.userData.head), tp = m.userData.head.worldToLocal(new THREE.Vector3((hb.min.x + hb.max.x) / 2, hb.max.y, (hb.min.z + hb.max.z) / 2)); var cr = crown(m.userData.head, 0.5 / m.userData.head.getWorldScale(new THREE.Vector3()).x); cr.position.copy(tp); } }
+    var tag = Z.textSprite(r.emoji + ' ' + r.nm, 30); tag.position.y = (m.person ? 3.3 : Z.tagHeight(m) / m.scale.y + 0.4); tag.scale.set(4.5 / m.scale.x, 0.9 / m.scale.y, 1); m.add(tag);
+    return m;
+  }
+  function spawnRes(r) { var m = resMesh(r), sp = freeSpot(); m.position.set(sp.x, 0, sp.z); scene.add(m); resObjs.push({ r: r, m: m, yaw: rand(0, 6), t: 0, target: null }); }
+  function freeSpot() { var ks = Object.keys(state.grid), tries = 0; while (tries++ < 60) { var i = Math.floor(rand(0, N)), j = Math.floor(rand(0, N)); if (ks.length) { var a = pick(ks).split(','); i = Math.max(0, Math.min(N - 1, +a[0] + Math.round(rand(-3, 3)))); j = Math.max(0, Math.min(N - 1, +a[1] + Math.round(rand(-3, 3)))); } var p = cellPos(i, j); if (!blocked(p.x, p.z)) return p; } return { x: me.pos.x + 3, z: me.pos.z }; }
+  function unlocks() { var n = pieceCount(); RES.forEach(function (r) { if (n >= r.need && !state['seen_' + r.k]) { state['seen_' + r.k] = 1; save(); news('✨ Your castle is growing! A ' + r.name.toLowerCase() + ' ' + r.emoji + ' wants to move in. Tap 👥 Residents to invite them!', '#ffd84a'); } }); }
+  function openRes() {
+    closeModals(); var box = $('reslist'), n = pieceCount(); box.innerHTML = ''; $('res-sub').textContent = 'Your castle has ' + n + ' pieces. Bigger castles welcome more friends! (' + state.residents.length + ' of 12 rooms used)';
+    RES.forEach(function (r) {
+      var have = state.residents.filter(function (x) { return x.k === r.k; }).length, row = document.createElement('div'); row.className = 'z3-item'; row.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>';
+      row.querySelector('.z3-av').textContent = n >= r.need ? r.emoji : '🔒'; row.querySelector('b').textContent = r.name; row.querySelector('small').textContent = n >= r.need ? (have ? have + ' living here' : 'Ready to move in!') : 'Needs ' + r.need + ' castle pieces';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn z3-main'; b.textContent = '💌 Invite'; b.disabled = n < r.need || state.residents.length >= 12;
+      b.onclick = function () { var nm = pick(r.k === 'knight' ? ['Sir Brave', 'Sir Kind', 'Dame Bright', 'Sir Sunny', 'Dame Star'] : r.k === 'princess' ? ['Rose', 'Luna', 'Ivy', 'Pearl', 'Willow'] : r.k === 'prince' ? ['Leo', 'Finn', 'Oliver', 'Theo', 'Max'] : Z.NAMES); var x = { k: r.k, nm: nm }; state.residents.push(x); save(); spawnRes({ k: r.k, name: r.name, emoji: r.emoji, nm: nm }); news('🎉 ' + nm + ' the ' + r.name.toLowerCase() + ' moved into your castle!', '#ffd84a'); Z.confetti(scene, me.pos.clone().add(new THREE.Vector3(0, 3, 0)), fx); openRes(); };
+      row.appendChild(b); box.appendChild(row);
+    });
+    $('res').hidden = false;
+  }
+  $('res-btn').addEventListener('click', openRes); $('res-close').addEventListener('click', closeModals);
+
+  /* ---------- Colors ---------- */
+  $('color-btn').addEventListener('click', function () {
+    closeModals(); var b1 = $('stones'), b2 = $('roofs'); b1.innerHTML = ''; b2.innerHTML = '';
+    [[0xc8c0b8, 'Gray stone'], [0xe8dcc0, 'Sandstone'], [0xffd6e6, 'Pink'], [0xd6e6ff, 'Ice blue'], [0xf6f2ea, 'White'], [0xb8a0e0, 'Purple']].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (state.stone === c[0] ? ' z3-main' : ''); b.textContent = c[1]; b.onclick = function () { state.stone = c[0]; save(); rebuildAll(); $('color-btn').click(); }; b1.appendChild(b); });
+    [[0x5a7ad8, 'Blue'], [0xe0503a, 'Red'], [0xff8fc8, 'Pink'], [0x6ac06a, 'Green'], [0xffc83a, 'Gold'], [0x9a6aff, 'Purple']].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (state.roof === c[0] ? ' z3-main' : ''); b.textContent = c[1]; b.onclick = function () { state.roof = c[0]; save(); rebuildAll(); $('color-btn').click(); }; b2.appendChild(b); });
+    $('colors').hidden = false;
+  });
+  $('colors-close').addEventListener('click', closeModals);
+  $('clear-btn').addEventListener('click', function () { if (this.dataset.sure) { state.grid = {}; save(); rebuildAll(); hud(); this.dataset.sure = ''; this.textContent = '🧹 Start over'; news('🧹 All clear! Time to build a brand new castle.'); } else { this.dataset.sure = '1'; this.textContent = '✔ Sure? Tap again'; var b = this; setTimeout(function () { b.dataset.sure = ''; b.textContent = '🧹 Start over'; }, 3000); } this.blur(); });
+
+  /* ---------- Toolbar ---------- */
+  (function toolbar() {
+    var bar = $('tools'); PIECES.forEach(function (p, n) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (p.k === tool ? ' z3-main' : ''); b.innerHTML = '<span style="font-size:1.25em">' + p.emoji + '</span><small style="display:block;font-size:.7em">' + (n + 1 < 10 ? (n + 1) + ' ' : '') + p.name + '</small>'; b.onclick = function () { setTool(p.k); b.blur(); }; b.dataset.k = p.k; bar.appendChild(b); });
+  })();
+  function setTool(k) { tool = k; document.querySelectorAll('#tools button').forEach(function (b) { b.classList.toggle('z3-main', b.dataset.k === k); }); }
+
+  /* ---------- HUD, modals, start ---------- */
+  function hud() { $('count').textContent = pieceCount(); }
+  var MODALS = ['start', 'res', 'colors'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) {
+    if (!started || anyModal()) { if (e.key === 'Escape' && started) { closeModals(); return true; } return false; }
+    if (e.code === 'KeyE' || e.code === 'Enter') { place(); return true; }
+    if (e.code === 'KeyQ' || e.code === 'Backspace' || e.code === 'Delete') { removeTop(); return true; }
+    if (e.code === 'KeyR') { rot = (rot + 1) % 4; news('🔄 Gates and bridges now face the other way.'); return true; }
+    var d = /^Digit(\d)$/.exec(e.code); if (d) { var n = +d[1], p = PIECES[n === 0 ? 9 : n - 1]; if (p) { setTool(p.k); return true; } }
+  });
+  $('place-touch').addEventListener('click', place); $('remove-touch').addEventListener('click', removeTop);
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  if (state.name) { $('start-title').textContent = '🏰 Welcome back, ' + state.name + '!'; $('bname').value = state.name; }
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('bname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; save(); buildMe(); $('start').hidden = true; started = true; hud();
+    state.residents.forEach(function (x) { var r = RES.filter(function (q) { return q.k === x.k; })[0]; if (r) spawnRes({ k: r.k, name: r.name, emoji: r.emoji, nm: x.nm }); });
+    news('🏰 Hi ' + nm + '! Pick a piece at the bottom, walk to the yellow square, and press E to build. Q takes the top piece off.');
+    setTimeout(function () { news('👥 Build a bigger castle and knights, princesses, royal pets and even a dragon will want to move in!'); }, 5000);
+  });
+  rebuildAll();
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) {
+      var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 10 : 6; me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.6;
+      var nx = me.pos.x + Math.sin(me.yaw) * f * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * f * sp * dt;
+      if (!blocked(nx, me.pos.z)) me.pos.x = nx; if (!blocked(me.pos.x, nz)) me.pos.z = nz;
+      me.obj.position.copy(me.pos); me.obj.rotation.y = me.yaw; Z.animatePerson(me.obj, t, !!f, false);
+    }
+    if (started) { updateCursor(); Z.follow(camera, camSt, me.pos, me.yaw, 12, 8, dt, 1.5); }
+    else { camera.position.set(Math.sin(t * 0.1) * 45, 25, Math.cos(t * 0.1) * 45); camera.lookAt(0, 2, 0); }
+    flags.forEach(function (fl, i) { fl.rotation.y = Math.sin(t * 3 + i) * 0.25; });
+    resObjs.forEach(function (o) {
+      o.t -= dt; if (o.t < 0 || !o.target) { o.t = rand(3, 7); o.target = Math.random() < 0.7 ? freeSpot() : null; }
+      var m = o.m, moving = false;
+      if (o.target) { var dx = o.target.x - m.position.x, dz = o.target.z - m.position.z, d = Math.hypot(dx, dz); if (d > 0.4) { var a = Math.atan2(dx, dz), nx2 = m.position.x + Math.sin(a) * 2.2 * dt, nz2 = m.position.z + Math.cos(a) * 2.2 * dt; if (!blocked(nx2, nz2)) { m.position.x = nx2; m.position.z = nz2; moving = true; o.yaw = Z.turnTo(o.yaw, a, dt * 5); } else o.target = null; } }
+      m.rotation.y = o.yaw; if (m.person) Z.animatePerson(m, t, moving, false); else Z.animatePet(m, t, moving ? 1 : 0, null);
+    });
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, place: place, setTool: setTool, cursor: cursor, camera: camera, rebuildAll: rebuildAll, pieceCount: pieceCount };
+})();
+
+</script>
+{% endraw %}

@@ -1,0 +1,279 @@
+---
+layout: default
+title: Dream House Designer
+permalink: /games/dream-house/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#e6dcff;--z3-accent2:#b79bff;--z3-main:#9a7aff">
+  <h1 class="z3-title">Dream House Designer</h1>
+  <p class="z3-sub">Paint, decorate and fill every room of your dream house!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Dream House Designer 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip" id="where">📍 Outside</span>
+      <span class="z3-chip">🪑 <span id="count">0</span> things</span>
+      <button class="z3-hbtn" id="design-btn" type="button">🎨 Design</button>
+      <button class="z3-hbtn" id="pets-btn" type="button">🐾 <span class="z3-hide-sm">Pets</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Walk: <b>W A S D</b> · Design: <b>E</b> · Turn: <b>R</b> · Move: <b>M</b> · Put away: <b>Q</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" id="act-touch" class="z3-tb">🎨</button>
+        <button type="button" id="turn-touch" class="z3-tb">🔄</button>
+        <button type="button" id="move-touch" class="z3-tb">🚚</button>
+        <button type="button" id="del-touch" class="z3-tb">📦</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🏡 Dream House Designer</h2>
+        <p class="z3-small">Decorate every room of your dream house: paint the walls, pick the floors, add furniture, and bring home pets!</p>
+        <label class="z3-label" for="hname">Your name</label>
+        <input id="hname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🏡 Go inside!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="design" hidden>
+      <div class="z3-card">
+        <h2 id="design-title"></h2>
+        <div id="wallwrap"><p class="z3-label">🎨 Wall color</p><div class="z3-row" id="walls"></div></div>
+        <p class="z3-label">🟫 Floor</p><div class="z3-row" id="floors"></div>
+        <p class="z3-label">🖌️ Color for new things</p><div class="z3-row" id="itemcolors"></div>
+        <p class="z3-label">🪑 Add something (it goes right in front of you)</p><div class="z3-row" id="items"></div>
+        <div class="z3-row"><button class="z3-btn z3-main" id="design-close" type="button">✔ Done</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="pets" hidden>
+      <div class="z3-card">
+        <h2>🐾 House pets</h2>
+        <div id="petlist"></div>
+        <p class="z3-label">Bring home a pet (up to 4)</p>
+        <input id="petname" class="z3-input" maxlength="12" placeholder="Pet name (optional)" autocomplete="off">
+        <div class="z3-row" id="addpets"></div>
+        <div class="z3-row"><button class="z3-btn" id="pets-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xbfe6ff, 0xe0f2ff), scene = W.scene, camera = W.camera;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'dreamHouse.v1';
+  var ROOMS = [
+    { k: 'bed', name: 'Bedroom', emoji: '🛏️', x1: -18, x2: -6, z1: -12, z2: 0, wall: 0xffd6e6, floor: 'wood' },
+    { k: 'bath', name: 'Bathroom', emoji: '🛁', x1: -6, x2: 6, z1: -12, z2: 0, wall: 0xd6f0ff, floor: 'tile' },
+    { k: 'kitchen', name: 'Kitchen', emoji: '🍳', x1: 6, x2: 18, z1: -12, z2: 0, wall: 0xfff4c8, floor: 'tile' },
+    { k: 'play', name: 'Playroom', emoji: '🧸', x1: -18, x2: -6, z1: 0, z2: 12, wall: 0xe6dcff, floor: 'carpet' },
+    { k: 'living', name: 'Living room', emoji: '🛋️', x1: -6, x2: 18, z1: 0, z2: 12, wall: 0xdff5d8, floor: 'wood' },
+    { k: 'yard', name: 'Backyard', emoji: '🌳', x1: -24, x2: 24, z1: 12, z2: 34, wall: null, floor: 'grass' }
+  ];
+  var state = Z.load(KEY, function () { var r = {}; ROOMS.forEach(function (x) { r[x.k] = { wall: x.wall, floor: x.floor }; }); return { name: '', rooms: r, items: [], pets: [], nextId: 1 }; });
+  function save() { return Z.store(KEY, state); }
+  function roomAt(x, z) { for (var i = 0; i < ROOMS.length; i++) { var r = ROOMS[i]; if (x >= r.x1 && x < r.x2 && z >= r.z1 && z < r.z2) return r; } return null; }
+
+  /* ---------- Furniture made from shapes ---------- */
+  var CAT = [
+    ['sofa', 'Sofa', '🛋️'], ['armchair', 'Armchair', '💺'], ['table', 'Coffee table', '🪵'], ['tv', 'TV', '📺'], ['shelf', 'Bookshelf', '📚'], ['lamp', 'Floor lamp', '💡'], ['rug', 'Round rug', '🟣'], ['plant', 'Big plant', '🪴'], ['fireplace', 'Fireplace', '🔥'], ['piano', 'Piano', '🎹'], ['painting', 'Painting', '🖼️'],
+    ['bed', 'Bed', '🛏️'], ['bunk', 'Bunk bed', '🪜'], ['nightstand', 'Nightstand', '🕯️'], ['wardrobe', 'Wardrobe', '🚪'], ['desk', 'Desk and chair', '✏️'], ['vanity', 'Dressing table', '🪞'],
+    ['counter', 'Kitchen counter', '🍳'], ['fridge', 'Fridge', '🧊'], ['dining', 'Dining table', '🍽️'], ['bathtub', 'Bathtub', '🛁'], ['sink', 'Sink', '🚰'], ['toilet', 'Toilet', '🚽'],
+    ['toybox', 'Toy chest', '🧸'], ['teddy', 'Giant teddy', '🐻'], ['beanbag', 'Beanbag', '🫘'], ['slide', 'Little slide', '🛝'], ['dollhouse', 'Dollhouse', '🏠'],
+    ['trampoline', 'Trampoline', '🤸'], ['swing', 'Swing set', '🎠'], ['pool', 'Pool', '🏊'], ['flowerbed', 'Flower bed', '🌷'], ['tree', 'Tree', '🌳'], ['bench', 'Garden bench', '🪑'], ['doghouse', 'Pet house', '🐾']
+  ];
+  var CATK = {}; CAT.forEach(function (c) { CATK[c[0]] = c; });
+  var COLORS = [0xff9ec8, 0x8ec8ff, 0x9ce8c4, 0xfff07a, 0xc8a8ff, 0xff9a6a, 0xffffff, 0x8a6a4a];
+  function furni(k, c) {
+    var g = new THREE.Group(), C = lam(c), wood = lam(0xb07a4a), white = lam(0xffffff), i;
+    switch (k) {
+      case 'sofa': g.add(mk(Z.BOXG, C, 0, 0.5, 0, 3.4, 0.6, 1.4)); g.add(mk(Z.BOXG, C, 0, 1.1, -0.55, 3.4, 1, 0.35)); [-1, 1].forEach(function (s) { g.add(mk(Z.BOXG, C, s * 1.6, 0.85, 0, 0.3, 0.7, 1.4)); }); [-0.8, 0.8].forEach(function (x) { g.add(mk(Z.BOXG, lam(Z.lighten ? Z.lighten(c, 0.2) : c), x, 0.85, 0.05, 1.5, 0.15, 1.1)); }); break;
+      case 'armchair': g.add(mk(Z.BOXG, C, 0, 0.5, 0, 1.4, 0.6, 1.3)); g.add(mk(Z.BOXG, C, 0, 1.1, -0.5, 1.4, 1, 0.3)); [-1, 1].forEach(function (s) { g.add(mk(Z.BOXG, C, s * 0.6, 0.85, 0, 0.25, 0.6, 1.3)); }); break;
+      case 'table': g.add(mk(Z.BOXG, wood, 0, 0.6, 0, 2, 0.12, 1.1)); [[-0.85, -0.45], [0.85, -0.45], [-0.85, 0.45], [0.85, 0.45]].forEach(function (p) { g.add(mk(Z.BOXG, wood, p[0], 0.3, p[1], 0.1, 0.6, 0.1)); }); g.add(mk(Z.CYLG, lam(0xffffff), 0.4, 0.75, 0, 0.15, 0.2, 0.15)); break;
+      case 'tv': g.add(mk(Z.BOXG, wood, 0, 0.4, 0, 2.6, 0.8, 0.8)); g.add(mk(Z.BOXG, lam(0x2a2a32), 0, 1.6, -0.1, 2.4, 1.4, 0.12)); g.add(mk(Z.BOXG, lam(0x6ec6ff, { emissive: 0x2a5a8a }), 0, 1.6, -0.03, 2.2, 1.2, 0.02)); break;
+      case 'shelf': g.add(mk(Z.BOXG, wood, 0, 1.4, 0, 2, 2.8, 0.6)); for (i = 0; i < 3; i++) for (var b = 0; b < 6; b++) g.add(mk(Z.BOXG, lam(pick([0xe0503a, 0x5a7ad8, 0x6ac06a, 0xffc83a, 0xb79bff])), -0.75 + b * 0.3, 0.55 + i * 0.85, 0.05, 0.2, 0.6, 0.45)); break;
+      case 'lamp': g.add(mk(Z.CYLG, lam(0x3a3a42), 0, 0.05, 0, 0.35, 0.1, 0.35)); g.add(mk(Z.CYLG, lam(0x3a3a42), 0, 1.2, 0, 0.05, 2.4, 0.05)); g.add(mk(new THREE.CylinderGeometry(0.3, 0.55, 0.6, 16, 1, true), lam(c, { emissive: 0x504020, side: THREE.DoubleSide }), 0, 2.4, 0)); break;
+      case 'rug': g.add(mk(Z.CYLG, C, 0, 0.03, 0, 2, 0.04, 2)); g.add(mk(Z.CYLG, lam(0xffffff), 0, 0.04, 0, 1.4, 0.04, 1.4)); g.add(mk(Z.CYLG, C, 0, 0.05, 0, 0.8, 0.04, 0.8)); break;
+      case 'plant': g.add(mk(Z.CYLG, lam(c), 0, 0.4, 0, 0.45, 0.8, 0.45)); for (i = 0; i < 8; i++) { var a = i / 8 * 6.28, lf = mk(Z.SPHG, lam(0x4f9a3c), Math.cos(a) * 0.35, 1.3 + (i % 2) * 0.4, Math.sin(a) * 0.35, 0.25, 0.7, 0.12); lf.rotation.set(Math.sin(a) * 0.5, a, -Math.cos(a) * 0.5); g.add(lf); } break;
+      case 'fireplace': g.add(mk(Z.BOXG, lam(0xc87a5a), 0, 1.2, 0, 2.6, 2.4, 0.8)); g.add(mk(Z.BOXG, lam(0x2a1a16), 0, 0.8, 0.3, 1.4, 1.2, 0.3)); g.add(mk(Z.CONEG, lam(0xff8a2a, { emissive: 0xff5a1a }), 0, 0.6, 0.35, 0.35, 0.7, 0.2)); g.add(mk(Z.BOXG, wood, 0, 2.45, 0.1, 3, 0.15, 1)); break;
+      case 'piano': g.add(mk(Z.BOXG, lam(0x2a2a32), 0, 1, 0, 2.4, 1.6, 0.8)); g.add(mk(Z.BOXG, white, 0, 1.05, 0.5, 2.2, 0.08, 0.35)); for (i = 0; i < 10; i++) g.add(mk(Z.BOXG, lam(0x1a1a1a), -0.95 + i * 0.21, 1.1, 0.42, 0.08, 0.05, 0.18)); g.add(mk(Z.BOXG, lam(0x2a2a32), 0, 0.5, 1.1, 1.2, 0.1, 0.5)); break;
+      case 'painting': g.add(mk(Z.BOXG, lam(0xffd84a), 0, 2.2, 0, 1.8, 1.3, 0.08)); g.add(mk(Z.BOXG, C, 0, 2.2, 0.03, 1.6, 1.1, 0.04)); g.add(mk(Z.SPHG, lam(0xffe14a), 0.4, 2.4, 0.06, 0.22, 0.22, 0.02)); g.add(mk(Z.CONEG, lam(0x6ac06a), -0.3, 2.0, 0.06, 0.4, 0.5, 0.02)); break;
+      case 'bed': g.add(mk(Z.BOXG, wood, 0, 0.35, 0, 2.2, 0.5, 3.4)); g.add(mk(Z.BOXG, white, 0, 0.7, 0.1, 2.1, 0.25, 3.2)); g.add(mk(Z.BOXG, C, 0, 0.86, 0.5, 2.15, 0.12, 2.3)); g.add(mk(Z.BOXG, white, 0, 0.95, -1.15, 1.4, 0.3, 0.6)); g.add(mk(Z.BOXG, wood, 0, 1.1, -1.7, 2.2, 1.6, 0.15)); break;
+      case 'bunk': [0.4, 2.1].forEach(function (y) { g.add(mk(Z.BOXG, wood, 0, y, 0, 1.8, 0.2, 3.2)); g.add(mk(Z.BOXG, C, 0, y + 0.2, 0.2, 1.7, 0.2, 2.6)); }); [[-0.85, -1.55], [0.85, -1.55], [-0.85, 1.55], [0.85, 1.55]].forEach(function (p) { g.add(mk(Z.BOXG, wood, p[0], 1.5, p[1], 0.12, 3, 0.12)); }); for (i = 0; i < 4; i++) g.add(mk(Z.BOXG, wood, 0.95, 0.6 + i * 0.45, 0.6, 0.08, 0.06, 0.6)); break;
+      case 'nightstand': g.add(mk(Z.BOXG, wood, 0, 0.45, 0, 0.8, 0.9, 0.7)); g.add(mk(Z.CYLG, lam(0xfff0c0, { emissive: 0x605020 }), 0, 1.2, 0, 0.2, 0.4, 0.2)); break;
+      case 'wardrobe': g.add(mk(Z.BOXG, C, 0, 1.6, 0, 2, 3.2, 0.9)); g.add(mk(Z.BOXG, lam(0x3a2a2a), 0, 1.6, 0.46, 0.04, 3, 0.02)); [-0.15, 0.15].forEach(function (x) { g.add(mk(Z.SPHG, lam(0xffd84a), x, 1.6, 0.48, 0.06, 0.06, 0.06)); }); break;
+      case 'desk': g.add(mk(Z.BOXG, wood, 0, 1, 0, 2.2, 0.1, 1)); [[-1, -0.4], [1, -0.4], [-1, 0.4], [1, 0.4]].forEach(function (p) { g.add(mk(Z.BOXG, wood, p[0], 0.5, p[1], 0.1, 1, 0.1)); }); g.add(mk(Z.BOXG, C, 0, 0.55, 0.9, 0.8, 0.1, 0.8)); g.add(mk(Z.BOXG, C, 0, 1, 1.25, 0.8, 0.9, 0.1)); g.add(mk(Z.CYLG, lam(0x3a3a42), 0, 0.3, 0.9, 0.06, 0.5, 0.06)); g.add(mk(Z.BOXG, lam(0x6ec6ff), -0.5, 1.12, -0.1, 0.5, 0.15, 0.35)); break;
+      case 'vanity': g.add(mk(Z.BOXG, white, 0, 0.5, 0, 1.6, 1, 0.7)); addTo(g, mk(Z.CYLG, lam(0xbfe6ff), 0, 1.8, -0.3, 0.6, 0.05, 0.6)).rotation.x = Math.PI / 2; g.add(mk(new THREE.TorusGeometry(0.62, 0.06, 6, 24), lam(c), 0, 1.8, -0.3)); break;
+      case 'counter': g.add(mk(Z.BOXG, white, 0, 0.6, 0, 3, 1.2, 1)); g.add(mk(Z.BOXG, C, 0, 1.25, 0, 3.1, 0.1, 1.1)); for (i = 0; i < 3; i++) g.add(mk(Z.BOXG, lam(0xdddddd), -1 + i, 0.6, 0.51, 0.85, 1, 0.02)); g.add(mk(Z.CYLG, lam(0x3a3a42), 0.8, 1.32, 0, 0.3, 0.05, 0.3)); break;
+      case 'fridge': g.add(mk(Z.BOXG, lam(c), 0, 1.5, 0, 1.3, 3, 1.1)); g.add(mk(Z.BOXG, lam(0x8a8a94), 0, 1.9, 0.56, 1.25, 0.04, 0.02)); g.add(mk(Z.BOXG, lam(0xbbbbbb), 0.5, 2.4, 0.58, 0.06, 0.6, 0.06)); g.add(mk(Z.BOXG, lam(0xbbbbbb), 0.5, 1.2, 0.58, 0.06, 0.8, 0.06)); break;
+      case 'dining': g.add(mk(Z.CYLG, wood, 0, 1, 0, 1.3, 0.1, 1.3)); g.add(mk(Z.CYLG, wood, 0, 0.5, 0, 0.12, 1, 0.12)); for (i = 0; i < 4; i++) { var a2 = i / 4 * 6.28; g.add(mk(Z.BOXG, C, Math.cos(a2) * 1.8, 0.55, Math.sin(a2) * 1.8, 0.7, 0.1, 0.7)); g.add(mk(Z.BOXG, wood, Math.cos(a2) * 1.8, 0.28, Math.sin(a2) * 1.8, 0.1, 0.55, 0.1)); } break;
+      case 'bathtub': g.add(mk(Z.BOXG, white, 0, 0.5, 0, 1.8, 1, 3.2)); g.add(mk(Z.BOXG, lam(0x8ec8ff), 0, 0.9, 0, 1.5, 0.1, 2.9)); for (i = 0; i < 8; i++) g.add(mk(Z.SPHG, white, rand(-0.6, 0.6), 1, rand(-1.2, 1.2), 0.18, 0.18, 0.18)); g.add(mk(Z.SPHG, lam(0xffe14a), 0.3, 1.05, 0.6, 0.18, 0.15, 0.2)); break;
+      case 'sink': g.add(mk(Z.BOXG, white, 0, 0.5, 0, 1.2, 1, 0.8)); g.add(mk(Z.CYLG, lam(0xe0f0ff), 0, 1.05, 0, 0.4, 0.1, 0.3)); g.add(mk(Z.CYLG, lam(0xbbbbbb), 0, 1.3, -0.3, 0.05, 0.4, 0.05)); g.add(mk(Z.BOXG, lam(0xbfe6ff), 0, 2.2, -0.35, 1, 1, 0.05)); break;
+      case 'toilet': g.add(mk(Z.CYLG, white, 0, 0.3, 0.1, 0.35, 0.6, 0.45)); g.add(mk(Z.CYLG, lam(c), 0, 0.62, 0.1, 0.4, 0.06, 0.5)); g.add(mk(Z.BOXG, white, 0, 0.8, -0.4, 0.8, 0.8, 0.35)); break;
+      case 'toybox': g.add(mk(Z.BOXG, C, 0, 0.45, 0, 1.6, 0.9, 1)); g.add(mk(Z.SPHG, lam(0xe0403a), -0.3, 1, 0, 0.3, 0.3, 0.3)); g.add(mk(Z.BOXG, lam(0x5a7ad8), 0.35, 1, 0.1, 0.35, 0.35, 0.35)); g.add(mk(Z.CONEG, lam(0xffd84a), 0, 1.05, -0.2, 0.2, 0.4, 0.2)); break;
+      case 'teddy': var tb = lam(c === 0xffffff ? 0xc8946a : c); g.add(mk(Z.SPHG, tb, 0, 0.8, 0, 0.7, 0.8, 0.6)); g.add(mk(Z.SPHG, tb, 0, 1.8, 0, 0.5, 0.5, 0.5)); [-1, 1].forEach(function (s) { g.add(mk(Z.SPHG, tb, s * 0.38, 2.2, 0, 0.18, 0.18, 0.12)); g.add(mk(Z.SPHG, tb, s * 0.65, 0.9, 0.2, 0.22, 0.4, 0.22)); g.add(mk(Z.SPHG, tb, s * 0.35, 0.25, 0.35, 0.25, 0.22, 0.35)); g.add(mk(Z.SPHG, lam(0x2a1a1a), s * 0.15, 1.9, 0.45, 0.05, 0.05, 0.03)); }); g.add(mk(Z.SPHG, lam(0xf0d8c0), 0, 1.7, 0.42, 0.18, 0.13, 0.12)); g.add(mk(Z.SPHG, lam(0x2a1a1a), 0, 1.74, 0.53, 0.06, 0.04, 0.03)); break;
+      case 'beanbag': g.add(mk(Z.SPHG, C, 0, 0.45, 0, 0.9, 0.5, 0.9)); g.add(mk(Z.SPHG, C, 0, 0.75, -0.4, 0.7, 0.5, 0.4)); break;
+      case 'slide': g.add(mk(Z.BOXG, lam(0xffd84a), 0, 1.2, -1.2, 1.2, 0.1, 1)); for (i = 0; i < 4; i++) g.add(mk(Z.BOXG, lam(0x6ec6ff), 0.55, 0.3 + i * 0.3, -1.7, 0.08, 0.08, 0.5)); var sl = mk(Z.BOXG, C, 0, 0.65, 0.2, 1, 0.08, 2.6); sl.rotation.x = 0.45; g.add(sl); [[-0.5, -1.65], [0.5, -1.65], [-0.5, -0.75], [0.5, -0.75]].forEach(function (p) { g.add(mk(Z.CYLG, lam(0x6ec6ff), p[0], 0.6, p[1], 0.06, 1.2, 0.06)); }); break;
+      case 'dollhouse': g.add(mk(Z.BOXG, lam(c), 0, 0.7, 0, 1.6, 1.4, 1)); var r1 = mk(Z.BOXG, lam(0xe0503a), -0.42, 1.65, 0, 1, 0.1, 1.1); r1.rotation.z = 0.7; g.add(r1); var r2 = mk(Z.BOXG, lam(0xe0503a), 0.42, 1.65, 0, 1, 0.1, 1.1); r2.rotation.z = -0.7; g.add(r2); [[-0.4, 0.4], [0.4, 0.4], [-0.4, 1], [0.4, 1]].forEach(function (p) { g.add(mk(Z.BOXG, lam(0xbfe6ff), p[0], p[1], 0.51, 0.3, 0.3, 0.02)); }); break;
+      case 'trampoline': g.add(mk(Z.CYLG, lam(0x2a2a32), 0, 0.8, 0, 2.2, 0.08, 2.2)); addTo(g, mk(new THREE.TorusGeometry(2.2, 0.15, 8, 30), lam(c), 0, 0.85, 0)).rotation.x = Math.PI / 2; for (i = 0; i < 6; i++) { var a3 = i / 6 * 6.28; g.add(mk(Z.CYLG, lam(0x8a8a94), Math.cos(a3) * 2.1, 0.4, Math.sin(a3) * 2.1, 0.06, 0.8, 0.06)); } break;
+      case 'swing': [-1.6, 1.6].forEach(function (x) { var l1 = mk(Z.CYLG, lam(c), x, 1.6, -0.6, 0.1, 3.4, 0.1); l1.rotation.x = 0.35; g.add(l1); var l2 = mk(Z.CYLG, lam(c), x, 1.6, 0.6, 0.1, 3.4, 0.1); l2.rotation.x = -0.35; g.add(l2); }); addTo(g, mk(Z.CYLG, lam(c), 0, 3.2, 0, 0.1, 3.4, 0.1)).rotation.z = Math.PI / 2; [-0.7, 0.7].forEach(function (x) { g.add(mk(Z.CYLG, lam(0x8a8a94), x - 0.3, 2.1, 0, 0.02, 2.2, 0.02)); g.add(mk(Z.CYLG, lam(0x8a8a94), x + 0.3, 2.1, 0, 0.02, 2.2, 0.02)); g.add(mk(Z.BOXG, lam(0xe0503a), x, 1, 0, 0.7, 0.08, 0.35)); }); break;
+      case 'pool': g.add(mk(Z.BOXG, white, 0, 0.15, 0, 5, 0.3, 3.4)); g.add(mk(Z.BOXG, lam(0x5ab8f0, { transparent: true, opacity: 0.85 }), 0, 0.28, 0, 4.6, 0.04, 3)); addTo(g, mk(new THREE.TorusGeometry(0.4, 0.15, 8, 16), lam(c), 1, 0.33, 0.5)).rotation.x = Math.PI / 2; break;
+      case 'flowerbed': g.add(mk(Z.BOXG, lam(0x8a5a3a), 0, 0.2, 0, 3, 0.4, 1.2)); for (i = 0; i < 12; i++) { var fx2 = -1.3 + (i % 6) * 0.52, fz = i < 6 ? -0.25 : 0.25; g.add(mk(Z.CYLG, lam(0x4f9a3c), fx2, 0.6, fz, 0.04, 0.5, 0.04)); g.add(mk(Z.SPHG, lam(pick([c, 0xffd34d, 0xff7eb6, 0xffffff])), fx2, 0.9, fz, 0.17, 0.14, 0.17)); } break;
+      case 'tree': g.add(mk(Z.CYLG, lam(0x7a5232), 0, 1.8, 0, 0.35, 3.6, 0.35)); g.add(mk(Z.SPHG, lam(pick([0x6cc45a, 0x5fae4a])), 0, 4.6, 0, 2.4, 2.2, 2.4)); break;
+      case 'bench': g.add(mk(Z.BOXG, wood, 0, 0.6, 0, 2.6, 0.12, 0.8)); g.add(mk(Z.BOXG, wood, 0, 1.1, -0.35, 2.6, 0.6, 0.1)); [-1.1, 1.1].forEach(function (x) { g.add(mk(Z.BOXG, lam(0x3a3a42), x, 0.3, 0, 0.1, 0.6, 0.7)); }); break;
+      case 'doghouse': g.add(mk(Z.BOXG, lam(c), 0, 0.8, 0, 1.8, 1.6, 2)); var d1 = mk(Z.BOXG, lam(0xe0503a), -0.5, 1.9, 0, 1.3, 0.12, 2.2); d1.rotation.z = 0.7; g.add(d1); var d2 = mk(Z.BOXG, lam(0xe0503a), 0.5, 1.9, 0, 1.3, 0.12, 2.2); d2.rotation.z = -0.7; g.add(d2); addTo(g, mk(Z.CYLG, lam(0x2a1a16), 0, 0.6, 1.01, 0.5, 0.02, 0.5)).rotation.x = Math.PI / 2; break;
+    }
+    return g;
+  }
+
+  /* ---------- The house ---------- */
+  var walls = [], wallMeshes = {}, floorMeshes = {}, H = 3;
+  function wallSeg(x1, z1, x2, z2, door) {
+    var len = Math.hypot(x2 - x1, z2 - z1), segs = door ? [[0, (len - 3) / 2], [(len + 3) / 2, len]] : [[0, len]], dx = (x2 - x1) / len, dz = (z2 - z1) / len;
+    segs.forEach(function (s) { var a = s[0], b = s[1]; if (b - a < 0.1) return; var cx = x1 + dx * (a + b) / 2, cz = z1 + dz * (a + b) / 2, w = b - a; walls.push({ x1: Math.min(x1 + dx * a, x1 + dx * b) - 0.25, x2: Math.max(x1 + dx * a, x1 + dx * b) + 0.25, z1: Math.min(z1 + dz * a, z1 + dz * b) - 0.25, z2: Math.max(z1 + dz * a, z1 + dz * b) + 0.25, cx: cx, cz: cz, w: w, horiz: dz === 0 }); });
+  }
+  (function build() {
+    var g = new THREE.PlaneGeometry(300, 300); g.rotateX(-Math.PI / 2); scene.add(new THREE.Mesh(g, lam(0x96d46e)));
+    // outer walls (front has the door), inner walls with doorways
+    wallSeg(-18, -12, 18, -12); wallSeg(-18, -12, -18, 12); wallSeg(18, -12, 18, 12); wallSeg(-18, 12, 18, 12, true);
+    wallSeg(-18, 0, -6, 0, true); wallSeg(-6, 0, 6, 0, true); wallSeg(6, 0, 18, 0, true); wallSeg(-6, -12, -6, 0, true); wallSeg(6, -12, 6, 0, true); wallSeg(-6, 0, -6, 12, true);
+    for (var i = 0; i < 60; i++) { var a = rand(0, 6.28), r = rand(45, 120), x = Math.cos(a) * r, z = Math.sin(a) * r; scene.add(mk(Z.CYLG, lam(0x7a5232), x, 1.6, z, 0.35, 3.2, 0.35)); scene.add(mk(Z.SPHG, lam(pick([0x6cc45a, 0x5fae4a, 0x8fd06a])), x, 4.4, z, 2.6, 2.4, 2.6)); }
+    // little fence around the backyard
+    for (i = 0; i <= 48; i += 2) { scene.add(mk(Z.BOXG, lam(0xffffff), -24 + i, 0.6, 34, 0.2, 1.2, 0.2)); } for (i = 12; i <= 34; i += 2) { scene.add(mk(Z.BOXG, lam(0xffffff), -24, 0.6, i, 0.2, 1.2, 0.2)); scene.add(mk(Z.BOXG, lam(0xffffff), 24, 0.6, i, 0.2, 1.2, 0.2)); }
+    var sign = Z.textSprite('🏡 My Dream House', 40); sign.position.set(0, 6, 12); sign.scale.set(10, 2, 1); scene.add(sign); houseSign = sign;
+  })();
+  var houseSign;
+  var FLOORS = { wood: [0xc8925a, 0xb8824a], tile: [0xffffff, 0xd8e8f4], carpet: [0xd8c8f0, 0xd8c8f0], pink: [0xffd6e6, 0xffc0d8], mint: [0xd0f4e4, 0xc0ead8], checker: [0xffffff, 0x3a3a48], grass: [0x8ac860, 0x96d46e] };
+  function syncRooms() {
+    Object.keys(floorMeshes).forEach(function (k) { scene.remove(floorMeshes[k]); }); floorMeshes = {}; Object.keys(wallMeshes).forEach(function (k) { scene.remove(wallMeshes[k]); }); wallMeshes = {};
+    ROOMS.forEach(function (r) {
+      var s = state.rooms[r.k], f = FLOORS[s.floor] || FLOORS.wood, g = new THREE.Group(); scene.add(g); floorMeshes[r.k] = g;
+      var w = r.x2 - r.x1, d = r.z2 - r.z1, tile = r.k === 'yard' ? 4 : 2;
+      for (var x = r.x1; x < r.x2; x += tile) for (var z = r.z1; z < r.z2; z += tile) { var alt = (Math.round((x - r.x1) / tile) + Math.round((z - r.z1) / tile)) % 2; g.add(mk(Z.BOXG, lam(alt ? f[1] : f[0]), x + tile / 2, 0.02, z + tile / 2, tile, 0.04, tile)); }
+      if (s.floor === 'wood') for (var zz = r.z1; zz < r.z2; zz += 0.5) g.add(mk(Z.BOXG, lam(0x9a6a3a), (r.x1 + r.x2) / 2, 0.045, zz, w, 0.005, 0.03));
+    });
+    // walls take the color of the room they face
+    var wg = new THREE.Group(); scene.add(wg); wallMeshes.all = wg;
+    walls.forEach(function (wl) {
+      var ra = roomAt(wl.cx + (wl.horiz ? 0 : 0.6), wl.cz + (wl.horiz ? 0.6 : 0)), rb = roomAt(wl.cx - (wl.horiz ? 0 : 0.6), wl.cz - (wl.horiz ? 0.6 : 0));
+      var ca = ra && ra.k !== 'yard' ? state.rooms[ra.k].wall : 0xfff6ee, cb = rb && rb.k !== 'yard' ? state.rooms[rb.k].wall : 0xfff6ee;
+      if (wl.horiz) { wg.add(mk(Z.BOXG, lam(ca), wl.cx, H / 2, wl.cz + 0.12, wl.w, H, 0.24)); wg.add(mk(Z.BOXG, lam(cb), wl.cx, H / 2, wl.cz - 0.12, wl.w, H, 0.24)); }
+      else { wg.add(mk(Z.BOXG, lam(ca), wl.cx + 0.12, H / 2, wl.cz, 0.24, H, wl.w)); wg.add(mk(Z.BOXG, lam(cb), wl.cx - 0.12, H / 2, wl.cz, 0.24, H, wl.w)); }
+      wg.add(mk(Z.BOXG, lam(0xffffff), wl.cx, H + 0.06, wl.cz, wl.horiz ? wl.w : 0.55, 0.12, wl.horiz ? 0.55 : wl.w));
+    });
+  }
+
+  /* ---------- Placed items ---------- */
+  var itemObjs = {};
+  function syncItems() {
+    Object.keys(itemObjs).forEach(function (id) { scene.remove(itemObjs[id]); }); itemObjs = {};
+    state.items.forEach(function (it) { var m = furni(it.k, it.c); m.position.set(it.x, 0, it.z); m.rotation.y = it.r; scene.add(m); itemObjs[it.id] = m; });
+    hud();
+  }
+  function frontSpot() { return { x: me.pos.x + Math.sin(me.yaw) * 2.6, z: me.pos.z + Math.cos(me.yaw) * 2.6 }; }
+  function nearestItem() { var best = null, bd = 3.2, f = frontSpot(); state.items.forEach(function (it) { var d = Math.hypot(it.x - f.x, it.z - f.z); if (d < bd) { bd = d; best = it; } }); return best; }
+  function addItem(k, c) {
+    var f = frontSpot(); if (state.items.length >= 80) { news('🏡 Your house is full! Remove something first.'); return; }
+    var it = { id: state.nextId++, k: k, c: c, x: +f.x.toFixed(2), z: +f.z.toFixed(2), r: Math.round((me.yaw + Math.PI) / (Math.PI / 2)) * Math.PI / 2 }; state.items.push(it); save(); syncItems(); news('✨ Placed a ' + CATK[k][1].toLowerCase() + '! Press R to turn it, M to move it, or Q to put it away.');
+  }
+
+  /* ---------- You and your pets ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 0, 22), yaw: Math.PI };
+  function buildMe() { if (me.obj) scene.remove(me.obj); me.obj = Z.makePerson({ shirt: 0xb79bff, pants: 0x4a5a8a, hair: 0x6b4a2f, long: true }); scene.add(me.obj); }
+  function blockedMe(x, z) { if (Math.abs(x) > 23.5 || z < -40 || z > 33.5) return true; return walls.some(function (w) { return x > w.x1 - 0.3 && x < w.x2 + 0.3 && z > w.z1 - 0.3 && z < w.z2 + 0.3; }); }
+  var petObjs = [];
+  function syncPets() { petObjs.forEach(function (p) { scene.remove(p.m); }); petObjs = []; state.pets.forEach(function (pt) { var m = Z.makeAnimal(pt); m.scale.multiplyScalar(1.4); var r = roomAt(0, 6); m.position.set(rand(-4, 14), 0, rand(2, 10)); scene.add(m); var tag = Z.textSprite(Z.kindEmoji(pt) + ' ' + pt.name, 30); tag.position.y = Z.tagHeight(m) / m.scale.y + 0.3; tag.scale.set(3.6 / m.scale.x, 0.72 / m.scale.y, 1); m.add(tag); petObjs.push({ p: pt, m: m, yaw: 0, t: 0, target: null }); }); }
+  var moving = null;
+
+  /* ---------- Panels ---------- */
+  var curRoom = null, pickColor = COLORS[0];
+  function openDesign() {
+    closeModals(); curRoom = roomAt(me.pos.x, me.pos.z) || ROOMS[5]; var s = state.rooms[curRoom.k];
+    $('design-title').textContent = curRoom.emoji + ' ' + curRoom.name;
+    var wb = $('walls'); wb.innerHTML = ''; $('wallwrap').hidden = curRoom.k === 'yard';
+    [0xffd6e6, 0xd6f0ff, 0xfff4c8, 0xe6dcff, 0xdff5d8, 0xffe0c8, 0xffffff, 0xc8f0f0].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.style.background = '#' + new THREE.Color(c).getHexString(); b.style.width = '42px'; b.style.height = '34px'; if (s.wall === c) b.style.outline = '3px solid #9a7aff'; b.setAttribute('aria-label', 'wall color'); b.onclick = function () { s.wall = c; save(); syncRooms(); openDesign(); }; wb.appendChild(b); });
+    var fb = $('floors'); fb.innerHTML = ''; (curRoom.k === 'yard' ? ['grass'] : ['wood', 'tile', 'carpet', 'pink', 'mint', 'checker']).forEach(function (f) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (s.floor === f ? ' z3-main' : ''); b.textContent = f.charAt(0).toUpperCase() + f.slice(1); b.onclick = function () { s.floor = f; save(); syncRooms(); openDesign(); }; fb.appendChild(b); });
+    var cb = $('itemcolors'); cb.innerHTML = ''; COLORS.forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.style.background = '#' + new THREE.Color(c).getHexString(); b.style.width = '36px'; b.style.height = '30px'; if (pickColor === c) b.style.outline = '3px solid #9a7aff'; b.setAttribute('aria-label', 'furniture color'); b.onclick = function () { pickColor = c; openDesign(); }; cb.appendChild(b); });
+    var ib = $('items'); ib.innerHTML = ''; CAT.forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = c[2] + ' ' + c[1]; b.onclick = function () { closeModals(); addItem(c[0], pickColor); }; ib.appendChild(b); });
+    $('design').hidden = false;
+  }
+  $('design-close').addEventListener('click', closeModals);
+  $('design-btn').addEventListener('click', function () { openDesign(); this.blur(); });
+  $('pets-btn').addEventListener('click', function () {
+    closeModals(); var box = $('petlist'); box.innerHTML = '';
+    state.pets.forEach(function (p, i) { var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = Z.kindEmoji(p); r.querySelector('b').textContent = p.name; r.querySelector('small').textContent = p.color + ' ' + Z.kindLabel(p).toLowerCase(); var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = '👋 Say bye'; b.onclick = function () { state.pets.splice(i, 1); save(); syncPets(); $('pets-btn').click(); }; r.appendChild(b); box.appendChild(r); });
+    var ab = $('addpets'); ab.innerHTML = ''; ['cat', 'dog', 'bunny', 'hamster', 'parrot', 'fox', 'pig', 'duck'].forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = Z.kindEmoji({ type: t }) + ' ' + Z.kindLabel({ type: t }); b.disabled = state.pets.length >= 4; b.onclick = function () { var L = Z.randomLook(t), nm = Z.niceName($('petname').value) || pick(Z.NAMES); state.pets.push({ type: t, color: L.color, breed: L.breed, name: nm }); $('petname').value = ''; save(); syncPets(); news('🐾 Welcome home, ' + nm + '!', '#ffd84a'); $('pets-btn').click(); }; ab.appendChild(b); });
+    $('pets').hidden = false;
+  });
+  $('pets-close').addEventListener('click', closeModals);
+
+  /* ---------- HUD, keys, start ---------- */
+  function hud() { $('count').textContent = state.items.length; }
+  var MODALS = ['start', 'design', 'pets'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  function turnIt() { var it = nearestItem(); if (!it) { news('Stand in front of something to turn it.'); return; } it.r += Math.PI / 2; save(); syncItems(); }
+  function removeIt() { var it = nearestItem(); if (!it) { news('Stand in front of something to put it away.'); return; } state.items.splice(state.items.indexOf(it), 1); save(); syncItems(); news('📦 Put away the ' + CATK[it.k][1].toLowerCase() + '.'); }
+  function moveIt() { if (moving) { moving = null; save(); news('✔ Placed!'); return; } var it = nearestItem(); if (!it) { news('Stand in front of something to move it.'); return; } moving = it; news('🚚 Carrying the ' + CATK[it.k][1].toLowerCase() + '. Walk to a new spot and press M again.'); }
+  var keys = Z.controls(anyModal, function (e) {
+    if (!started) return false; if (e.key === 'Escape') { closeModals(); return true; } if (anyModal()) return false;
+    if (e.code === 'KeyE') { openDesign(); return true; } if (e.code === 'KeyR') { turnIt(); return true; } if (e.code === 'KeyQ') { removeIt(); return true; } if (e.code === 'KeyM') { moveIt(); return true; }
+  });
+  $('act-touch').addEventListener('click', openDesign); $('turn-touch').addEventListener('click', turnIt); $('move-touch').addEventListener('click', moveIt); $('del-touch').addEventListener('click', removeIt);
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  if (state.name) { $('start-title').textContent = '🏡 Welcome home, ' + state.name + '!'; $('hname').value = state.name; }
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('hname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; save(); buildMe(); $('start').hidden = true; started = true; hud();
+    scene.remove(houseSign); houseSign = Z.textSprite('🏡 ' + nm + '\'s Dream House', 40); houseSign.position.set(0, 6, 12); houseSign.scale.set(12, 2.4, 1); scene.add(houseSign);
+    news('🏡 Hi ' + nm + '! Walk into a room and press E (or tap 🎨 Design) to change the walls and floor and add furniture.');
+    setTimeout(function () { news('🐾 Tap 🐾 Pets to bring home up to 4 pets!'); }, 5000);
+  });
+  syncRooms(); syncItems(); syncPets();
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) {
+      var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 9 : 5; me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.6;
+      var nx = me.pos.x + Math.sin(me.yaw) * f * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * f * sp * dt; if (!blockedMe(nx, me.pos.z)) me.pos.x = nx; if (!blockedMe(me.pos.x, nz)) me.pos.z = nz;
+      me.obj.position.copy(me.pos); me.obj.rotation.y = me.yaw; Z.animatePerson(me.obj, t, !!f, false);
+      if (moving) { var fs = frontSpot(); moving.x = +fs.x.toFixed(2); moving.z = +fs.z.toFixed(2); var mo = itemObjs[moving.id]; if (mo) { mo.position.set(moving.x, 0.15 + Math.sin(t * 6) * 0.1, moving.z); } }
+    }
+    if (started) {
+      var r = roomAt(me.pos.x, me.pos.z), wt = r ? '📍 ' + r.emoji + ' ' + r.name : '📍 Outside'; if ($('where').textContent !== wt) $('where').textContent = wt;
+      var inside = me.pos.z < 12; Z.follow(camera, camSt, me.pos, inside ? Math.PI : me.yaw, inside ? 9 : 12, inside ? 13 : 7, dt, 0.8);
+    } else { camera.position.set(Math.sin(t * 0.1) * 40, 30, Math.cos(t * 0.1) * 40); camera.lookAt(0, 0, 0); }
+    petObjs.forEach(function (o) {
+      o.t -= dt; if (o.t < 0) { o.t = rand(3, 7); var rr = pick(ROOMS); o.target = Math.random() < 0.4 ? { x: me.pos.x + rand(-3, 3), z: me.pos.z + rand(-3, 3) } : { x: rand(rr.x1 + 1, rr.x2 - 1), z: rand(rr.z1 + 1, rr.z2 - 1) }; }
+      var m = o.m, mv = false; if (o.target) { var dx = o.target.x - m.position.x, dz = o.target.z - m.position.z, d = Math.hypot(dx, dz); if (d > 0.4) { var a = Math.atan2(dx, dz), nx2 = m.position.x + Math.sin(a) * 2.5 * dt, nz2 = m.position.z + Math.cos(a) * 2.5 * dt; if (!blockedMe(nx2, nz2)) { m.position.x = nx2; m.position.z = nz2; mv = true; o.yaw = Z.turnTo(o.yaw, a, dt * 6); } else o.t = 0; } }
+      m.rotation.y = o.yaw; Z.animatePet(m, t, mv ? 1 : 0, null);
+    });
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, addItem: addItem, syncItems: syncItems, furni: furni, CAT: CAT };
+})();
+
+</script>
+{% endraw %}

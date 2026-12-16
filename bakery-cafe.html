@@ -1,0 +1,315 @@
+---
+layout: default
+title: Bakery Café
+permalink: /games/bakery-cafe/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#ffc6dc;--z3-accent2:#ff9ec8;--z3-main:#ff7eb6">
+  <h1 class="z3-title">Bakery Café</h1>
+  <p class="z3-sub">Bake and decorate yummy treats for your animal customers!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Bakery Café 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">🪙 <span id="coins">0</span></span>
+      <span class="z3-chip">⭐ <span id="stars">0</span></span>
+      <button class="z3-hbtn" id="bake-btn" type="button">🧑‍🍳 Bake</button>
+      <button class="z3-hbtn" id="shop-btn" type="button">🛍️ <span class="z3-hide-sm">Shop</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Walk: <b>W A S D</b> · Bake: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" id="act-touch" class="z3-tb">🧑‍🍳</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🧁 Bakery Café</h2>
+        <p class="z3-small">Bake cupcakes, cookies, donuts and cakes, decorate them, and serve your animal customers just what they ordered!</p>
+        <label class="z3-label" for="cname">Your name</label>
+        <input id="cname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <label class="z3-label" for="cafename">Café name (optional)</label>
+        <input id="cafename" class="z3-input" maxlength="20" placeholder="Like Sweet Treats" autocomplete="off">
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🧁 Open the café!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="bake" hidden>
+      <div class="z3-card">
+        <h2>🧑‍🍳 Kitchen</h2>
+        <p id="order" style="font-weight:700"></p>
+        <canvas id="prev" width="260" height="190" style="width:100%;max-width:260px;background:linear-gradient(#ffe8f4,#fff);border-radius:16px"></canvas>
+        <p class="z3-label" id="steplabel"></p>
+        <div class="z3-row" id="choices"></div>
+        <div class="z3-bar" id="bakebar" hidden><i id="bakefill"></i></div>
+        <p id="bake-msg" style="font-weight:700;min-height:1.4em"></p>
+        <div class="z3-row"><button class="z3-btn" id="bake-back" type="button">⬅ Back</button><button class="z3-btn z3-main" id="bake-go" type="button">🔥 Bake it!</button><button class="z3-btn z3-main" id="serve" type="button">🍽️ Serve</button><button class="z3-btn" id="bake-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="shop" hidden>
+      <div class="z3-card">
+        <h2>🛍️ Baker's shop</h2>
+        <p class="z3-small" id="shop-sub"></p>
+        <div id="shoplist"></div>
+        <div class="z3-row"><button class="z3-btn" id="shop-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+#choices .z3-btn{text-shadow:0 1px 2px rgba(255,255,255,.8)}
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xffeef4, 0xffeef4), scene = W.scene, camera = W.camera;
+  scene.fog.near = 60; scene.fog.far = 200; W.hemi.intensity = 0.8;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'bakeryCafe.v1';
+  var state = Z.load(KEY, function () { return { name: '', cafe: '', coins: 20, stars: 0, served: 0, owned: {}, decor: {} }; });
+  function save() { return Z.store(KEY, state); }
+
+  /* ---------- Menu ---------- */
+  var BASES = [{ k: 'cupcake', name: 'Cupcake', emoji: '🧁' }, { k: 'cookie', name: 'Cookie', emoji: '🍪' }, { k: 'donut', name: 'Donut', emoji: '🍩', cost: 30 }, { k: 'cake', name: 'Cake', emoji: '🎂', cost: 60 }];
+  var FROST = [{ k: 'pink', name: 'Pink', c: 0xff9ec8 }, { k: 'choc', name: 'Chocolate', c: 0x7a4a2e }, { k: 'vanilla', name: 'Vanilla', c: 0xfff4dc }, { k: 'blue', name: 'Blue', c: 0x8ec8ff, cost: 15 }, { k: 'mint', name: 'Mint', c: 0x9ce8c4, cost: 15 }, { k: 'lemon', name: 'Lemon', c: 0xfff07a, cost: 15 }, { k: 'rainbow', name: 'Rainbow', c: -1, cost: 40 }];
+  var TOPS = [{ k: 'none', name: 'Nothing', emoji: '✖' }, { k: 'sprinkles', name: 'Sprinkles', emoji: '🌈' }, { k: 'cherry', name: 'Cherry', emoji: '🍒' }, { k: 'strawberry', name: 'Strawberry', emoji: '🍓', cost: 20 }, { k: 'star', name: 'Star', emoji: '⭐', cost: 20 }, { k: 'hearts', name: 'Hearts', emoji: '💗', cost: 20 }];
+  var DECOR = [{ k: 'flowers', name: 'Flower vases', emoji: '💐', cost: 25 }, { k: 'lights', name: 'Fairy lights', emoji: '✨', cost: 35 }, { k: 'rug', name: 'Cozy rug', emoji: '🟣', cost: 20 }, { k: 'plants', name: 'Big plants', emoji: '🪴', cost: 30 }, { k: 'clock', name: 'Cuckoo clock', emoji: '🕰️', cost: 40 }, { k: 'balloons', name: 'Balloons', emoji: '🎈', cost: 25 }];
+  function has(item) { return !item.cost || state.owned[item.k]; }
+  function byK(list, k) { return list.filter(function (x) { return x.k === k; })[0]; }
+
+  /* ---------- Pastries in 3D ---------- */
+  var RAINBOW = [0xff6b8a, 0xffb347, 0xffe14a, 0x8fd694, 0x6ec6ff, 0xb79bff];
+  function frostMat(f, i) { return lam(f.c === -1 ? RAINBOW[(i || 0) % RAINBOW.length] : f.c); }
+  function pastry(o) {
+    var g = new THREE.Group(), f = byK(FROST, o.frost) || FROST[0], top = 0, i;
+    if (o.base === 'cupcake') {
+      var liner = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.38, 0.55, 16, 1, true), lam(0xffffff, { side: THREE.DoubleSide })); liner.position.y = 0.28; g.add(liner);
+      for (i = 0; i < 16; i++) { var a = i / 16 * Math.PI * 2; addTo(g, mk(Z.BOXG, lam(0xffc6dc), Math.cos(a) * 0.45, 0.28, Math.sin(a) * 0.45, 0.04, 0.55, 0.04)).rotation.y = -a; }
+      g.add(mk(Z.CYLG, lam(0xc88a5a), 0, 0.5, 0, 0.47, 0.12, 0.47));
+      for (i = 0; i < 4; i++) { var tr = mk(new THREE.TorusGeometry(0.42 - i * 0.1, 0.13 - i * 0.015, 10, 24), frostMat(f, i), 0, 0.62 + i * 0.13, 0); tr.rotation.x = Math.PI / 2; g.add(tr); }
+      g.add(mk(Z.SPHG, frostMat(f, 4), 0, 1.12, 0, 0.12, 0.14, 0.12)); top = 1.2;
+    } else if (o.base === 'cookie') {
+      g.add(mk(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 24), lam(0xd8a060), 0, 0.07, 0)); g.add(mk(new THREE.CylinderGeometry(0.55, 0.58, 0.05, 24), frostMat(f, 0), 0, 0.165, 0));
+      if (o.frost === 'rainbow') for (i = 0; i < 6; i++) g.add(mk(new THREE.CylinderGeometry(0.55 - i * 0.09, 0.55 - i * 0.09, 0.052, 24), frostMat(f, i), 0, 0.17 + i * 0.003, 0));
+      for (i = 0; i < 6; i++) g.add(mk(Z.SPHG, lam(0x5a3020), rand(-0.4, 0.4), 0.12, rand(-0.4, 0.4), 0.06, 0.04, 0.06)); top = 0.2;
+    } else if (o.base === 'donut') {
+      var d = mk(new THREE.TorusGeometry(0.42, 0.22, 14, 28), lam(0xe0a060), 0, 0.22, 0); d.rotation.x = Math.PI / 2; g.add(d);
+      var ic = mk(new THREE.TorusGeometry(0.42, 0.2, 10, 28, Math.PI * 2), frostMat(f, 0), 0, 0.3, 0); ic.rotation.x = Math.PI / 2; ic.scale.set(1.02, 1.02, 0.6); g.add(ic);
+      if (o.frost === 'rainbow') for (i = 0; i < 6; i++) { var arc = mk(new THREE.TorusGeometry(0.42, 0.205, 10, 8, Math.PI / 3), frostMat(f, i), 0, 0.305, 0); arc.rotation.set(Math.PI / 2, 0, i * Math.PI / 3); arc.scale.set(1.02, 1.02, 0.62); g.add(arc); }
+      top = 0.42;
+    } else {
+      [[0.75, 0.45, 0], [0.55, 0.4, 0.45]].forEach(function (l, n) { g.add(mk(new THREE.CylinderGeometry(l[0], l[0], l[1], 24), lam(0xfff0d8), 0, l[2] + l[1] / 2, 0)); g.add(mk(new THREE.CylinderGeometry(l[0] + 0.02, l[0] + 0.02, 0.1, 24), frostMat(f, n * 2), 0, l[2] + l[1], 0)); for (var k = 0; k < 10; k++) { var a2 = k / 10 * Math.PI * 2; g.add(mk(Z.SPHG, frostMat(f, n * 2 + k), Math.cos(a2) * (l[0] + 0.01), l[2] + l[1] - 0.12, Math.sin(a2) * (l[0] + 0.01), 0.08, 0.16, 0.08)); } });
+      g.add(mk(new THREE.CylinderGeometry(0.85, 0.85, 0.05, 24), lam(0xffffff), 0, 0.01, 0)); top = 0.92;
+    }
+    // toppings
+    var t = o.top;
+    if (t === 'sprinkles') for (i = 0; i < 26; i++) { var r = rand(0, o.base === 'cake' ? 0.5 : 0.4), a3 = rand(0, 6.28), sp = mk(Z.CYLG, lam(pick(RAINBOW)), Math.cos(a3) * r, top - (o.base === 'cupcake' ? 0.3 * (1 - r / 0.45) * 0 : 0), Math.sin(a3) * r, 0.025, 0.12, 0.025); sp.rotation.set(rand(0, 3), rand(0, 3), Math.PI / 2); if (o.base === 'cupcake') sp.position.y = 0.72 + (0.45 - r) * 0.9; if (o.base === 'donut') { sp.position.set(Math.cos(a3) * (0.3 + rand(0, 0.25)), 0.4, Math.sin(a3) * (0.3 + rand(0, 0.25))); } g.add(sp); }
+    if (t === 'cherry') { g.add(mk(Z.SPHG, lam(0xe0203a), 0, top + 0.12, 0, 0.13, 0.13, 0.13)); addTo(g, mk(Z.CYLG, lam(0x4a7a2a), 0.04, top + 0.3, 0, 0.015, 0.25, 0.015)).rotation.z = -0.3; }
+    if (t === 'strawberry') { var sb = mk(new THREE.ConeGeometry(0.16, 0.3, 12), lam(0xe8303a), 0, top + 0.1, 0); sb.rotation.x = Math.PI; g.add(sb); g.add(mk(new THREE.ConeGeometry(0.12, 0.08, 6), lam(0x4a9a3a), 0, top + 0.27, 0)); for (i = 0; i < 8; i++) g.add(mk(Z.SPHG, lam(0xfff0a0), Math.cos(i) * 0.1, top + 0.08 + (i % 3) * 0.04, Math.sin(i) * 0.1, 0.015, 0.015, 0.015)); }
+    if (t === 'star' || t === 'hearts') {
+      var sh = new THREE.Shape();
+      if (t === 'star') { for (i = 0; i < 10; i++) { var rr = i % 2 ? 0.07 : 0.17, an = i / 10 * Math.PI * 2 + Math.PI / 2; sh[i ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr); } }
+      else { sh.moveTo(0, -0.12); sh.bezierCurveTo(-0.2, 0.02, -0.12, 0.16, 0, 0.07); sh.bezierCurveTo(0.12, 0.16, 0.2, 0.02, 0, -0.12); }
+      var geo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }), n2 = t === 'hearts' ? 3 : 1;
+      for (i = 0; i < n2; i++) { var s1 = mk(geo, lam(t === 'star' ? 0xffd84a : 0xff6b9a, { emissive: t === 'star' ? 0x5a4a00 : 0x3a0a1a }), n2 > 1 ? (i - 1) * 0.22 : 0, top + 0.14 + (i === 1 ? 0.05 : 0), 0); s1.rotation.y = n2 > 1 ? (i - 1) * 0.4 : 0; g.add(s1); }
+    }
+    return g;
+  }
+  function describe(o) { var b = byK(BASES, o.base), f = byK(FROST, o.frost), t = byK(TOPS, o.top); return b.emoji + ' ' + (o.base === 'cookie' ? f.name.toLowerCase() + ' frosted ' : f.name.toLowerCase() + ' ') + b.name.toLowerCase() + (o.top !== 'none' ? ' with ' + t.name.toLowerCase() : ''); }
+
+  /* ---------- The café ---------- */
+  var COUNTER = { x: 0, z: -4 }, DOOR = { x: 0, z: 16 };
+  (function build() {
+    var floor = mk(Z.BOXG, lam(0xfff6ee), 0, -0.05, 0, 40, 0.1, 36); scene.add(floor);
+    for (var i = -10; i < 10; i++) for (var j = -9; j < 9; j++) if ((i + j) % 2 === 0) scene.add(mk(Z.BOXG, lam(0xffd6e6), i * 2 + 1, 0.005, j * 2 + 1, 2, 0.01, 2));
+    var wall = lam(0xfff0dc); scene.add(mk(Z.BOXG, wall, 0, 5, -18, 40, 10, 0.4)); scene.add(mk(Z.BOXG, wall, -20, 5, 0, 0.4, 10, 36)); scene.add(mk(Z.BOXG, wall, 20, 5, 0, 0.4, 10, 36));
+    [-1, 1].forEach(function (s) { scene.add(mk(Z.BOXG, wall, s * 12, 5, 18, 16, 10, 0.4)); });
+    scene.add(mk(Z.BOXG, lam(0xff9ec8), 0, 9, 18, 8, 2, 0.4)); // door top
+    for (i = 0; i < 20; i++) scene.add(mk(Z.BOXG, lam(i % 2 ? 0xffffff : 0xff9ec8), -19 + i * 2, 1.2, -17.75, 2, 2.4, 0.08)); // striped wainscot
+    for (i = 0; i < 18; i++) { scene.add(mk(Z.BOXG, lam(i % 2 ? 0xffffff : 0xff9ec8), -19.75, 1.2, -17 + i * 2, 0.08, 2.4, 2)); scene.add(mk(Z.BOXG, lam(i % 2 ? 0xffffff : 0xff9ec8), 19.75, 1.2, -17 + i * 2, 0.08, 2.4, 2)); }
+    [-12, 12].forEach(function (x) { scene.add(mk(Z.BOXG, lam(0xbfe6ff), x, 5, 17.75, 7, 4, 0.1)); scene.add(mk(Z.BOXG, lam(0xffffff), x, 5, 17.7, 7.4, 0.2, 0.15)); scene.add(mk(Z.BOXG, lam(0xffffff), x, 5, 17.7, 0.2, 4.4, 0.15)); });
+    // counter with a glass case
+    scene.add(mk(Z.BOXG, lam(0xffffff), COUNTER.x, 1.1, COUNTER.z, 16, 2.2, 2)); scene.add(mk(Z.BOXG, lam(0xff9ec8), COUNTER.x, 2.25, COUNTER.z, 16.4, 0.15, 2.3));
+    for (i = 0; i < 8; i++) scene.add(mk(Z.BOXG, lam(i % 2 ? 0xffc6dc : 0xffffff), -7 + i * 2, 1.1, COUNTER.z + 1.01, 2, 2.2, 0.02));
+    var glass = mk(Z.BOXG, new THREE.MeshPhongMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.35, shininess: 90 }), -4.5, 3.1, COUNTER.z, 6, 1.6, 1.8); scene.add(glass);
+    ['cupcake', 'cookie', 'donut', 'cupcake', 'cake', 'cookie'].forEach(function (b, n) { var p = pastry({ base: b, frost: pick(['pink', 'choc', 'vanilla', 'mint', 'blue']), top: pick(['sprinkles', 'cherry', 'none']) }); p.scale.setScalar(0.6); p.position.set(-6.8 + n * 0.95, 2.35, COUNTER.z + (n % 2 ? 0.3 : -0.3)); scene.add(p); });
+    // the oven and the decorating table behind the counter
+    var ov = new THREE.Group(); ov.position.set(6, 0, -15.5); scene.add(ov);
+    ov.add(mk(Z.BOXG, lam(0xd8d8e0), 0, 2.2, 0, 5, 4.4, 2.6)); ov.add(mk(Z.BOXG, lam(0x3a3a48), 0, 2, 1.31, 3.6, 2.2, 0.05)); ovenGlow = mk(Z.BOXG, lam(0xff8a3a, { emissive: 0xff5a1a, transparent: true, opacity: 0.0 }), 0, 2, 1.34, 3.4, 2, 0.02); ov.add(ovenGlow);
+    addTo(ov, mk(Z.CYLG, lam(0xb0b0b8), 0, 3.4, 1.4, 0.08, 2.8, 0.08)).rotation.z = Math.PI / 2; for (i = 0; i < 3; i++) addTo(ov, mk(Z.CYLG, lam(0x5a5a68), -1.4 + i * 1.4, 4.0, 1.32, 0.2, 0.1, 0.2)).rotation.x = Math.PI / 2;
+    var ss = Z.textSprite('🔥 Oven', 30); ss.position.set(0, 5.3, 0); ss.scale.set(3.6, 0.72, 1); ov.add(ss);
+    var dt2 = new THREE.Group(); dt2.position.set(-6, 0, -15); scene.add(dt2);
+    dt2.add(mk(Z.BOXG, lam(0xffffff), 0, 1.6, 0, 6, 0.2, 2.6)); [[-2.7, -1.1], [2.7, -1.1], [-2.7, 1.1], [2.7, 1.1]].forEach(function (p) { dt2.add(mk(Z.BOXG, lam(0xff9ec8), p[0], 0.8, p[1], 0.2, 1.6, 0.2)); });
+    FROST.slice(0, 6).forEach(function (f, n) { dt2.add(mk(Z.CYLG, lam(0xffffff), -2.2 + n * 0.88, 1.95, -0.6, 0.3, 0.5, 0.3)); dt2.add(mk(Z.CYLG, frostMat(f, n), -2.2 + n * 0.88, 2.2, -0.6, 0.27, 0.05, 0.27)); });
+    var ds = Z.textSprite('🎨 Decorating', 30); ds.position.set(0, 3.6, 0); ds.scale.set(4.4, 0.88, 1); dt2.add(ds);
+    // shelves on the back wall
+    for (i = 0; i < 2; i++) { scene.add(mk(Z.BOXG, lam(0xc88a5a), -14, 4 + i * 1.8, -17.5, 8, 0.2, 0.8)); for (var k = 0; k < 6; k++) scene.add(mk(Z.CYLG, lam(pick([0xffe0a0, 0xd0f0ff, 0xffd0e0])), -17 + k * 1.2, 4.6 + i * 1.8, -17.4, 0.3, 1, 0.3)); }
+    // tables and chairs
+    [[-11, 6], [11, 6], [-11, 12], [11, 12]].forEach(function (p) {
+      scene.add(mk(Z.CYLG, lam(0xffffff), p[0], 1.6, p[1], 1.6, 0.15, 1.6)); scene.add(mk(Z.CYLG, lam(0xff9ec8), p[0], 0.8, p[1], 0.15, 1.6, 0.15));
+      [-1, 1].forEach(function (s) { scene.add(mk(Z.CYLG, lam(0xc8e8ff), p[0] + s * 2.4, 1, p[1], 0.7, 0.15, 0.7)); scene.add(mk(Z.CYLG, lam(0xffffff), p[0] + s * 2.4, 0.5, p[1], 0.1, 1, 0.1)); });
+      var tp = pastry({ base: pick(['cupcake', 'donut', 'cookie']), frost: pick(['pink', 'mint', 'blue', 'lemon']), top: pick(['sprinkles', 'cherry']) }); tp.scale.setScalar(0.7); tp.position.set(p[0], 1.7, p[1]); scene.add(tp);
+    });
+    // awning sign outside-in
+    cafeSign = Z.textSprite('🧁 ' + (state.cafe || 'Bakery Café'), 40); cafeSign.position.set(0, 8.5, -17.6); cafeSign.scale.set(12, 2.4, 1); scene.add(cafeSign);
+  })();
+  var ovenGlow, cafeSign;
+  var decorObjs = {};
+  function syncDecor() {
+    Object.keys(decorObjs).forEach(function (k) { scene.remove(decorObjs[k]); }); decorObjs = {};
+    DECOR.forEach(function (d) {
+      if (!state.decor[d.k]) return; var g = new THREE.Group(), i; scene.add(g); decorObjs[d.k] = g;
+      if (d.k === 'flowers') [[-11, 6], [11, 6], [-11, 12], [11, 12]].forEach(function (p) { g.add(mk(Z.CYLG, lam(0xbfe6ff, { transparent: true, opacity: 0.7 }), p[0] + 0.6, 1.95, p[1] + 0.5, 0.15, 0.5, 0.15)); for (var k = 0; k < 4; k++) g.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xc39bff])), p[0] + 0.6 + rand(-0.15, 0.15), 2.35 + rand(0, 0.15), p[1] + 0.5 + rand(-0.15, 0.15), 0.12, 0.12, 0.12)); });
+      if (d.k === 'lights') for (i = 0; i < 40; i++) { var x = -19 + i, y = 9 - Math.abs(Math.sin(i * 0.4)) * 0.8; g.add(mk(Z.SPHG, lam(pick([0xfff27a, 0xff9ec8, 0x9ad8ff]), { emissive: 0x806030 }), x, y, -17.6, 0.12, 0.12, 0.12)); }
+      if (d.k === 'rug') g.add(mk(Z.CYLG, lam(0xc8a8ff), 0, 0.03, 9, 6, 0.04, 4));
+      if (d.k === 'plants') [[-18, -15], [18, -15], [-18, 15], [18, 15]].forEach(function (p) { g.add(mk(Z.CYLG, lam(0xe0a070), p[0], 0.6, p[1], 0.7, 1.2, 0.7)); for (var k = 0; k < 6; k++) { var a = k / 6 * 6.28; addTo(g, mk(Z.SPHG, lam(0x5fae4a), p[0] + Math.cos(a) * 0.4, 2 + (k % 2) * 0.5, p[1] + Math.sin(a) * 0.4, 0.5, 0.9, 0.3)).rotation.y = a; } });
+      if (d.k === 'clock') { g.add(mk(Z.BOXG, lam(0x8a5a3a), 12, 6.5, -17.6, 2, 2.6, 0.5)); addTo(g, mk(new THREE.ConeGeometry(1.5, 1, 4), lam(0x6a3a2a), 12, 8.3, -17.6)).rotation.y = Math.PI / 4; addTo(g, mk(Z.CYLG, lam(0xffffff), 12, 6.6, -17.3, 0.7, 0.05, 0.7)).rotation.x = Math.PI / 2; clockHand = mk(Z.BOXG, lam(0x2a2a2a), 12, 6.6, -17.25, 0.06, 0.6, 0.03); g.add(clockHand); }
+      if (d.k === 'balloons') for (i = 0; i < 8; i++) { var bx = rand(-17, 17), bz = rand(-15, 15); g.add(mk(Z.SPHG, lam(pick(RAINBOW)), bx, 8.6, bz, 0.6, 0.75, 0.6)); g.add(mk(Z.CYLG, lam(0xffffff), bx, 7.4, bz, 0.01, 1.8, 0.01)); }
+    });
+  }
+  var clockHand = null;
+
+  /* ---------- Customers ---------- */
+  var CUSTOMERS = ['cat', 'dog', 'bunny', 'bear', 'pig', 'fox', 'duck', 'hamster', 'panda', 'raccoon', 'squirrel', 'goat', 'sheep', 'penguin', 'koala', 'mouse'];
+  var queue = [], MAXQ = 3, spawnT = 2;
+  function makeOrder() {
+    var bs = BASES.filter(has), fs = FROST.filter(has), ts = TOPS.filter(has);
+    return { base: pick(bs).k, frost: pick(fs).k, top: pick(ts).k };
+  }
+  function spawnCustomer() {
+    var t = pick(CUSTOMERS), L = Z.randomLook(t), a = { type: t, color: L.color, breed: L.breed, name: pick(Z.NAMES) }, m = Z.makeAnimal(a);
+    var box = new THREE.Box3().setFromObject(m); m.scale.multiplyScalar(Math.min(2.6, 2.2 / Math.max(0.6, box.getSize(new THREE.Vector3()).y)));
+    m.position.set(DOOR.x, 0, DOOR.z + 2); scene.add(m);
+    var c = { a: a, m: m, order: makeOrder(), state: 'in', yaw: Math.PI, patience: 1, bubble: null, served: false };
+    queue.push(c); news('🔔 Ding! ' + a.name + ' the ' + Z.kindLabel(a).toLowerCase() + ' came in!');
+  }
+  function slotOf(c) { var i = queue.indexOf(c); return { x: COUNTER.x + (i - 1) * 3.4, z: COUNTER.z + 3.4 }; }
+  function bubbleFor(c) { if (c.bubble) c.m.remove(c.bubble); var s = Z.textSprite(describe(c.order), 30); s.position.y = Z.tagHeight(c.m) / c.m.scale.y + 0.6 + (queue.indexOf(c) % 2) * 1.2 / c.m.scale.y; s.scale.set(6 / c.m.scale.x, 1.2 / c.m.scale.y, 1); c.m.add(s); c.bubble = s; }
+  function updateCustomers(dt, t) {
+    spawnT -= dt; if (spawnT <= 0 && started && queue.filter(function (c) { return c.state !== 'out'; }).length < MAXQ) { spawnCustomer(); spawnT = rand(8, 14); }
+    queue.slice().forEach(function (c) {
+      var m = c.m, moving = false, tgt = c.state === 'out' ? { x: DOOR.x, z: DOOR.z + 6 } : slotOf(c);
+      var dx = tgt.x - m.position.x, dz = tgt.z - m.position.z, d = Math.hypot(dx, dz);
+      if (d > 0.3) { var a = Math.atan2(dx, dz); m.position.x += Math.sin(a) * Math.min(d, 4 * dt); m.position.z += Math.cos(a) * Math.min(d, 4 * dt); c.yaw = Z.turnTo(c.yaw, a, dt * 6); moving = true; }
+      else if (c.state === 'in') { c.state = 'wait'; bubbleFor(c); }
+      else if (c.state === 'wait') c.yaw = Z.turnTo(c.yaw, Math.PI, dt * 4);
+      else if (c.state === 'out') { scene.remove(m); queue.splice(queue.indexOf(c), 1); return; }
+      m.rotation.y = c.yaw; m.position.y = c.happy > 0 ? Math.abs(Math.sin(t * 9)) * 0.4 : 0; if (c.happy > 0) c.happy -= dt;
+      Z.animatePet(m, t, moving ? 1 : 0, c.state === 'wait' ? me.pos : null);
+    });
+  }
+
+  /* ---------- Baking ---------- */
+  var cur = { base: null, frost: null, top: null }, step = 0, prev = null, bakeT = -1, made = null;
+  function previewInit() { if (prev) return; var c = $('prev'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setSize(260, 190, false); var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xffe0ef, 0.9)); var dl = new THREE.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 5, 4); sc.add(dl); var plate = mk(Z.CYLG, lam(0xffffff), 0, -0.04, 0, 1.1, 0.08, 1.1); sc.add(plate); prev = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(36, 260 / 190, 0.1, 100), obj: null }; prev.cam.position.set(0, 2.2, 3.4); prev.cam.lookAt(0, 0.5, 0); }
+  function refreshPreview() { previewInit(); if (prev.obj) prev.sc.remove(prev.obj); prev.obj = null; if (!cur.base) return; prev.obj = pastry({ base: cur.base, frost: cur.frost || 'vanilla', top: cur.top || 'none' }); if (!cur.frost) prev.obj.children.forEach(function (ch) { if (ch.material && ch.material.color && ch.position.y > 0.5 && cur.base === 'cupcake') ch.visible = false; }); prev.sc.add(prev.obj); }
+  function waiting() { return queue.filter(function (c) { return c.state === 'wait'; })[0]; }
+  function openBake() {
+    closeModals(); cur = { base: null, frost: null, top: null }; step = 0; made = null; $('bake').hidden = false; renderBake();
+  }
+  function renderBake(msg) {
+    var c = waiting(); $('order').textContent = c ? '📝 ' + c.a.name + ' wants: ' + describe(c.order) : '📝 No one is waiting yet. Bake something for the display case!';
+    var box = $('choices'), lists = [BASES, FROST, TOPS], labels = ['1️⃣ Pick what to bake', '2️⃣ Pick the frosting', '3️⃣ Pick a topping']; box.innerHTML = '';
+    $('steplabel').textContent = step < 3 ? labels[step] : made ? '🍽️ Ready to serve!' : '🔥 Ready to bake!';
+    if (step < 3) lists[step].forEach(function (it) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; var lock = !has(it);
+      b.textContent = (it.emoji || '') + ' ' + it.name + (lock ? ' 🔒' : ''); if (it.c != null) { b.style.background = it.c === -1 ? 'linear-gradient(90deg,#ff6b8a,#ffe14a,#8fd694,#6ec6ff,#b79bff)' : '#' + new THREE.Color(it.c).getHexString(); }
+      b.disabled = lock; b.onclick = function () { cur[['base', 'frost', 'top'][step]] = it.k; step++; refreshPreview(); renderBake(); }; box.appendChild(b);
+    });
+    $('bake-go').hidden = step < 3 || !!made || bakeT >= 0; $('serve').hidden = !made; $('serve').disabled = !c; $('bake-back').hidden = step === 0 || !!made || bakeT >= 0;
+    $('bake-msg').textContent = msg || (step >= 3 && !made && bakeT < 0 ? 'Looks yummy! ' + describe(cur) : '');
+    refreshPreview();
+  }
+  $('bake-back').addEventListener('click', function () { step = Math.max(0, step - 1); cur[['base', 'frost', 'top'][step]] = null; renderBake(); });
+  $('bake-go').addEventListener('click', function () { bakeT = 0; renderBake('🔥 Into the oven… smells so good!'); $('bakebar').hidden = false; });
+  $('serve').addEventListener('click', function () {
+    var c = waiting(); if (!c || !made) return; var o = c.order, match = (o.base === made.base) + (o.frost === made.frost) + (o.top === made.top);
+    var stars = match === 3 ? 3 : match === 2 ? 2 : 1, coins = [0, 5, 9, 15][stars] + (made.base === 'cake' ? 6 : made.base === 'donut' ? 3 : 0);
+    state.coins += coins; state.stars += stars; state.served++; save(); hud();
+    var lines = { 3: ['It\'s PERFECT! Thank you! 💛', 'Exactly what I wanted! Yum!', 'Wow, the best ' + byK(BASES, made.base).name.toLowerCase() + ' ever!'], 2: ['Ooh, so close! It looks delicious! 😋', 'Yummy! Thank you!'], 1: ['Hmm, a surprise treat! I love surprises! 😊', 'That\'s not what I ordered, but it looks tasty! Thank you!'] }[stars];
+    news(c.a.name + ': "' + pick(lines) + '" ' + '⭐'.repeat(stars) + ' 🪙 +' + coins, stars === 3 ? '#ffd84a' : null);
+    // hand it over
+    var p = pastry(made); p.scale.setScalar(0.7); p.position.set(0, Z.tagHeight(c.m) / c.m.scale.y * 0.6, 0.4 / c.m.scale.z); p.scale.divideScalar(c.m.scale.x / 1.0); c.m.add(p);
+    if (c.bubble) { c.m.remove(c.bubble); c.bubble = null; } c.state = 'out'; c.happy = 1.5; hearts(c.m.position);
+    if (stars === 3) Z.confetti(scene, c.m.position.clone().add(new THREE.Vector3(0, 3, 0)), fx);
+    made = null; closeModals();
+  });
+  $('bake-close').addEventListener('click', closeModals);
+  function hearts(pos) { for (var i = 0; i < 6; i++) (function (i) { var h = Z.textSprite('💗', 60, 'none'); h.scale.set(3, 0.6, 1); var sx = pos.x + rand(-1, 1), sz = pos.z + rand(-1, 1); scene.add(h); fx.push({ o: h, t: -i * 0.15, life: 2, up: function (e) { e.o.visible = e.t > 0; e.o.position.set(sx, 3 + Math.max(0, e.t) * 2, sz); e.o.material.opacity = 1 - Math.max(0, e.t) / e.life; } }); })(i); }
+
+  /* ---------- Shop ---------- */
+  function openShop() {
+    closeModals(); var box = $('shoplist'); box.innerHTML = ''; $('shop-sub').textContent = 'You have 🪙 ' + state.coins + ' coins.';
+    [['🍰 New treats', BASES], ['🎨 New frostings', FROST], ['🍒 New toppings', TOPS], ['🏠 Café decorations', DECOR]].forEach(function (grp) {
+      var h = document.createElement('p'); h.className = 'z3-label'; h.textContent = grp[0]; box.appendChild(h);
+      grp[1].filter(function (it) { return it.cost; }).forEach(function (it) {
+        var own = grp[1] === DECOR ? state.decor[it.k] : state.owned[it.k], r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>';
+        r.querySelector('.z3-av').textContent = it.emoji || '🎨'; r.querySelector('b').textContent = it.name; r.querySelector('small').textContent = own ? '✅ Yours!' : '🪙 ' + it.cost;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn z3-main'; b.textContent = own ? '✔' : 'Buy'; b.disabled = own || state.coins < it.cost;
+        b.onclick = function () { state.coins -= it.cost; if (grp[1] === DECOR) { state.decor[it.k] = 1; syncDecor(); } else state.owned[it.k] = 1; save(); hud(); news('🎉 You got ' + it.name.toLowerCase() + '!', '#ffd84a'); openShop(); };
+        r.appendChild(b); box.appendChild(r);
+      });
+    });
+    $('shop').hidden = false;
+  }
+  $('shop-btn').addEventListener('click', openShop); $('shop-close').addEventListener('click', closeModals);
+
+  /* ---------- You ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 0, -8), yaw: 0 };
+  function buildMe() { if (me.obj) scene.remove(me.obj); me.obj = Z.makePerson({ shirt: 0xffffff, pants: 0xff8fb8, hair: 0x6b4a2f, long: true, hat: 0xffffff }); scene.add(me.obj); }
+  function blockedMe(x, z) { return Math.abs(x) > 19 || z < -16.5 || z > 17 || (Math.abs(x - COUNTER.x) < 8.4 && Math.abs(z - COUNTER.z) < 1.4); }
+
+  /* ---------- HUD, modals, start ---------- */
+  function hud() { $('coins').textContent = state.coins; $('stars').textContent = state.stars; }
+  var MODALS = ['start', 'bake', 'shop'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (!started) return false; if (e.key === 'Escape' && anyModal()) { if (bakeT < 0) closeModals(); return true; } if (anyModal()) return false; if (e.code === 'KeyE') { openBake(); return true; } });
+  $('bake-btn').addEventListener('click', function () { openBake(); this.blur(); }); $('act-touch').addEventListener('click', openBake); $('prompt').addEventListener('click', openBake);
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  if (state.name) { $('start-title').textContent = '🧁 Welcome back, ' + state.name + '!'; $('cname').value = state.name; $('cafename').value = state.cafe; }
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('cname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    var cf = $('cafename').value.trim() ? Z.niceName($('cafename').value.slice(0, 20)) : nm + '\'s Bakery'; if (cf === null) { $('start-err').textContent = 'Let\'s pick a different café name! 😊'; return; }
+    state.name = nm; state.cafe = cf; save(); buildMe(); syncDecor(); $('start').hidden = true; started = true; hud();
+    scene.remove(cafeSign); cafeSign = Z.textSprite('🧁 ' + cf, 40); cafeSign.position.set(0, 8.5, -17.6); cafeSign.scale.set(12, 2.4, 1); scene.add(cafeSign);
+    news('🧁 Welcome to ' + cf + '! Customers will come in with orders. Press E (or tap 🧑‍🍳 Bake) to make their treats!');
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) {
+      var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 9 : 5; me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.6;
+      var nx = me.pos.x + Math.sin(me.yaw) * f * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * f * sp * dt; if (!blockedMe(nx, me.pos.z)) me.pos.x = nx; if (!blockedMe(me.pos.x, nz)) me.pos.z = nz;
+      me.obj.position.copy(me.pos); me.obj.rotation.y = me.yaw; Z.animatePerson(me.obj, t, !!f, false);
+    }
+    if (started) { updateCustomers(dt, t); var w = waiting(), pr = $('prompt'); if (w && !anyModal()) { pr.hidden = false; pr.textContent = '🧑‍🍳 Press E to bake for ' + w.a.name + '!'; } else pr.hidden = true; Z.follow(camera, camSt, new THREE.Vector3(me.pos.x * 0.5, 0, Math.max(-8, Math.min(me.pos.z, 0))), Math.PI, 19, 11, dt, 1); camera.lookAt(me.pos.x * 0.5, 1.5, Math.max(-8, Math.min(me.pos.z, 0)) - 3); }
+    else { camera.position.set(Math.sin(t * 0.15) * 6, 11, 16); camera.lookAt(0, 2, -4); }
+    if (bakeT >= 0) { bakeT += dt; $('bakefill').style.width = Math.min(100, bakeT / 2.2 * 100) + '%'; ovenGlow.material.opacity = 0.5 + Math.sin(t * 8) * 0.2; if (bakeT > 2.2) { bakeT = -1; made = { base: cur.base, frost: cur.frost, top: cur.top }; ovenGlow.material.opacity = 0; $('bakebar').hidden = true; renderBake('✨ Ding! Your ' + byK(BASES, made.base).name.toLowerCase() + ' is ready!'); } }
+    if (clockHand) clockHand.rotation.z = -t * 0.5;
+    if (prev && !$('bake').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.8; prev.r.render(prev.sc, prev.cam); }
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, queue: queue, spawnCustomer: spawnCustomer, waiting: waiting, pastry: pastry };
+})();
+
+</script>
+{% endraw %}

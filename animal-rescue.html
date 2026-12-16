@@ -77,6 +77,7 @@ permalink: /games/animal-rescue/
 <script>
 (function () {
   'use strict';
+  function addTo(p, o) { p.add(o); return o; }
   var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
   var game = $('g'), W = Z.setup(game, $('cv'), 0xa8dcff, 0xc8ecff), scene = W.scene, camera = W.camera;
   var fx = [], newsBox = $('news');
@@ -176,7 +177,7 @@ permalink: /games/animal-rescue/
     // arrow that points where to go next
     truck.arrow = new THREE.Group(); truck.arrow.position.y = 4.6; t.add(truck.arrow);
     var ar = mk(Z.CONEG, lam(0xffd84a, { emissive: 0x6a5a10 }), 0, 0, 0.6, 0.45, 1.2, 0.45); ar.rotation.x = Math.PI / 2; truck.arrow.add(ar);
-    truck.arrow.add(mk(Z.CYLG, lam(0xffd84a, { emissive: 0x6a5a10 }), 0, 0, -0.3, 0.18, 1, 0.18)).rotation.x = Math.PI / 2;
+    addTo(truck.arrow, mk(Z.CYLG, lam(0xffd84a, { emissive: 0x6a5a10 }), 0, 0, -0.3, 0.18, 1, 0.18)).rotation.x = Math.PI / 2;
   })();
   function truckColor(c) { state.truck = c; bodyMat.color.setHex(c); save(); }
 

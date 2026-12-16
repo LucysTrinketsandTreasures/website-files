@@ -1,0 +1,235 @@
+---
+layout: default
+title: Magic Garden
+permalink: /games/magic-garden/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#c8f0b0;--z3-accent2:#8fd694;--z3-main:#5fbf6a">
+  <h1 class="z3-title">Magic Garden</h1>
+  <p class="z3-sub">Plant magic seeds and watch them grow into giant, glowing plants!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Magic Garden 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">🪙 <span id="coins">0</span></span>
+      <button class="z3-hbtn" id="book-btn" type="button">📒 <span class="z3-hide-sm">Garden book</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Walk: <b>W A S D</b> · Plant / water / pick: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🌱 Magic Garden</h2>
+        <p class="z3-small">Plant magic seeds, water them, and watch giant sunflowers, rainbow carrots, glowing flowers and crystal roses grow!</p>
+        <label class="z3-label" for="gname">Your name</label>
+        <input id="gname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🌱 Let's garden!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="seeds" hidden>
+      <div class="z3-card"><h2>🌱 What will you plant?</h2><div id="seedlist"></div><div class="z3-row"><button class="z3-btn" id="seeds-close" type="button">✖ Close</button></div></div>
+    </div>
+    <div class="z3-modal" id="shop" hidden>
+      <div class="z3-card"><h2>🌱 Seed shed</h2><p class="z3-small" id="shop-sub"></p><div id="shoplist"></div><div class="z3-row"><button class="z3-btn" id="shop-close" type="button">✖ Close</button></div></div>
+    </div>
+    <div class="z3-modal" id="book" hidden>
+      <div class="z3-card"><h2>📒 Garden book</h2><div id="booklist"></div><div class="z3-row"><button class="z3-btn" id="book-close" type="button">✖ Close</button></div></div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xaee0ff, 0xd8f0ff), scene = W.scene, camera = W.camera;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'magicGarden.v1';
+  var state = Z.load(KEY, function () { return { name: '', coins: 25, plots: {}, log: {}, owned: { sunflower: 1, carrot: 1 }, beds: 12 }; });
+  function save() { state.saved = Date.now(); return Z.store(KEY, state); }
+  var SEEDS = [
+    { k: 'sunflower', name: 'Giant sunflower', emoji: '🌻', grow: 60, price: 0, sell: 6 },
+    { k: 'carrot', name: 'Rainbow carrot', emoji: '🥕', grow: 45, price: 0, sell: 5 },
+    { k: 'strawberry', name: 'Strawberry bush', emoji: '🍓', grow: 75, price: 15, sell: 8, regrow: true },
+    { k: 'glow', name: 'Glow flower', emoji: '✨', grow: 90, price: 20, sell: 10 },
+    { k: 'pumpkin', name: 'Giant pumpkin', emoji: '🎃', grow: 120, price: 30, sell: 15 },
+    { k: 'lily', name: 'Star lily', emoji: '🌟', grow: 100, price: 35, sell: 12 },
+    { k: 'apple', name: 'Apple tree', emoji: '🍎', grow: 150, price: 50, sell: 14, regrow: true },
+    { k: 'crystal', name: 'Crystal rose', emoji: '💎', grow: 180, price: 80, sell: 25 }
+  ];
+  var S = {}; SEEDS.forEach(function (s) { S[s.k] = s; });
+
+  /* ---------- Garden ---------- */
+  var COLS = 4, ROWS = 4, CS = 4.2, beds = [];
+  function bedPos(n) { var c = n % COLS, r = Math.floor(n / COLS); return { x: (c - (COLS - 1) / 2) * CS * 1.5, z: ((ROWS - 1) / 2 - r) * CS * 1.5 - 2 }; }
+  (function build() {
+    var g = new THREE.PlaneGeometry(300, 300, 30, 30); g.rotateX(-Math.PI / 2); var col = [], pos = g.attributes.position;
+    for (var i = 0; i < pos.count; i++) { var c = new THREE.Color(0x96d46e); c.offsetHSL(rand(-0.01, 0.01), 0, rand(-0.03, 0.03)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    scene.add(mk(Z.BOXG, lam(0xe6d6b0), 0, 0.02, -2, 30, 0.03, 30));
+    // picket fence
+    for (i = 0; i < 64; i++) { var t = i / 64, x, z; if (t < 0.25) { x = -16 + t * 4 * 32; z = -18; } else if (t < 0.5) { x = 16; z = -18 + (t - 0.25) * 4 * 32; } else if (t < 0.75) { x = 16 - (t - 0.5) * 4 * 32; z = 14; } else { x = -16; z = 14 - (t - 0.75) * 4 * 32; } if (z === 14 && Math.abs(x) < 2.5) continue; scene.add(mk(Z.BOXG, lam(0xffffff), x, 0.7, z, 0.25, 1.4, 0.25)); scene.add(mk(Z.CONEG, lam(0xffffff), x, 1.55, z, 0.18, 0.3, 0.18)); }
+    // shed, pond, well, trees
+    var sh = new THREE.Group(); sh.position.set(-24, 0, -8); scene.add(sh); sh.add(mk(Z.BOXG, lam(0xb0d8a0), 0, 2, 0, 6, 4, 5)); var r1 = mk(Z.BOXG, lam(0xe0605a), -1.6, 4.6, 0, 3.8, 0.3, 5.6); r1.rotation.z = 0.6; sh.add(r1); var r2 = mk(Z.BOXG, lam(0xe0605a), 1.6, 4.6, 0, 3.8, 0.3, 5.6); r2.rotation.z = -0.6; sh.add(r2); sh.add(mk(Z.BOXG, lam(0x8a5a3a), 3.01, 1.4, 0, 0.1, 2.8, 1.6));
+    var s1 = Z.textSprite('🌱 Seed shed', 34); s1.position.set(0, 7, 0); s1.scale.set(6, 1.2, 1); sh.add(s1);
+    scene.add(mk(Z.CYLG, lam(0x6ec6ff), 24, 0.05, 6, 6, 0.1, 4)); for (i = 0; i < 5; i++) scene.add(mk(Z.CYLG, lam(0x6aa84a), 22 + rand(0, 4), 0.12, 4 + rand(0, 4), 0.6, 0.05, 0.6));
+    for (i = 0; i < 50; i++) { var a = rand(0, 6.28), r = rand(32, 110), tx = Math.cos(a) * r, tz = Math.sin(a) * r; scene.add(mk(Z.CYLG, lam(0x7a5232), tx, 1.6, tz, 0.35, 3.2, 0.35)); scene.add(mk(Z.SPHG, lam(pick([0x6cc45a, 0x5fae4a, 0x8fd06a])), tx, 4.4, tz, 2.6, 2.4, 2.6)); }
+    for (i = 0; i < 10; i++) { var ma = i / 10 * Math.PI * 2; scene.add(mk(new THREE.ConeGeometry(rand(30, 50), rand(40, 70), 6), lam(pick([0x8ab0c8, 0x9ac0d4])), Math.cos(ma) * 200, 15, Math.sin(ma) * 200)); }
+    for (var n = 0; n < COLS * ROWS; n++) { var p = bedPos(n), bg = new THREE.Group(); bg.position.set(p.x, 0, p.z); scene.add(bg);
+      bg.add(mk(Z.BOXG, lam(0x9a6a3a), 0, 0.25, 0, CS, 0.5, CS)); bg.add(mk(Z.BOXG, lam(0x5a3a22), 0, 0.42, 0, CS - 0.4, 0.2, CS - 0.4)); for (var k = 0; k < 3; k++) bg.add(mk(Z.BOXG, lam(0x4a2e1a), 0, 0.53, -1.1 + k * 1.1, CS - 0.6, 0.04, 0.2));
+      var lock = Z.textSprite('🔒', 60, 'none'); lock.position.y = 1.4; lock.scale.set(4, 0.8, 1); bg.add(lock);
+      beds.push({ n: n, g: bg, x: p.x, z: p.z, plant: null, lock: lock }); }
+  })();
+
+  /* ---------- Plants ---------- */
+  function plantMesh(k, s, ready) {
+    var g = new THREE.Group(), i, stem = lam(0x4f9a3c);
+    if (s < 0.2) { g.add(mk(Z.SPHG, lam(0x6a4a2a), 0, 0.55, 0, 0.5, 0.2, 0.5)); g.add(mk(Z.SPHG, lam(0x9ae07a), 0, 0.72, 0, 0.12, 0.12, 0.12)); return g; }
+    var h = 0.6 + s;
+    if (k === 'sunflower') { g.add(mk(Z.CYLG, stem, 0, 0.5 + 2.2 * s, 0, 0.1, 4.4 * s, 0.1)); for (i = 0; i < 3; i++) g.add(mk(Z.SPHG, stem, (i % 2 ? 0.4 : -0.4), 0.8 + i * 1.2 * s, 0, 0.4 * s, 0.1, 0.22 * s)); if (s > 0.6) { var hd = new THREE.Group(); hd.position.set(0, 0.6 + 4.4 * s, 0.1); hd.rotation.x = -0.3; g.add(hd); addTo(hd, mk(Z.CYLG, lam(0x6a4020), 0, 0, 0, 0.55 * s, 0.2, 0.55 * s)).rotation.x = Math.PI / 2; for (i = 0; i < 16; i++) { var a = i / 16 * 6.28, pt = mk(Z.SPHG, lam(0xffd02a), Math.cos(a) * 0.85 * s, Math.sin(a) * 0.85 * s, 0, 0.3 * s, 0.13 * s, 0.05); pt.rotation.z = a; hd.add(pt); } } }
+    if (k === 'carrot') { for (i = 0; i < 5; i++) { var lf = mk(Z.CONEG, lam(0x5fbf4a), Math.cos(i * 1.25) * 0.15, 0.7 + 0.5 * s, Math.sin(i * 1.25) * 0.15, 0.08, 1.1 * s, 0.08); lf.rotation.set(Math.sin(i * 1.25) * 0.4, 0, -Math.cos(i * 1.25) * 0.4); g.add(lf); } if (s > 0.6) { var cols = [0xff6b8a, 0xffb347, 0xffe14a, 0x8fd694, 0x6ec6ff, 0xb79bff]; for (i = 0; i < 6; i++) g.add(mk(Z.CYLG, lam(cols[i]), 0, 0.62 - i * 0.07, 0, 0.26 - i * 0.03, 0.08, 0.26 - i * 0.03)); } }
+    if (k === 'strawberry') { for (i = 0; i < 7; i++) g.add(mk(Z.SPHG, lam(0x4f9a3c), Math.cos(i) * 0.6 * s, 0.7 + 0.25 * s, Math.sin(i) * 0.6 * s, 0.4 * s, 0.25 * s, 0.4 * s)); if (s > 0.6) for (i = 0; i < 6; i++) { var b = mk(new THREE.ConeGeometry(0.14, 0.26, 10), lam(0xe8303a), Math.cos(i * 1.05) * 0.7, 0.68, Math.sin(i * 1.05) * 0.7); b.rotation.x = Math.PI; g.add(b); } }
+    if (k === 'glow') { g.add(mk(Z.CYLG, stem, 0, 0.5 + 1 * s, 0, 0.06, 2 * s, 0.06)); if (s > 0.5) for (i = 0; i < 5; i++) { var a2 = i / 5 * 6.28; g.add(mk(Z.SPHG, lam(0x9ad8ff, { emissive: 0x3a8aff, emissiveIntensity: 0.8 }), Math.cos(a2) * 0.3 * s, 0.6 + 2 * s, Math.sin(a2) * 0.3 * s, 0.25 * s, 0.12 * s, 0.25 * s)); } if (s > 0.5) g.add(mk(Z.SPHG, lam(0xffffff, { emissive: 0xaaddff }), 0, 0.65 + 2 * s, 0, 0.15 * s, 0.15 * s, 0.15 * s)); }
+    if (k === 'pumpkin') { for (i = 0; i < 4; i++) g.add(mk(Z.SPHG, lam(0x4f9a3c), Math.cos(i * 1.6) * 1.2 * s, 0.6, Math.sin(i * 1.6) * 1.2 * s, 0.5 * s, 0.08, 0.5 * s)); if (s > 0.4) { var ps = 0.3 + s; for (i = 0; i < 8; i++) { var a3 = i / 8 * 6.28; g.add(mk(Z.SPHG, lam(0xff8a2a), Math.cos(a3) * 0.35 * ps, 0.55 + 0.6 * ps, Math.sin(a3) * 0.35 * ps, 0.42 * ps, 0.6 * ps, 0.42 * ps)); } g.add(mk(Z.CYLG, lam(0x5a7a2a), 0, 0.6 + 1.25 * ps, 0, 0.08, 0.35, 0.08)); } }
+    if (k === 'lily') { g.add(mk(Z.CYLG, stem, 0, 0.5 + 1.2 * s, 0, 0.06, 2.4 * s, 0.06)); if (s > 0.5) { var st = new THREE.Shape(); for (i = 0; i < 10; i++) { var rr = i % 2 ? 0.2 : 0.55, an = i / 10 * Math.PI * 2 + Math.PI / 2; st[i ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr); } var sm = mk(new THREE.ExtrudeGeometry(st, { depth: 0.08, bevelEnabled: false }), lam(0xfff07a, { emissive: 0x6a5a10 }), 0, 0.6 + 2.4 * s, 0); sm.scale.setScalar(s); g.add(sm); } }
+    if (k === 'apple') { var ts = 0.4 + s; g.add(mk(Z.CYLG, lam(0x7a5232), 0, 0.5 + 1.4 * ts, 0, 0.22 * ts, 2.8 * ts, 0.22 * ts)); g.add(mk(Z.SPHG, lam(0x5fae4a), 0, 0.5 + 3.6 * ts, 0, 1.6 * ts, 1.3 * ts, 1.6 * ts)); if (s > 0.8) for (i = 0; i < 7; i++) { var a4 = i / 7 * 6.28; g.add(mk(Z.SPHG, lam(0xe0303a), Math.cos(a4) * 1.4 * ts, 0.5 + 3.4 * ts + Math.sin(i) * 0.4, Math.sin(a4) * 1.4 * ts, 0.2, 0.2, 0.2)); } }
+    if (k === 'crystal') { g.add(mk(Z.CYLG, lam(0x7ad8b0, { emissive: 0x206a50 }), 0, 0.5 + 1 * s, 0, 0.06, 2 * s, 0.06)); if (s > 0.5) for (i = 0; i < 6; i++) { var a5 = i / 6 * 6.28, cr = mk(new THREE.OctahedronGeometry(0.3 * s, 0), new THREE.MeshPhongMaterial({ color: pick([0xc9a8ff, 0xff9ad8, 0x9ad8ff]), emissive: 0x4a2a7a, shininess: 100, transparent: true, opacity: 0.9 }), Math.cos(a5) * 0.3 * s, 0.6 + 2 * s + (i % 2) * 0.2, Math.sin(a5) * 0.3 * s); cr.scale.y = 1.8; g.add(cr); } }
+    return g;
+  }
+  function plantStage(p) { var s = Math.min(1, p.prog); return s < 0.15 ? 0 : s < 0.5 ? 0.35 : s < 1 ? 0.7 : 1; }
+  function syncBed(b) {
+    var p = state.plots[b.n]; b.lock.visible = b.n >= state.beds;
+    if (b.mesh) { b.g.remove(b.mesh); b.mesh = null; } if (b.drops) { b.g.remove(b.drops); b.drops = null; }
+    if (!p) return; var st = plantStage(p); b.st = st; b.mesh = plantMesh(p.k, st, p.prog >= 1); var sc = p.k === 'apple' ? 1.1 : 1.7; b.mesh.scale.setScalar(sc); b.mesh.userData.y0 = 0.5 - 0.5 * sc; b.mesh.position.y = b.mesh.userData.y0; b.g.add(b.mesh);
+    if (p.water > 0 && p.prog < 1) { b.drops = Z.textSprite('💧', 60, 'none'); b.drops.position.set(1.4, 1.2, 1.4); b.drops.scale.set(3, 0.6, 1); b.g.add(b.drops); }
+  }
+  function grow(dt) {
+    beds.forEach(function (b) {
+      var p = state.plots[b.n]; if (!p || p.prog >= 1) return; var sp = (p.water > 0 ? 2 : 1) * (raining ? 2 : 1);
+      p.prog = Math.min(1, p.prog + dt * sp / S[p.k].grow); if (p.water > 0) p.water -= dt;
+      if (plantStage(p) !== b.st || (p.water <= 0 && b.drops)) { syncBed(b); if (p.prog >= 1) news(S[p.k].emoji + ' Your ' + S[p.k].name.toLowerCase() + ' is ready to pick!', '#ffd84a'); }
+    });
+  }
+
+  /* ---------- Rain and day/night ---------- */
+  var raining = false, rainT = rand(40, 80), rain = null, cloud = null;
+  function startRain() {
+    raining = true; rainT = rand(15, 22); news('🌧️ A little rain cloud came by! Everything grows twice as fast.');
+    cloud = new THREE.Group(); for (var i = 0; i < 8; i++) cloud.add(mk(Z.SPHG, lam(0xffffff), rand(-6, 6), rand(-0.5, 0.5), rand(-4, 4), rand(2, 3.5), rand(1.4, 2), rand(2, 3))); cloud.position.set(0, 14, -2); scene.add(cloud);
+    var gg = new THREE.BufferGeometry(), pts = []; for (i = 0; i < 400; i++) pts.push(rand(-14, 14), rand(0, 13), rand(-16, 12)); gg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    rain = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0x8ec8ff, size: 0.25 })); scene.add(rain);
+  }
+  function stopRain() { raining = false; rainT = rand(60, 110); if (rain) scene.remove(rain); if (cloud) scene.remove(cloud); rain = cloud = null; news('🌈 The rain stopped. Look, a rainbow!'); rainbow(); }
+  function rainbow() { var cols = [0xff6b8a, 0xffb347, 0xffe14a, 0x8fd694, 0x6ec6ff, 0xb79bff], g = new THREE.Group(); cols.forEach(function (c, i) { g.add(mk(new THREE.TorusGeometry(40 - i * 1.4, 0.7, 6, 40, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55 }), 0, 0, 0)); }); g.position.set(0, 0, -60); scene.add(g); fx.push({ o: g, t: 0, life: 12, up: function (e) { e.o.children.forEach(function (m) { m.material.opacity = 0.55 * Math.min(1, (e.life - e.t) / 3); }); } }); }
+
+  /* ---------- You ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 0, 12), yaw: Math.PI }, can = null;
+  function buildMe() { if (me.obj) scene.remove(me.obj); me.obj = Z.makePerson({ shirt: 0x8fd694, pants: 0x4a6a9a, hair: 0x6b4a2f, long: true, hat: 0xf0d070 }); scene.add(me.obj); can = new THREE.Group(); can.add(mk(Z.CYLG, lam(0x6ec6ff), 0, 0, 0, 0.25, 0.4, 0.25)); addTo(can, mk(Z.CYLG, lam(0x6ec6ff), 0.3, 0.1, 0, 0.05, 0.5, 0.05)).rotation.z = -1; can.position.set(0.7, 1.2, 0.2); me.obj.add(can); }
+  function blockedMe(x, z) { if (Math.abs(x) > 140 || Math.abs(z) > 140) return true; var fence = (Math.abs(x) < 16.4 && Math.abs(z + 2) < 16.4) && !(Math.abs(x) < 15.6 && Math.abs(z + 2) < 15.6); if (fence && !(z > 12 && Math.abs(x) < 2.5)) return true; return beds.some(function (b) { return Math.abs(x - b.x) < CS / 2 + 0.2 && Math.abs(z - b.z) < CS / 2 + 0.2; }); }
+
+  /* ---------- Actions ---------- */
+  var near = null;
+  function findNear() { near = null; var best = 4.5; beds.forEach(function (b) { var d = Math.hypot(me.pos.x - b.x, me.pos.z - b.z); if (d < best) { best = d; near = b; } }); if (Math.hypot(me.pos.x + 21, me.pos.z + 8) < 4.5) near = 'shed'; }
+  function promptText() {
+    if (near === 'shed') return '🌱 Press E to buy seeds';
+    var b = near; if (b.n >= state.beds) return '🔒 Press E to unlock this garden bed (🪙 ' + bedCost() + ')';
+    var p = state.plots[b.n]; if (!p) return '🌱 Press E to plant a seed'; if (p.prog >= 1) return '🧺 Press E to pick your ' + S[p.k].name.toLowerCase();
+    return p.water > 0 ? S[p.k].emoji + ' Growing… ' + Math.floor(p.prog * 100) + '% (watered 💧)' : '💧 Press E to water your ' + S[p.k].name.toLowerCase() + ' (' + Math.floor(p.prog * 100) + '%)';
+  }
+  function bedCost() { return 20 + (state.beds - 12) * 10; }
+  function act() {
+    if (!near || anyModal()) return; if (near === 'shed') return openShop();
+    var b = near, p = state.plots[b.n];
+    if (b.n >= state.beds) { if (b.n !== state.beds) { news('🔒 Unlock the beds in order. Try the next one over!'); return; } if (state.coins < bedCost()) { news('🪙 You need ' + bedCost() + ' coins to unlock this bed.'); return; } state.coins -= bedCost(); state.beds++; save(); hud(); beds.forEach(syncBed); news('🎉 New garden bed unlocked!'); return; }
+    if (!p) return openSeeds(b);
+    if (p.prog >= 1) { var sd = S[p.k]; state.coins += sd.sell; state.log[p.k] = (state.log[p.k] || 0) + 1; if (sd.regrow) { p.prog = 0.5; } else delete state.plots[b.n]; save(); hud(); syncBed(b); Z.confetti(scene, new THREE.Vector3(b.x, 2, b.z), fx); news('🧺 You picked a ' + sd.name.toLowerCase() + '! 🪙 +' + sd.sell + (sd.regrow ? ' It will grow more!' : ''), '#ffd84a'); return; }
+    if (p.water > 0) { news('💧 It\'s already watered! It\'s growing twice as fast.'); return; }
+    p.water = 30; save(); syncBed(b); splash(b); news('💧 Splash! Watered plants grow twice as fast for a while.');
+  }
+  function splash(b) { for (var i = 0; i < 14; i++) (function () { var d = mk(Z.SPHG, lam(0x8ec8ff, { transparent: true, opacity: 0.8 }), b.x + rand(-1.5, 1.5), 2.5, b.z + rand(-1.5, 1.5), 0.1, 0.18, 0.1); scene.add(d); fx.push({ o: d, t: 0, life: 0.7, up: function (e, dt) { e.o.position.y -= dt * 4; } }); })(); }
+  function openSeeds(b) {
+    closeModals(); var box = $('seedlist'); box.innerHTML = '';
+    SEEDS.forEach(function (s) { var own = state.owned[s.k], r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = own ? s.emoji : '🔒'; r.querySelector('b').textContent = s.name; r.querySelector('small').textContent = own ? 'Grows in about ' + Math.round(s.grow / 60 * 10) / 10 + ' min · picks for 🪙 ' + s.sell + (s.regrow ? ' · grows again!' : '') : 'Buy at the 🌱 seed shed';
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'z3-btn z3-main'; bt.textContent = '🌱 Plant'; bt.disabled = !own; bt.onclick = function () { state.plots[b.n] = { k: s.k, prog: 0, water: 0 }; save(); syncBed(b); closeModals(); news('🌱 You planted a ' + s.name.toLowerCase() + ' seed! Water it to help it grow.'); }; r.appendChild(bt); box.appendChild(r); });
+    $('seeds').hidden = false;
+  }
+  $('seeds-close').addEventListener('click', closeModals);
+  function openShop() {
+    closeModals(); var box = $('shoplist'); box.innerHTML = ''; $('shop-sub').textContent = 'You have 🪙 ' + state.coins + '. Seeds you buy can be planted again and again!';
+    SEEDS.forEach(function (s) { if (!s.price) return; var own = state.owned[s.k], r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = s.emoji; r.querySelector('b').textContent = s.name; r.querySelector('small').textContent = own ? '✅ Yours!' : '🪙 ' + s.price;
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'z3-btn z3-main'; bt.textContent = own ? '✔' : 'Buy'; bt.disabled = own || state.coins < s.price; bt.onclick = function () { state.coins -= s.price; state.owned[s.k] = 1; save(); hud(); news('🎉 New seeds: ' + s.emoji + ' ' + s.name + '!', '#ffd84a'); openShop(); }; r.appendChild(bt); box.appendChild(r); });
+    $('shop').hidden = false;
+  }
+  $('shop-close').addEventListener('click', closeModals);
+  $('book-btn').addEventListener('click', function () {
+    closeModals(); var box = $('booklist'); box.innerHTML = '';
+    SEEDS.forEach(function (s) { var n = state.log[s.k] || 0, r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = n ? s.emoji : '❔'; r.querySelector('b').textContent = n ? s.name : '???'; r.querySelector('small').textContent = n ? 'Picked ' + n : 'Not grown yet'; box.appendChild(r); });
+    $('book').hidden = false;
+  });
+  $('book-close').addEventListener('click', closeModals);
+
+  /* ---------- HUD, modals, start ---------- */
+  function hud() { $('coins').textContent = state.coins; }
+  var MODALS = ['start', 'seeds', 'shop', 'book'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (!started) return false; if (e.key === 'Escape') { closeModals(); return true; } if (anyModal()) return false; if (e.code === 'KeyE') { act(); return true; } });
+  $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  // plants keep growing while you're away (a little slower, like they're resting)
+  if (state.saved) { var away = Math.min(3600, (Date.now() - state.saved) / 1000) * 0.5; Object.keys(state.plots).forEach(function (n) { var p = state.plots[n]; p.prog = Math.min(1, p.prog + away / S[p.k].grow); p.water = 0; }); }
+  beds.forEach(syncBed);
+  if (state.name) { $('start-title').textContent = '🌱 Welcome back, ' + state.name + '!'; $('gname').value = state.name; }
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('gname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; save(); buildMe(); $('start').hidden = true; started = true; hud();
+    news('🌱 Hi ' + nm + '! Walk up to a garden bed and press E to plant a seed. Water it, watch it grow, then pick it!');
+    setTimeout(function () { news('🌻 Sell what you pick for coins, then buy magic seeds at the 🌱 seed shed!'); }, 5000);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {}, saveT = 0;
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) {
+      var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 10 : 6; me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.6;
+      var nx = me.pos.x + Math.sin(me.yaw) * f * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * f * sp * dt; if (!blockedMe(nx, me.pos.z)) me.pos.x = nx; if (!blockedMe(me.pos.x, nz)) me.pos.z = nz;
+      me.obj.position.copy(me.pos); me.obj.rotation.y = me.yaw; Z.animatePerson(me.obj, t, !!f, false);
+    }
+    if (started) {
+      grow(dt); findNear(); var pr = $('prompt'); if (near && !anyModal()) { pr.hidden = false; pr.textContent = promptText(); } else pr.hidden = true;
+      rainT -= dt; if (!raining && rainT < 0) startRain(); else if (raining && rainT < 0) stopRain();
+      if (rain) { var ps = rain.geometry.attributes.position; for (var i = 0; i < ps.count; i++) { var y = ps.getY(i) - dt * 14; ps.setY(i, y < 0 ? 13 : y); } ps.needsUpdate = true; cloud.position.x = Math.sin(t * 0.2) * 3; }
+      saveT += dt; if (saveT > 15) { saveT = 0; save(); }
+      Z.follow(camera, camSt, me.pos, me.yaw, 11, 7, dt, 1.4);
+    } else { camera.position.set(Math.sin(t * 0.1) * 30, 18, Math.cos(t * 0.1) * 30); camera.lookAt(0, 1, -2); }
+    beds.forEach(function (b, i) { if (b.mesh) { b.mesh.rotation.z = Math.sin(t * 1.2 + i) * 0.02; var p = state.plots[b.n]; if (p && p.prog >= 1) b.mesh.position.y = b.mesh.userData.y0 + Math.abs(Math.sin(t * 3 + i)) * 0.08; } });
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, beds: beds, syncBed: syncBed, act: act };
+})();
+
+</script>
+{% endraw %}

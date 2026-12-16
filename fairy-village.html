@@ -1,0 +1,291 @@
+---
+layout: default
+title: Fairy Village
+permalink: /games/fairy-village/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#f0dcff;--z3-accent2:#c8a8ff;--z3-main:#b08aff">
+  <h1 class="z3-title">Fairy Village</h1>
+  <p class="z3-sub">Be a tiny fairy, help your bug friends, and build mushroom houses!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Fairy Village 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip">✨ <span id="dust">0</span> dust</span>
+      <span class="z3-chip">💛 <span id="helped">0</span>/5 helped</span>
+      <span class="z3-chip">🍄 <span id="houses">0</span></span>
+      <button class="z3-hbtn" id="quest-btn" type="button">📜 <span class="z3-hide-sm">Friends</span></button>
+      <button class="z3-hbtn" id="build-btn" type="button">🍄 Build</button>
+      <button class="z3-hbtn" id="home-btn" type="button">🏡 <span class="z3-hide-sm">Village</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Fly: <b>W A S D</b> · Up: <b>Space</b> · Down: <b>C</b> · Fast: <b>Shift</b> · Talk: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="jump" class="z3-tb">⬆️</button>
+        <button type="button" data-k="sink" class="z3-tb">⬇️</button>
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">💬</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🧚 Fairy Village</h2>
+        <p class="z3-small">You're a tiny fairy in a giant garden! Help your bug friends, earn fairy dust, and build a village of mushroom houses.</p>
+        <label class="z3-label" for="fname">Fairy name</label>
+        <input id="fname" class="z3-input" maxlength="12" placeholder="Like Twinkle" autocomplete="off">
+        <p class="z3-label">Wing color</p><div class="z3-row" id="wingc"></div>
+        <p class="z3-label">Outfit color</p><div class="z3-row" id="dressc"></div>
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">✨ Fly away!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="build" hidden>
+      <div class="z3-card">
+        <h2>🍄 Build a mushroom house</h2>
+        <p class="z3-small" id="build-sub"></p>
+        <canvas id="prev" width="260" height="200" style="width:100%;max-width:260px;background:linear-gradient(#e8f6ff,#fff);border-radius:16px"></canvas>
+        <div id="hopts"></div>
+        <div class="z3-row"><button class="z3-btn z3-main" id="h-build" type="button">🍄 Build it in the village!</button><button class="z3-btn" id="build-close" type="button">✖ Close</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="questm" hidden>
+      <div class="z3-card"><h2>📜 Bug friends</h2><div id="questlist"></div><div class="z3-row"><button class="z3-btn" id="quest-close" type="button">✖ Close</button></div></div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0xc8ecff, 0xe8f6e8), scene = W.scene, camera = W.camera;
+  scene.fog.near = 40; scene.fog.far = 160;
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'fairyVillage.v1';
+  var state = Z.load(KEY, function () { return { name: '', wings: 0xb8a0ff, dress: 0xff9ec8, dust: 0, quests: {}, houses: [] }; });
+  function save() { return Z.store(KEY, state); }
+  var EDGE = 70, VILLAGE = { x: 0, z: 18 };
+
+  /* ---------- Glow sprite ---------- */
+  var glowTex = (function () { var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  function glow(c, s, o) { var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, opacity: o || 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(s, s, 1); return sp; }
+
+  /* ---------- The giant garden (you are tiny!) ---------- */
+  var flowers = [], colliders = [], villageLights = [];
+  (function build() {
+    var g = new THREE.PlaneGeometry(EDGE * 2 + 80, EDGE * 2 + 80, 40, 40); g.rotateX(-Math.PI / 2); var col = [], pos = g.attributes.position;
+    for (var i = 0; i < pos.count; i++) { var c = new THREE.Color(0x7ac85a); c.offsetHSL(rand(-0.02, 0.02), 0, rand(-0.05, 0.03)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    // a pebble path into the village
+    for (i = 0; i < 40; i++) scene.add(mk(Z.SPHG, lam(pick([0xd8d0c0, 0xc8c0b0, 0xe8e0d0])), Math.sin(i * 0.3) * 6 + rand(-1, 1), 0.1, -40 + i * 1.6, rand(0.6, 1), 0.25, rand(0.6, 1)));
+    // giant grass blades
+    var blade = new THREE.ConeGeometry(0.35, 1, 4);
+    for (i = 0; i < 700; i++) { var x = rand(-EDGE, EDGE), z = rand(-EDGE, EDGE); if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 14 || Math.abs(x - Math.sin((z + 40) / 1.6 * 0.3) * 6) < 2.5 && z < 24) continue; var h = rand(3, 9), b = mk(blade, lam(pick([0x5aa83a, 0x6ab84a, 0x4a9a3a, 0x7ac85a])), x, h / 2, z, 1, h, 1); b.rotation.set(rand(-0.2, 0.2), rand(0, 3), rand(-0.2, 0.2)); scene.add(b); }
+    // giant flowers you can fly around
+    for (i = 0; i < 36; i++) { var fxp = rand(-EDGE + 5, EDGE - 5), fz = rand(-EDGE + 5, EDGE - 5); if (Math.hypot(fxp - VILLAGE.x, fz - VILLAGE.z) < 16) continue; bigFlower(fxp, fz); }
+    // giant mushrooms, leaves, a pond with lily pads, a watering can
+    for (i = 0; i < 14; i++) { var mx = rand(-EDGE, EDGE), mz = rand(-EDGE, EDGE); if (Math.hypot(mx - VILLAGE.x, mz - VILLAGE.z) < 16) continue; var mh = rand(3, 7); scene.add(mk(Z.CYLG, lam(0xfff0dc), mx, mh / 2, mz, 0.7, mh, 0.7)); scene.add(mk(new THREE.SphereGeometry(1, 18, 10, 0, 6.29, 0, Math.PI / 2), lam(pick([0xe0403a, 0xffb347, 0xb08aff])), mx, mh, mz, mh * 0.6, mh * 0.4, mh * 0.6)); colliders.push({ x: mx, z: mz, r: 0.8, h: mh + mh * 0.4 }); }
+    for (i = 0; i < 20; i++) { var lx = rand(-EDGE, EDGE), lz = rand(-EDGE, EDGE), lf = mk(Z.SPHG, lam(pick([0x4a9a3a, 0x6ab84a, 0x9ad87a])), lx, 0.15, lz, rand(2, 4), 0.12, rand(1, 1.8)); lf.rotation.y = rand(0, 3); scene.add(lf); }
+    scene.add(mk(Z.CYLG, new THREE.MeshPhongMaterial({ color: 0x6ec6ff, shininess: 90 }), -40, 0.06, -20, 14, 0.12, 10)); for (i = 0; i < 6; i++) { var px = -40 + rand(-10, 10), pz = -20 + rand(-6, 6); scene.add(mk(Z.CYLG, lam(0x4a9a3a), px, 0.14, pz, 2, 0.05, 2)); if (i % 2) scene.add(mk(Z.SPHG, lam(0xff9ec8), px, 0.5, pz, 0.6, 0.4, 0.6)); }
+    var can = new THREE.Group(); can.position.set(45, 0, -40); can.rotation.y = 0.6; scene.add(can); can.add(mk(Z.CYLG, lam(0x6ec6ff), 0, 5, 0, 5, 10, 5)); var sp = mk(Z.CYLG, lam(0x6ec6ff), 6, 7, 0, 0.6, 9, 0.6); sp.rotation.z = -1.0; can.add(sp); can.add(mk(new THREE.TorusGeometry(3, 0.5, 8, 20, Math.PI), lam(0x5ab0e8), -2, 9, 0)); colliders.push({ x: 45, z: -40, r: 5.5, h: 11 });
+    // the fairy village clearing: a ring of tiny lights
+    scene.add(mk(Z.CYLG, lam(0x9ad87a), VILLAGE.x, 0.03, VILLAGE.z, 13, 0.06, 13));
+    for (i = 0; i < 24; i++) { var a = i / 24 * Math.PI * 2, gx = VILLAGE.x + Math.cos(a) * 13, gz = VILLAGE.z + Math.sin(a) * 13; scene.add(mk(Z.CYLG, lam(0x6a4a2a), gx, 0.6, gz, 0.06, 1.2, 0.06)); var l = glow(pick([0xfff27a, 0xff9ec8, 0x9ad8ff]), 1.4, 0.8); l.position.set(gx, 1.3, gz); scene.add(l); villageLights.push(l); }
+    var vs = Z.textSprite('🧚 Fairy Village', 38); vs.position.set(VILLAGE.x, 6, VILLAGE.z - 13); vs.scale.set(9, 1.8, 1); scene.add(vs);
+  })();
+  function bigFlower(x, z) {
+    var h = rand(8, 16), c = pick([0xff7eb6, 0xffd34d, 0xc39bff, 0xff8a5a, 0xffffff, 0x8ec8ff]), g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+    g.add(mk(Z.CYLG, lam(0x4f9a3c), 0, h / 2, 0, 0.35, h, 0.35));
+    for (var k = 0; k < 2; k++) { var lf = mk(Z.SPHG, lam(0x5aa83a), (k ? 1 : -1) * 1.4, h * (0.3 + k * 0.2), 0, 1.6, 0.12, 0.7); lf.rotation.z = (k ? -1 : 1) * 0.4; g.add(lf); }
+    var head = new THREE.Group(); head.position.y = h; head.rotation.x = rand(-0.3, 0.3); g.add(head);
+    for (k = 0; k < 8; k++) { var a = k / 8 * Math.PI * 2, p = mk(Z.SPHG, lam(c), Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8, 1.4, 0.25, 0.8); p.rotation.y = -a; head.add(p); }
+    head.add(mk(Z.SPHG, lam(0xffd02a), 0, 0.15, 0, 1, 0.45, 1));
+    flowers.push({ g: g, x: x, z: z, h: h, c: c }); colliders.push({ x: x, z: z, r: 0.6, h: h });
+  }
+
+  /* ---------- Little bug friends (made from shapes) ---------- */
+  function ladybug(s) { var g = new THREE.Group(); g.add(mk(new THREE.SphereGeometry(1, 18, 10, 0, 6.29, 0, Math.PI / 2), lam(0xe8303a), 0, 0.2, 0, 0.8, 0.65, 1)); g.add(mk(Z.BOXG, lam(0x1a1418), 0, 0.5, 0, 0.03, 0.6, 1.9)); for (var i = 0; i < 6; i++) g.add(mk(Z.SPHG, lam(0x1a1418), (i % 2 ? 1 : -1) * 0.4, 0.55 + (i % 3 === 1 ? 0.15 : 0), -0.5 + Math.floor(i / 2) * 0.45, 0.17, 0.08, 0.17)); g.add(mk(Z.SPHG, lam(0x1a1418), 0, 0.3, 0.95, 0.4, 0.35, 0.35)); [-1, 1].forEach(function (s2) { g.add(mk(Z.SPHG, lam(0xffffff), s2 * 0.15, 0.4, 1.22, 0.1, 0.12, 0.06)); g.add(mk(Z.SPHG, lam(0x1a1418), s2 * 0.15, 0.42, 1.27, 0.05, 0.06, 0.03)); var an = mk(Z.CYLG, lam(0x1a1418), s2 * 0.15, 0.75, 1.1, 0.02, 0.4, 0.02); an.rotation.set(0.6, 0, -s2 * 0.4); g.add(an); }); g.scale.setScalar(s); return g; }
+  function snail(s) { var g = new THREE.Group(); g.add(mk(Z.SPHG, lam(0xc8e0a0), 0, 0.25, 0.3, 0.35, 0.25, 1.1)); var sh = new THREE.Group(); sh.position.set(0, 0.8, -0.1); g.add(sh); for (var i = 0; i < 3; i++) sh.add(mk(new THREE.TorusGeometry(0.55 - i * 0.17, 0.2 - i * 0.04, 10, 22), lam([0xd8905a, 0xe8a86a, 0xf0c08a][i]), 0, 0, i * 0.08)); sh.rotation.y = Math.PI / 2; g.add(mk(Z.SPHG, lam(0xc8e0a0), 0, 0.55, 1.3, 0.25, 0.3, 0.25)); [-1, 1].forEach(function (s2) { var st = mk(Z.CYLG, lam(0xc8e0a0), s2 * 0.12, 0.95, 1.35, 0.03, 0.5, 0.03); st.rotation.z = -s2 * 0.2; g.add(st); g.add(mk(Z.SPHG, lam(0x1a1418), s2 * 0.17, 1.2, 1.38, 0.06, 0.06, 0.06)); }); g.scale.setScalar(s); return g; }
+  function hive() { var g = new THREE.Group(); for (var i = 0; i < 5; i++) g.add(mk(Z.SPHG, lam(i % 2 ? 0xf0c040 : 0xe0b030), 0, i * 0.7, 0, 1.4 - i * 0.18, 0.45, 1.4 - i * 0.18)); addTo(g, mk(Z.CYLG, lam(0x3a2a1a), 0, 1, 1.25, 0.3, 0.05, 0.3)).rotation.x = Math.PI / 2; return g; }
+
+  var FRIENDS = [
+    { k: 'bee', name: 'Buzzy the bee', emoji: '🐝', need: 5, item: 'pollen', itemName: 'pollen puffs', ask: 'Bzzz! Can you help me bring 5 pollen puffs to my hive? Look for the glowing yellow puffs on top of the big flowers!', thanks: 'Bzzz-tastic! Now we can make honey for everyone! 🍯', reward: 15, x: 30, z: -20 },
+    { k: 'ladybug', name: 'Dottie the ladybug', emoji: '🐞', need: 3, item: 'babybug', itemName: 'baby ladybugs', ask: 'Oh dear! My 3 baby ladybugs went exploring and got lost. Can you find them and bring them home?', thanks: 'My babies! You found them all! Thank you, thank you! 💛', reward: 15, x: -25, z: 30 },
+    { k: 'snail', name: 'Shelly the snail', emoji: '🐌', need: 3, item: 'dew', itemName: 'dewdrops', ask: 'Hello there… I\'m so… thirsty… Could you bring me 3 sparkly dewdrops from the grass?', thanks: 'Ahh… so refreshing… you\'re the kindest fairy ever… 💧', reward: 12, x: -40, z: -8 },
+    { k: 'butterfly', name: 'Flutter the butterfly', emoji: '🦋', need: 6, item: 'light', itemName: 'flower lights', ask: 'The flowers by the pond have gone dark! Can you fly through 6 sleepy flower lights to wake them up?', thanks: 'Look how they sparkle! The garden is so pretty now! ✨', reward: 18, x: 20, z: 40 },
+    { k: 'caterpillar', name: 'Munch the caterpillar', emoji: '🐛', need: 4, item: 'leaf', itemName: 'tasty leaves', ask: 'My tummy is rumbling! Could you bring me 4 tasty little leaves? Then I can grow into a butterfly someday!', thanks: 'Munch munch munch! Yummy! I feel a little bigger already! 🐛', reward: 14, x: 45, z: 10 }
+  ];
+  var friendObjs = [], items = [];
+  function buildFriends() {
+    FRIENDS.forEach(function (f) {
+      var m; if (f.k === 'ladybug') m = ladybug(1.2); else if (f.k === 'snail') m = snail(1.3); else { var L = Z.randomLook(f.k); m = Z.makeAnimal({ type: f.k, color: L.color, breed: L.breed }); m.scale.multiplyScalar(f.k === 'caterpillar' ? 2.4 : 3); }
+      m.position.set(f.x, f.k === 'bee' || f.k === 'butterfly' ? 2.5 : 0, f.z); scene.add(m);
+      if (f.k === 'bee') { var hv = hive(); hv.position.set(f.x + 3, 0, f.z); scene.add(hv); }
+      var tag = Z.textSprite(f.emoji + ' ' + f.name, 30); tag.position.set(f.x, (f.k === 'bee' || f.k === 'butterfly' ? 6 : 3.4), f.z); tag.scale.set(6, 1.2, 1); scene.add(tag);
+      var mark = Z.textSprite('❗', 60, 'none'); mark.position.set(f.x, (f.k === 'bee' || f.k === 'butterfly' ? 7.4 : 4.8), f.z); mark.scale.set(5, 1, 1); scene.add(mark);
+      friendObjs.push({ f: f, m: m, mark: mark, y0: m.position.y });
+    });
+  }
+  function spawnItems(f) {
+    var i, x, z, it, n = f.need + 2;
+    for (i = 0; i < n; i++) {
+      if (f.item === 'pollen') { var fl = flowers[(i * 5 + 3) % flowers.length]; x = fl.x; z = fl.z; it = glow(0xffe14a, 2, 0.9); it.add(mk(Z.SPHG, lam(0xffe14a, { emissive: 0x8a7a10 }), 0, 0, 0, 0.3, 0.3, 0.3)); it.position.set(x, fl.h + 1, z); }
+      else if (f.item === 'babybug') { x = rand(-EDGE + 5, EDGE - 5); z = rand(-EDGE + 5, EDGE - 5); it = ladybug(0.45); it.position.set(x, 0, z); var bb = Z.textSprite('💭', 50, 'none'); bb.position.y = 3; bb.scale.set(6, 1.2, 1); it.add(bb); if (i >= f.need) continue; }
+      else if (f.item === 'dew') { x = rand(-EDGE + 5, EDGE - 5); z = rand(-EDGE + 5, EDGE - 5); it = mk(Z.SPHG, new THREE.MeshPhongMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.8, shininess: 120 }), 0, 0, 0, 0.45, 0.5, 0.45); it.add(glow(0x9ad8ff, 1.6, 0.5)); it.position.set(x, rand(1.5, 4), z); }
+      else if (f.item === 'light') { x = -40 + rand(-14, 14); z = -20 + rand(-11, 11); it = new THREE.Group(); it.add(mk(Z.CYLG, lam(0x4f9a3c), 0, 1, 0, 0.08, 2, 0.08)); var bud = mk(Z.SPHG, lam(0x8a7aa0), 0, 2.2, 0, 0.5, 0.6, 0.5); it.add(bud); it.userData.bud = bud; it.position.set(x, 0, z); }
+      else { x = rand(-EDGE + 5, EDGE - 5); z = rand(-EDGE + 5, EDGE - 5); it = mk(Z.SPHG, lam(0x7ad85a), 0, 0, 0, 0.6, 0.08, 0.35); it.position.set(x, rand(0.5, 3), z); it.rotation.y = rand(0, 3); }
+      scene.add(it); items.push({ f: f, o: it, got: false });
+    }
+  }
+  function quest(f) { return state.quests[f.k] || (state.quests[f.k] = { stage: 0, have: 0 }); }   // stage: 0 not asked, 1 helping, 2 done
+  function talk(fo) {
+    var f = fo.f, q = quest(f);
+    if (q.stage === 0) { q.stage = 1; q.have = 0; save(); spawnItems(f); news(f.emoji + ' ' + f.name + ': "' + f.ask + '"', '#b8a0ff'); }
+    else if (q.stage === 1 && q.have >= f.need) { q.stage = 2; state.dust += f.reward; save(); hud(); items.filter(function (it) { return it.f === f; }).forEach(function (it) { scene.remove(it.o); }); items = items.filter(function (it) { return it.f !== f; }); Z.confetti(scene, fo.m.position.clone().add(new THREE.Vector3(0, 3, 0)), fx); news(f.emoji + ' ' + f.name + ': "' + f.thanks + '" ✨ +' + f.reward + ' fairy dust', '#ffd84a'); if (FRIENDS.every(function (x) { return quest(x).stage === 2; })) setTimeout(function () { news('🌟 You helped every bug in the garden! You\'re the Garden\'s Best Fairy! 🧚', '#ffd84a'); }, 2500); }
+    else if (q.stage === 1) news(f.emoji + ' ' + f.name + ': "You\'ve found ' + q.have + ' of ' + f.need + ' ' + f.itemName + '. Keep looking!"');
+    else news(f.emoji + ' ' + f.name + ': "' + pick(['Hi again, friend! 💛', 'Thanks again for helping me!', 'Have you built a mushroom house yet? 🍄']) + '"');
+    fo.mark.visible = quest(f).stage !== 2; fo.mark.material.map && (fo.mark.visible = quest(f).stage !== 2);
+  }
+  function collectItems() {
+    var p = me.pos; items.forEach(function (it) {
+      if (it.got) return; var q = quest(it.f); if (q.stage !== 1 || q.have >= it.f.need) return;
+      var wp = it.o.getWorldPosition(new THREE.Vector3()); if (it.f.item === 'light') wp.y = 2.2;
+      if (wp.distanceTo(p) < (it.f.item === 'babybug' ? 2.5 : 2)) {
+        it.got = true; q.have++; save();
+        if (it.f.item === 'light') { it.o.userData.bud.material = lam(pick([0xff9ec8, 0xfff27a, 0x9ad8ff]), { emissive: 0x6a4a6a }); var gl = glow(0xffe6ff, 3, 0.7); gl.position.y = 2.2; it.o.add(gl); }
+        else if (it.f.item === 'babybug') { it.follow = true; }
+        else scene.remove(it.o);
+        sparkle(wp); news('✨ ' + q.have + ' of ' + it.f.need + ' ' + it.f.itemName + '!' + (q.have >= it.f.need ? ' Go back to ' + it.f.name + '!' : ''));
+      }
+    });
+  }
+  function sparkle(p) { for (var i = 0; i < 10; i++) (function () { var d = glow(pick([0xfff27a, 0xff9ec8, 0x9ad8ff]), 0.8, 1), v = new THREE.Vector3(rand(-1, 1), rand(0, 1.5), rand(-1, 1)).multiplyScalar(3); d.position.copy(p); scene.add(d); fx.push({ o: d, t: 0, life: 0.8, up: function (e, dt) { e.o.position.addScaledVector(v, dt); e.o.material.opacity = 1 - e.t / e.life; } }); })(); }
+
+  /* ---------- Mushroom houses ---------- */
+  var houseObjs = [], hDraft = { cap: 0xe0403a, size: 1, chimney: true, flowers: true };
+  function mushHouse(o) {
+    var g = new THREE.Group(), s = o.size, i;
+    g.add(mk(new THREE.CylinderGeometry(1.4 * s, 1.7 * s, 3 * s, 18), lam(0xfff0dc), 0, 1.5 * s, 0));
+    g.add(mk(new THREE.SphereGeometry(1, 20, 12, 0, 6.29, 0, Math.PI / 2), lam(o.cap), 0, 2.8 * s, 0, 3 * s, 2.2 * s, 3 * s));
+    for (i = 0; i < 7; i++) { var a = i / 7 * 6.28; g.add(mk(Z.SPHG, lam(0xffffff), Math.cos(a) * 2 * s, 3.9 * s - (i % 2) * 0.3 * s, Math.sin(a) * 2 * s, 0.35 * s, 0.18 * s, 0.35 * s)); }
+    addTo(g, mk(new THREE.CylinderGeometry(0.55 * s, 0.55 * s, 0.1, 16, 1, false, 0, Math.PI), lam(0x8a5a3a), 0, 0.8 * s, 1.68 * s)).rotation.set(Math.PI / 2, 0, 0);
+    g.add(mk(Z.BOXG, lam(0x8a5a3a), 0, 0.5 * s, 1.67 * s, 1.1 * s, 1 * s, 0.1));
+    [-1, 1].forEach(function (sd) { var w = mk(Z.CYLG, lam(0xfff27a, { emissive: 0xffa83a }), sd * 1 * s, 1.9 * s, 1.35 * s, 0.32 * s, 0.08, 0.32 * s); w.rotation.set(Math.PI / 2, 0, 0); w.rotation.y = sd * 0.6; g.add(w); });
+    if (o.chimney) { g.add(mk(Z.CYLG, lam(0xc8a080), 1.2 * s, 4.6 * s, -0.5 * s, 0.25 * s, 1.4 * s, 0.25 * s)); }
+    if (o.flowers) for (i = 0; i < 8; i++) { var a2 = rand(0, 6.28), r = rand(1.9, 2.4) * s; g.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xc39bff, 0xffffff])), Math.cos(a2) * r, 0.25, Math.sin(a2) * r, 0.2, 0.15, 0.2)); }
+    var l = glow(0xfff2b0, 4 * s, 0.35); l.position.set(0, 1.5 * s, 2 * s); g.add(l);
+    return g;
+  }
+  function syncHouses() { houseObjs.forEach(function (h) { scene.remove(h); }); houseObjs = state.houses.map(function (o) { var m = mushHouse(o); m.position.set(o.x, 0, o.z); m.rotation.y = o.r; scene.add(m); return m; }); }
+  function houseCost() { return 10 + state.houses.length * 5; }
+  function openBuild() {
+    closeModals(); var box = $('hopts'); box.innerHTML = '';
+    function row(label, opts, get, set) { var p = document.createElement('p'); p.className = 'z3-label'; p.textContent = label; box.appendChild(p); var r = document.createElement('div'); r.className = 'z3-row'; box.appendChild(r); opts.forEach(function (op) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (get() === op[0] ? ' z3-main' : ''); b.textContent = op[1]; if (op[2]) b.style.background = op[2]; b.onclick = function () { set(op[0]); openBuild(); }; r.appendChild(b); }); }
+    row('🍄 Cap color', [[0xe0403a, 'Red', '#ff9a90'], [0xff8fc8, 'Pink', '#ffc6e2'], [0xb08aff, 'Purple', '#d8c6ff'], [0x6ec6ff, 'Blue', '#bfe6ff'], [0xffb347, 'Orange', '#ffd8a0'], [0x8fd694, 'Green', '#c8f0c8']], function () { return hDraft.cap; }, function (v) { hDraft.cap = v; });
+    row('📏 Size', [[0.8, 'Cozy'], [1, 'Just right'], [1.3, 'Big']], function () { return hDraft.size; }, function (v) { hDraft.size = v; });
+    row('✨ Extras', [['chimney', (hDraft.chimney ? '✅' : '⬜') + ' Chimney'], ['flowers', (hDraft.flowers ? '✅' : '⬜') + ' Flower garden']], function () { return ''; }, function (v) { hDraft[v] = !hDraft[v]; });
+    previewInit(); if (prev.obj) prev.sc.remove(prev.obj); prev.obj = mushHouse(hDraft); prev.sc.add(prev.obj);
+    $('build-sub').textContent = 'You have ✨ ' + state.dust + ' fairy dust. This house costs ✨ ' + houseCost() + '. Help bug friends to earn more!'; $('h-build').disabled = state.dust < houseCost() || state.houses.length >= 12;
+    $('build').hidden = false;
+  }
+  var prev = null;
+  function previewInit() { if (prev) return; var c = $('prev'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setSize(260, 200, false); var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xc8e8b0, 0.9)); var dl = new THREE.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 5, 4); sc.add(dl); prev = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(36, 260 / 200, 0.1, 100), obj: null }; prev.cam.position.set(0, 5, 12); prev.cam.lookAt(0, 2.4, 0); }
+  $('h-build').addEventListener('click', function () {
+    var c = houseCost(); if (state.dust < c) return; state.dust -= c; var a = state.houses.length * 2.4 + 0.3, r = 8 + (state.houses.length % 2) * 2;
+    var o = { cap: hDraft.cap, size: hDraft.size, chimney: hDraft.chimney, flowers: hDraft.flowers, x: +(VILLAGE.x + Math.cos(a) * r).toFixed(1), z: +(VILLAGE.z + Math.sin(a) * r).toFixed(1), r: Math.atan2(VILLAGE.x - (VILLAGE.x + Math.cos(a) * r), VILLAGE.z - (VILLAGE.z + Math.sin(a) * r)) };
+    state.houses.push(o); save(); syncHouses(); hud(); closeModals(); Z.confetti(scene, new THREE.Vector3(o.x, 4, o.z), fx); news('🍄 A new mushroom house is ready in the Fairy Village! (' + state.houses.length + ' houses)', '#ffd84a');
+  });
+  $('build-close').addEventListener('click', closeModals); $('build-btn').addEventListener('click', function () { openBuild(); this.blur(); });
+
+  /* ---------- You: a tiny fairy ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 2, 26), yaw: Math.PI, wings: [] };
+  function buildMe() {
+    if (me.obj) scene.remove(me.obj); var g = new THREE.Group(); me.obj = g; scene.add(g);
+    var p = Z.makePerson({ shirt: state.dress, pants: state.dress, hair: pick([0xe8c36a, 0x6b4a2f, 0xc0623b, 0x2f2622]), long: true }); p.scale.setScalar(0.45); g.add(p); me.person = p;
+    var skirt = mk(new THREE.ConeGeometry(0.6, 0.6, 12), lam(state.dress), 0, 0.68, 0); g.add(skirt);
+    var wm = new THREE.MeshPhongMaterial({ color: state.wings, transparent: true, opacity: 0.6, side: THREE.DoubleSide, shininess: 100, emissive: new THREE.Color(state.wings).multiplyScalar(0.3) });
+    me.wings = [-1, 1].map(function (s) { var w = new THREE.Group(); w.position.set(s * 0.1, 0.95, -0.18); g.add(w); var a = mk(Z.SPHG, wm, s * 0.45, 0.25, 0, 0.5, 0.35, 0.03); a.rotation.z = s * 0.5; w.add(a); var b = mk(Z.SPHG, wm, s * 0.35, -0.15, 0, 0.32, 0.24, 0.03); b.rotation.z = -s * 0.4; w.add(b); return { g: w, s: s }; });
+    var wand = new THREE.Group(); wand.position.set(0.35, 0.75, 0.2); g.add(wand); addTo(wand, mk(Z.CYLG, lam(0xffffff), 0, 0, 0, 0.02, 0.5, 0.02)).rotation.x = 0.5; var st = glow(0xfff27a, 0.6, 1); st.position.set(0, 0.25, 0.12); wand.add(st);
+    me.aura = glow(state.wings, 2.2, 0.35); me.aura.position.y = 0.7; g.add(me.aura);
+    var tag = Z.textSprite('🧚 ' + state.name, 30); tag.position.y = 1.9; tag.scale.set(3.4, 0.68, 1); g.add(tag);
+  }
+  function fly(dt, t) {
+    var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 12 : 7; me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.6;
+    var vy = (keys.jump ? 1 : 0) - (keys.sink ? 1 : 0), nx = me.pos.x + Math.sin(me.yaw) * f * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * f * sp * dt, ny = Z.clamp(me.pos.y + vy * 6 * dt, 0.3, 26);
+    var hit = colliders.some(function (c) { return Math.hypot(nx - c.x, nz - c.z) < c.r + 0.4 && ny < c.h; }); if (!hit && Math.abs(nx) < EDGE && Math.abs(nz) < EDGE) { me.pos.x = nx; me.pos.z = nz; } me.pos.y = ny;
+    me.obj.position.set(me.pos.x, me.pos.y + Math.sin(t * 3) * 0.12, me.pos.z); me.obj.rotation.y = me.yaw; me.obj.rotation.x = f * 0.15;
+    me.wings.forEach(function (w) { w.g.rotation.y = w.s * (0.3 + Math.sin(t * 22) * 0.5); });
+    Z.animatePerson(me.person, t, false, false);
+    if (Math.random() < dt * (f ? 14 : 4)) { var d = glow(pick([0xfff27a, 0xff9ec8, 0x9ad8ff, state.wings]), 0.45, 1); d.position.copy(me.obj.position).add(new THREE.Vector3(rand(-0.3, 0.3), 0.7, rand(-0.3, 0.3))); scene.add(d); fx.push({ o: d, t: 0, life: 1, up: function (e, dt2) { e.o.position.y -= dt2 * 0.5; e.o.material.opacity = 1 - e.t / e.life; } }); }
+  }
+
+  /* ---------- HUD, keys, start ---------- */
+  var near = null;
+  function findNear() { near = null; var best = 5.5; friendObjs.forEach(function (fo) { var d = Math.hypot(me.pos.x - fo.m.position.x, me.pos.z - fo.m.position.z); if (d < best && me.pos.y < 9) { best = d; near = fo; } }); }
+  function act() { if (anyModal() || !near) return; talk(near); }
+  function hud() { $('dust').textContent = state.dust; $('helped').textContent = FRIENDS.filter(function (f) { return quest(f).stage === 2; }).length; $('houses').textContent = state.houses.length; }
+  var MODALS = ['start', 'build', 'questm'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (!started) return false; if (e.key === 'Escape') { closeModals(); return true; } if (anyModal()) return false; if (e.code === 'KeyE') { act(); return true; } });
+  $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
+  $('quest-btn').addEventListener('click', function () {
+    closeModals(); var box = $('questlist'); box.innerHTML = '';
+    FRIENDS.forEach(function (f) { var q = quest(f), r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = f.emoji; r.querySelector('b').textContent = f.name; r.querySelector('small').textContent = q.stage === 2 ? '✅ Helped!' : q.stage === 1 ? (q.have >= f.need ? '🎉 Go back and tell them!' : 'Find ' + f.itemName + ': ' + q.have + ' of ' + f.need) : '❗ Needs your help. Go say hi!'; var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = '✨ Fly there'; b.onclick = function () { me.pos.set(f.x + 4, 3, f.z + 4); me.yaw = Math.atan2(-4, -4); closeModals(); }; r.appendChild(b); box.appendChild(r); });
+    $('questm').hidden = false; this.blur();
+  });
+  $('quest-close').addEventListener('click', closeModals);
+  $('home-btn').addEventListener('click', function () { me.pos.set(VILLAGE.x, 3, VILLAGE.z + 8); me.yaw = Math.PI; this.blur(); });
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  (function startCard() {
+    [[0xb8a0ff, 'Lilac'], [0x9ad8ff, 'Sky blue'], [0xff9ec8, 'Pink'], [0x9ce8c4, 'Mint'], [0xffe14a, 'Gold']].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (state.wings === c[0] ? ' z3-main' : ''); b.textContent = c[1]; b.onclick = function () { state.wings = c[0]; $('wingc').querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); }; $('wingc').appendChild(b); });
+    [[0xff9ec8, 'Pink'], [0x8fd694, 'Leaf green'], [0x6ec6ff, 'Blue'], [0xfff07a, 'Sunny yellow'], [0xb79bff, 'Purple']].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (state.dress === c[0] ? ' z3-main' : ''); b.textContent = c[1]; b.onclick = function () { state.dress = c[0]; $('dressc').querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); }; $('dressc').appendChild(b); });
+    if (state.name) { $('start-title').textContent = '🧚 Welcome back, ' + state.name + '!'; $('fname').value = state.name; }
+  })();
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('fname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your fairy name!'; return; }
+    state.name = nm; save(); buildMe(); $('start').hidden = true; started = true; hud();
+    FRIENDS.forEach(function (f) { if (quest(f).stage === 1) spawnItems(f); }); friendObjs.forEach(function (fo) { fo.mark.visible = quest(fo.f).stage !== 2; });
+    news('🧚 Hi ' + nm + '! You\'re a tiny fairy in a giant garden. Bug friends with a ❗ need your help. Fly over and press E!');
+    setTimeout(function () { news('✨ Earn fairy dust by helping, then tap 🍄 Build to make mushroom houses in the Fairy Village!'); }, 5000);
+  });
+  buildFriends(); syncHouses();
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) fly(dt, t);
+    if (started) { collectItems(); findNear(); var pr = $('prompt'); if (near && !anyModal()) { pr.hidden = false; pr.textContent = '💬 Press E to talk to ' + near.f.name; } else pr.hidden = true; Z.follow(camera, camSt, me.obj.position, me.yaw, 6, 2.5, dt, 1); }
+    else { camera.position.set(Math.sin(t * 0.1) * 30, 14, Math.cos(t * 0.1) * 30); camera.lookAt(0, 3, 10); }
+    friendObjs.forEach(function (fo, i) { var fl = fo.f.k === 'bee' || fo.f.k === 'butterfly'; if (fl) fo.m.position.y = fo.y0 + Math.sin(t * 2 + i) * 0.4; if (fo.m.userData && fo.m.userData.legs) Z.animatePet(fo.m, t, fl ? 2 : 0, started ? me.pos : null); fo.mark.position.y = (fl ? 7.4 : 4.8) + Math.sin(t * 3) * 0.2; });
+    var followBugs = items.filter(function (it) { return it.follow && quest(it.f).stage === 1; });
+    followBugs.forEach(function (it, k) { var tx = me.pos.x - Math.sin(me.yaw) * (1.5 + k), tz = me.pos.z - Math.cos(me.yaw) * (1.5 + k); it.o.position.x = Z.lerp(it.o.position.x, tx, dt * 3); it.o.position.z = Z.lerp(it.o.position.z, tz, dt * 3); it.o.position.y = Z.lerp(it.o.position.y, Math.max(0, me.pos.y - 0.6), dt * 3); it.o.rotation.y = me.yaw; });
+    items.forEach(function (it, k) { if (it.f.item === 'pollen' || it.f.item === 'dew' || it.f.item === 'leaf') { it.o.position.y += Math.sin(t * 2 + k) * 0.005; it.o.rotation.y += dt; } });
+    flowers.forEach(function (f, i) { f.g.rotation.z = Math.sin(t * 0.7 + i) * 0.02; });
+    villageLights.forEach(function (l, i) { l.material.opacity = 0.6 + Math.sin(t * 3 + i) * 0.25; });
+    if (prev && !$('build').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.6; prev.r.render(prev.sc, prev.cam); }
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, friendObjs: friendObjs, items: function () { return items; }, talk: talk, FRIENDS: FRIENDS };
+})();
+
+</script>
+{% endraw %}

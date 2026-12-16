@@ -1,0 +1,295 @@
+---
+layout: default
+title: Space Pets
+permalink: /games/space-pets/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#d8c8ff;--z3-accent2:#8a7aff;--z3-main:#7a6aff">
+  <h1 class="z3-title">Space Pets</h1>
+  <p class="z3-sub">Fly to colorful planets and make friends with cute alien pets!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Space Pets 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip" id="where">📍 Outer space</span>
+      <span class="z3-chip">⭐ <span id="snacks">0</span> snacks</span>
+      <button class="z3-hbtn" id="pets-btn" type="button">👽 <span id="petcount">0</span> <span class="z3-hide-sm">space pets</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Fly / walk: <b>W A S D</b> · Tilt up/down: <b>Space</b> / <b>C</b> · Zoom: <b>Shift</b> · Land / say hi: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="jump" class="z3-tb">⬆️</button>
+        <button type="button" data-k="sink" class="z3-tb">⬇️</button>
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">✋</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🚀 Space Pets</h2>
+        <p class="z3-small">Fly your rocket to colorful planets, meet cute alien pets, make them your friends, and take care of them!</p>
+        <label class="z3-label" for="aname">Captain name</label>
+        <input id="aname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <p class="z3-label">Rocket color</p><div class="z3-row" id="rockets"></div>
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🚀 Blast off!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="adopt" hidden>
+      <div class="z3-card">
+        <h2 id="adopt-title"></h2>
+        <canvas id="prev" width="260" height="200" style="width:100%;max-width:260px;background:linear-gradient(#2a1a4a,#4a3a7a);border-radius:16px"></canvas>
+        <p id="adopt-msg" style="font-weight:700"></p>
+        <label class="z3-label" for="alienname">Name your new friend</label>
+        <input id="alienname" class="z3-input" maxlength="12" autocomplete="off">
+        <p class="z3-err" id="adopt-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="adopt-yes" type="button">💛 Be my space pet!</button><button class="z3-btn" id="adopt-no" type="button">👋 Just saying hi</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="pets" hidden>
+      <div class="z3-card"><h2>👽 My space pets</h2><p class="z3-small" id="pets-sub"></p><div id="petlist"></div><div class="z3-row"><button class="z3-btn" id="pets-close" type="button">✖ Close</button></div></div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0x0a0a24, 0x0a0a24), scene = W.scene, camera = W.camera;
+  camera.far = 3000; camera.updateProjectionMatrix();
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'spacePets.v1';
+  var state = Z.load(KEY, function () { return { name: '', rocket: 0xff6b8a, pets: [], following: [], snacks: 0, visited: {}, nextId: 1 }; });
+  function save() { return Z.store(KEY, state); }
+
+  /* ---------- Planets ---------- */
+  var PLANETS = [
+    { k: 'candy', name: 'Candy Planet', c: 0xff9ec8, ground: 0xffc6dc, sky: 0x4a1a4a, pal: [0xff7eb6, 0xffd34d, 0x9ce8c4, 0xffffff], x: 0, y: 0, z: -400, r: 60 },
+    { k: 'jelly', name: 'Jelly World', c: 0x7ad85a, ground: 0xa8f08a, sky: 0x0a3a2a, pal: [0x7ad85a, 0x6ec6ff, 0xffe14a, 0xb79bff], x: 420, y: 40, z: -200, r: 50 },
+    { k: 'ice', name: 'Snowball Moon', c: 0xbfe6ff, ground: 0xeaf6ff, sky: 0x0a2a4a, pal: [0x9ad8ff, 0xffffff, 0xc8a8ff, 0x8ec8ff], x: -420, y: -30, z: -220, r: 45 },
+    { k: 'sunny', name: 'Sunny Dune', c: 0xffb347, ground: 0xffd89a, sky: 0x4a2a0a, pal: [0xff8a3a, 0xffd84a, 0xff6b8a, 0xffffff], x: 300, y: -60, z: 260, r: 55 },
+    { k: 'ring', name: 'Rainbow Rings', c: 0xb79bff, ground: 0xd8c8ff, sky: 0x1a0a3a, pal: [0xff6b8a, 0xffb347, 0x8fd694, 0x6ec6ff, 0xb79bff], x: -320, y: 50, z: 300, r: 65, rings: true },
+    { k: 'crystal', name: 'Crystal Star', c: 0x9ad8ff, ground: 0xc8e8ff, sky: 0x0a1a3a, pal: [0xc9a8ff, 0x9ad8ff, 0xff9ad8, 0xffffff], x: 0, y: 120, z: 480, r: 40 }
+  ];
+  var space = new THREE.Group(), land = new THREE.Group(); scene.add(space); scene.add(land); land.visible = false;
+  var planetObjs = [], glowTex, snacks = [];
+  (function buildSpace() {
+    var sg = new THREE.BufferGeometry(), pts = [], cols = []; for (var i = 0; i < 3000; i++) { var v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(900, 1400)); pts.push(v.x, v.y, v.z); var c = new THREE.Color(pick([0xffffff, 0xfff2c0, 0xc8e0ff, 0xffd0f0])); cols.push(c.r, c.g, c.b); }
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); space.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 2.5, vertexColors: true, fog: false })));
+    var tex = (function () { var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(); glowTex = tex;
+    for (i = 0; i < 14; i++) { var nb = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: pick([0xff6bd0, 0x6b8aff, 0x6bffd8, 0xb06bff]), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); var p = new THREE.Vector3(rand(-1, 1), rand(-0.5, 0.5), rand(-1, 1)).normalize().multiplyScalar(800); nb.position.copy(p); nb.scale.set(rand(300, 600), rand(200, 400), 1); space.add(nb); }
+    var sun = mk(Z.SPHG, new THREE.MeshBasicMaterial({ color: 0xfff2a0, fog: false }), 700, 200, -900, 60, 60, 60); space.add(sun);
+    PLANETS.forEach(function (pl) {
+      var g = new THREE.Group(); g.position.set(pl.x, pl.y, pl.z); space.add(g);
+      var body = mk(new THREE.SphereGeometry(pl.r, 40, 30), new THREE.MeshPhongMaterial({ color: pl.c, shininess: 20, emissive: new THREE.Color(pl.c).multiplyScalar(0.12), fog: false }), 0, 0, 0); g.add(body);
+      for (var k = 0; k < 12; k++) { var d = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); var sp = mk(Z.SPHG, new THREE.MeshPhongMaterial({ color: pick(pl.pal), fog: false }), d.x * pl.r * 0.97, d.y * pl.r * 0.97, d.z * pl.r * 0.97, pl.r * rand(0.08, 0.18), pl.r * rand(0.08, 0.18), pl.r * 0.06); sp.lookAt(0, 0, 0); g.add(sp); }
+      if (pl.rings) pl.pal.forEach(function (c, i) { var rg = mk(new THREE.TorusGeometry(pl.r * (1.5 + i * 0.12), pl.r * 0.04, 4, 64), new THREE.MeshBasicMaterial({ color: c, fog: false }), 0, 0, 0); rg.rotation.x = Math.PI / 2.4; g.add(rg); });
+      var aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: pl.c, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); aura.scale.set(pl.r * 3.2, pl.r * 3.2, 1); g.add(aura);
+      var tag = Z.textSprite('🪐 ' + pl.name, 40); tag.position.set(0, pl.r + 14, 0); tag.scale.set(40, 8, 1); tag.material.fog = false; g.add(tag);
+      planetObjs.push({ p: pl, g: g, body: body });
+    });
+    // space snacks (star cookies) floating around
+    for (i = 0; i < 40; i++) spawnSnack();
+  })();
+  function spawnSnack() { var s = new THREE.Group(); s.add(mk(new THREE.OctahedronGeometry(2, 0), new THREE.MeshPhongMaterial({ color: pick([0xffe14a, 0xff9ec8, 0x9ad8ff]), emissive: 0x504000, fog: false }))); var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff2a0, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); sp.scale.set(10, 10, 1); s.add(sp); s.position.set(rand(-500, 500), rand(-150, 150), rand(-500, 500)); space.add(s); snacks.push(s); }
+
+  /* ---------- Alien pets, made up from shapes ---------- */
+  var KINDS = ['Fluffle', 'Blibber', 'Zoomer', 'Sparkbug', 'Gloop', 'Twinkler', 'Puffnub', 'Wobbler'];
+  var NAMES = ['Zib', 'Blip', 'Nova', 'Glim', 'Pip', 'Zuzu', 'Orbit', 'Comet', 'Bloop', 'Mimi', 'Kiki', 'Starla', 'Fizz', 'Lumi', 'Quark', 'Bubbles', 'Tiko', 'Zappy'];
+  function randomAlien(pl) {
+    var seed = Math.floor(rand(1, 1e9));
+    return { id: state.nextId++, seed: seed, planet: pl.k, kind: pick(KINDS), name: pick(NAMES), color: pick(pl.pal), color2: pick(pl.pal), eyes: pick([1, 2, 2, 2, 3]), antennae: pick([0, 1, 2, 2]), ears: pick(['none', 'pointy', 'round', 'horns']), tail: pick([true, false]), wings: Math.random() < 0.3, spots: Math.random() < 0.5, shape: pick(['round', 'tall', 'wide']), happy: 70 };
+  }
+  function alienMesh(a) {
+    var g = new THREE.Group(), body = new THREE.Group(); g.add(body); var C = new THREE.MeshPhongMaterial({ color: a.color, shininess: 40 }), C2 = lam(a.color2), sx = a.shape === 'wide' ? 1.25 : a.shape === 'tall' ? 0.85 : 1, sy = a.shape === 'tall' ? 1.35 : a.shape === 'wide' ? 0.85 : 1;
+    body.add(mk(Z.SPHG, C, 0, 0.75 * sy, 0, 0.7 * sx, 0.72 * sy, 0.65 * sx));
+    body.add(mk(Z.SPHG, lam(new THREE.Color(a.color).lerp(new THREE.Color(0xffffff), 0.5).getHex()), 0, 0.6 * sy, 0.32 * sx, 0.45 * sx, 0.45 * sy, 0.35));
+    if (a.spots) for (var i = 0; i < 6; i++) { var an = rand(-2.5, 2.5), ay = rand(0.4, 1.2); body.add(mk(Z.SPHG, C2, Math.sin(an) * 0.66 * sx, ay * sy, Math.cos(an) * 0.6 * sx - 0.05, 0.12, 0.12, 0.06)).lookAt(0, ay * sy, 0); }
+    var ey = 1.0 * sy, n = a.eyes;
+    for (i = 0; i < n; i++) { var ex = n === 1 ? 0 : (i - (n - 1) / 2) * 0.32 * sx, big = n === 1 ? 1.5 : 1; body.add(mk(Z.SPHG, lam(0xffffff), ex, ey + (n === 3 && i === 1 ? 0.12 : 0), 0.55 * sx, 0.16 * big, 0.19 * big, 0.1)); body.add(mk(Z.SPHG, lam(0x1a1428), ex, ey + (n === 3 && i === 1 ? 0.12 : 0), 0.63 * sx, 0.09 * big, 0.11 * big, 0.06)); body.add(mk(Z.SPHG, lam(0xffffff), ex + 0.03, ey + 0.05 + (n === 3 && i === 1 ? 0.12 : 0), 0.68 * sx, 0.03 * big, 0.03 * big, 0.02)); }
+    addTo(body, mk(new THREE.TorusGeometry(0.12, 0.025, 6, 12, Math.PI), lam(0x1a1428), 0, ey - 0.28, 0.6 * sx)).rotation.z = Math.PI;
+    [-1, 1].forEach(function (s) { body.add(mk(Z.SPHG, lam(0xff9ec8), s * 0.38 * sx, ey - 0.2, 0.5 * sx, 0.1, 0.06, 0.04)); });
+    for (i = 0; i < a.antennae; i++) { var ax = a.antennae === 1 ? 0 : (i ? 0.22 : -0.22); var st = mk(Z.CYLG, C, ax, 1.55 * sy, 0, 0.03, 0.5, 0.03); st.rotation.z = -ax; body.add(st); var tip = mk(Z.SPHG, lam(a.color2, { emissive: new THREE.Color(a.color2).multiplyScalar(0.6) }), ax * 1.6, 1.8 * sy, 0, 0.1, 0.1, 0.1); body.add(tip); var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: a.color2, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })); gl.scale.set(0.6, 0.6, 1); gl.position.copy(tip.position); body.add(gl); }
+    if (a.ears === 'pointy') [-1, 1].forEach(function (s) { var e = mk(Z.CONEG, C, s * 0.5 * sx, 1.35 * sy, 0, 0.15, 0.4, 0.08); e.rotation.z = -s * 0.5; body.add(e); });
+    if (a.ears === 'round') [-1, 1].forEach(function (s) { body.add(mk(Z.SPHG, C, s * 0.55 * sx, 1.25 * sy, 0, 0.2, 0.22, 0.08)); body.add(mk(Z.SPHG, C2, s * 0.55 * sx, 1.25 * sy, 0.03, 0.12, 0.14, 0.06)); });
+    if (a.ears === 'horns') [-1, 1].forEach(function (s) { var h = mk(Z.CONEG, lam(0xfff0c0), s * 0.3 * sx, 1.45 * sy, 0, 0.08, 0.3, 0.08); h.rotation.z = -s * 0.3; body.add(h); });
+    if (a.tail) { var tl = mk(Z.CONEG, C, 0, 0.5 * sy, -0.7 * sx, 0.15, 0.6, 0.15); tl.rotation.x = -2; body.add(tl); body.add(mk(Z.SPHG, C2, 0, 0.3 * sy, -1.0 * sx, 0.15, 0.15, 0.15)); }
+    if (a.wings) [-1, 1].forEach(function (s) { var w = mk(Z.SPHG, new THREE.MeshPhongMaterial({ color: a.color2, transparent: true, opacity: 0.6, side: THREE.DoubleSide }), s * 0.75 * sx, 1 * sy, -0.25, 0.5, 0.3, 0.03); w.rotation.set(0, s * 0.6, s * 0.4); body.add(w); });
+    var feet = []; [-1, 1].forEach(function (s) { var f = mk(Z.SPHG, C2, s * 0.3 * sx, 0.1, 0.15, 0.18, 0.1, 0.24); body.add(f); feet.push(f); });
+    var sh = new THREE.Mesh(Z.SHADOW_G, Z.SHADOW_M); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1.3 * sx, 1.1 * sx, 1); g.add(sh);
+    g.userData = { body: body, feet: feet, ph: rand(0, 6) }; return g;
+  }
+  function animAlien(m, t, moving) { var u = m.userData, b = Math.abs(Math.sin(t * (moving ? 8 : 2.5) + u.ph)); u.body.position.y = b * (moving ? 0.5 : 0.08); u.body.scale.set(1 + (1 - b) * 0.06, 1 - (1 - b) * 0.08, 1 + (1 - b) * 0.06); }
+
+  /* ---------- Landing on a planet ---------- */
+  var cur = null, wild = [], petObjs = [], rocketOnLand = null;
+  function buildLand(pl) {
+    while (land.children.length) land.remove(land.children[0]); wild = [];
+    scene.background = new THREE.Color(pl.sky); scene.fog.color = new THREE.Color(pl.sky); scene.fog.near = 60; scene.fog.far = 220;
+    var gr = new THREE.CircleGeometry(120, 64); gr.rotateX(-Math.PI / 2); var pos = gr.attributes.position, col = []; for (var i = 0; i < pos.count; i++) { var c = new THREE.Color(pl.ground); c.offsetHSL(0, 0, rand(-0.04, 0.03)); col.push(c.r, c.g, c.b); } gr.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    land.add(new THREE.Mesh(gr, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    var stg = space.children[0].clone(); land.add(stg); // the stars
+    var big = planetObjs[(PLANETS.indexOf(pl) + 1) % PLANETS.length].p; var bp = mk(new THREE.SphereGeometry(60, 32, 24), new THREE.MeshPhongMaterial({ color: big.c, emissive: new THREE.Color(big.c).multiplyScalar(0.3), fog: false }), -150, 140, -400); land.add(bp);
+    for (i = 0; i < 60; i++) { var x = rand(-100, 100), z = rand(-100, 100); if (Math.hypot(x, z) < 14) continue; deco(pl, x, z); }
+    for (i = 0; i < 25; i++) { var cx = rand(-100, 100), cz = rand(-100, 100), cr = mk(new THREE.TorusGeometry(rand(1.5, 4), 0.4, 6, 20), lam(new THREE.Color(pl.ground).offsetHSL(0, 0, -0.08).getHex()), cx, 0.05, cz); cr.rotation.x = Math.PI / 2; land.add(cr); }
+    for (i = 0; i < 7; i++) { var a = randomAlien(pl), m = alienMesh(a); a.id = 0; var wx = rand(-60, 60), wz = rand(-60, 60); m.position.set(wx, 0, wz); m.scale.setScalar(1.3); land.add(m); var tg = Z.textSprite('👽 ' + a.kind, 30); tg.position.y = 2.9; tg.scale.set(3.4, 0.68, 1); m.add(tg); wild.push({ a: a, m: m, yaw: rand(0, 6), t: 0, tgt: null }); }
+    rocketOnLand = makeRocket(); rocketOnLand.position.set(0, 0, 0); rocketOnLand.scale.setScalar(0.6); land.add(rocketOnLand);
+    var tag = Z.textSprite('🚀 Press E here to fly back to space', 30); tag.position.set(0, 13, 0); tag.scale.set(10, 2, 1); land.add(tag);
+  }
+  function deco(pl, x, z) {
+    var g = new THREE.Group(); g.position.set(x, 0, z); land.add(g); var i;
+    if (pl.k === 'candy') { if (Math.random() < 0.5) { g.add(mk(Z.CYLG, lam(0xffffff), 0, 2.5, 0, 0.2, 5, 0.2)); g.add(mk(Z.SPHG, lam(pick(pl.pal)), 0, 5.6, 0, 1.6, 1.6, 0.5)); } else for (i = 0; i < 3; i++) g.add(mk(Z.SPHG, lam(pick(pl.pal)), rand(-1, 1), 0.8 + i * 0.6, rand(-1, 1), 1, 0.7, 1)); }
+    else if (pl.k === 'jelly') { var h = rand(2, 6); g.add(mk(Z.SPHG, new THREE.MeshPhongMaterial({ color: pick(pl.pal), transparent: true, opacity: 0.75, shininess: 120 }), 0, h / 2, 0, h * 0.5, h * 0.6, h * 0.5)); }
+    else if (pl.k === 'ice') { var ih = rand(3, 8), ic = mk(new THREE.ConeGeometry(ih * 0.35, ih, 6), new THREE.MeshPhongMaterial({ color: pick(pl.pal), transparent: true, opacity: 0.85, shininess: 120 }), 0, ih / 2, 0); g.add(ic); }
+    else if (pl.k === 'sunny') { var ch = rand(3, 7); g.add(mk(Z.CYLG, lam(0x6ac06a), 0, ch / 2, 0, 0.6, ch, 0.6)); g.add(mk(Z.CYLG, lam(0x6ac06a), 0.9, ch * 0.6, 0, 0.35, 1.6, 0.35)); g.add(mk(Z.SPHG, lam(0xff6b8a), 0, ch + 0.2, 0, 0.4, 0.3, 0.4)); }
+    else if (pl.k === 'ring') { var sh = rand(2, 5); g.add(mk(Z.CYLG, lam(0xfff0dc), 0, sh / 2, 0, 0.3, sh, 0.3)); g.add(mk(new THREE.SphereGeometry(1, 16, 8, 0, 6.29, 0, Math.PI / 2), lam(pick(pl.pal)), 0, sh, 0, sh * 0.5, sh * 0.35, sh * 0.5)); }
+    else { for (i = 0; i < 4; i++) { var cr = mk(new THREE.OctahedronGeometry(1, 0), new THREE.MeshPhongMaterial({ color: pick(pl.pal), emissive: 0x2a2a5a, shininess: 100, transparent: true, opacity: 0.9 }), rand(-1, 1), 1.5, rand(-1, 1)); cr.scale.set(rand(0.6, 1), rand(1.5, 3.5), rand(0.6, 1)); g.add(cr); } }
+  }
+  function landOn(po) {
+    cur = po.p; buildLand(cur); space.visible = false; land.visible = true; mode = 'land';
+    me.pos.set(0, 0, 8); me.yaw = 0; if (!me.walker) buildWalker(); me.walker.visible = true; rocket.visible = false;
+    syncPets(); if (!state.visited[cur.k]) { state.visited[cur.k] = 1; save(); }
+    news('🛬 You landed on ' + cur.name + '! Walk up to an alien pet 👽 and press E to make friends.', '#b79bff');
+  }
+  function takeOff() {
+    mode = 'space'; land.visible = false; space.visible = true; me.walker.visible = false; rocket.visible = true; scene.background = new THREE.Color(0x0a0a24); scene.fog.color = new THREE.Color(0x0a0a24); scene.fog.near = 400; scene.fog.far = 2600;
+    var po = planetObjs.filter(function (x) { return x.p === cur; })[0]; var d = po.g.position.clone().normalize(); if (d.lengthSq() === 0) d.set(0, 0, 1); ship.pos.copy(po.g.position).add(new THREE.Vector3(0, 0, cur.r + 40)); ship.yaw = 0; ship.pitch = 0; ship.speed = 0; cur = null; syncPets();
+    news('🚀 Blast off! Fly to another planet, or collect ⭐ space snacks for your pets.');
+  }
+
+  /* ---------- Your pets ---------- */
+  function syncPets() {
+    petObjs.forEach(function (o) { if (o.m.parent) o.m.parent.remove(o.m); }); petObjs = [];
+    if (mode !== 'land') return;
+    state.following.forEach(function (id, k) { var a = petById(id); if (!a) return; var m = alienMesh(a); m.scale.setScalar(1.1); m.position.set(me.pos.x + k - 1, 0, me.pos.z - 2); land.add(m); var tg = Z.textSprite('💛 ' + a.name, 30); tg.position.y = 2.7; tg.scale.set(3.4, 0.68, 1); m.add(tg); petObjs.push({ a: a, m: m, yaw: 0 }); });
+  }
+  function petById(id) { return state.pets.filter(function (p) { return p.id === id; })[0]; }
+  function adopt(w) {
+    if (state.pets.length >= 12) { news('🛸 Your spaceship is full of pets! (12 is the most)'); return; }
+    var a = JSON.parse(JSON.stringify(w.a)); a.id = state.nextId++; var nm = Z.niceName($('alienname').value); if (nm === null) { $('adopt-err').textContent = 'Let\'s pick a different name! 😊'; return; } if (nm) a.name = nm;
+    state.pets.push(a); if (state.following.length < 3) state.following.push(a.id); save(); land.remove(w.m); wild.splice(wild.indexOf(w), 1); syncPets(); closeModals(); hud();
+    Z.confetti(scene, new THREE.Vector3(me.pos.x, 3, me.pos.z), fx); news('👽💛 ' + a.name + ' the ' + a.kind + ' is your new space pet!' + (state.following.indexOf(a.id) > -1 ? ' They\'ll follow you around.' : ''), '#ffd84a');
+  }
+  var adoptW = null, prev = null;
+  function previewInit() { if (prev) return; var c = $('prev'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setSize(260, 200, false); var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xc8b8ff, 0.9)); var dl = new THREE.DirectionalLight(0xffffff, 0.5); dl.position.set(3, 5, 4); sc.add(dl); prev = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(34, 260 / 200, 0.1, 100), obj: null }; prev.cam.position.set(0, 1.6, 6); prev.cam.lookAt(0, 1, 0); }
+  function showPreview(a) { previewInit(); if (prev.obj) prev.sc.remove(prev.obj); prev.obj = alienMesh(a); prev.sc.add(prev.obj); }
+  function openAdopt(w) { closeModals(); adoptW = w; $('adopt-title').textContent = '👽 A wild ' + w.a.kind + '!'; $('adopt-msg').textContent = 'It wiggles its ' + (w.a.antennae ? 'antennae' : 'ears') + ' at you and blinks ' + (w.a.eyes === 1 ? 'its one big eye' : w.a.eyes === 3 ? 'all three of its eyes' : 'its eyes') + '. It wants to be your friend!'; $('alienname').value = w.a.name; $('adopt-err').textContent = ''; showPreview(w.a); $('adopt').hidden = false; }
+  $('adopt-yes').addEventListener('click', function () { if (adoptW) adopt(adoptW); }); $('adopt-no').addEventListener('click', closeModals);
+  function openPets() {
+    closeModals(); var box = $('petlist'); box.innerHTML = ''; $('pets-sub').textContent = state.pets.length ? 'You have ' + state.pets.length + ' space pets and ⭐ ' + state.snacks + ' space snacks. Up to 3 can follow you.' : 'No space pets yet! Land on a planet and say hi to an alien.';
+    state.pets.forEach(function (a) {
+      var r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av">👽</span><div><b></b><small></small></div>'; r.querySelector('.z3-av').style.background = '#' + new THREE.Color(a.color).getHexString();
+      var pl = PLANETS.filter(function (p) { return p.k === a.planet; })[0]; r.querySelector('b').textContent = a.name + ' the ' + a.kind; r.querySelector('small').textContent = 'From ' + (pl ? pl.name : 'space') + ' · 💛 ' + Math.round(a.happy) + '%';
+      var fb = document.createElement('button'); fb.type = 'button'; fb.className = 'z3-btn'; fb.textContent = '⭐ Feed'; fb.disabled = state.snacks < 1; fb.onclick = function () { state.snacks--; a.happy = Math.min(100, a.happy + 15); save(); hud(); news('😋 ' + a.name + ' munched a space snack! ' + pick(['*happy wiggle*', '*glows brighter*', '*bounces around*'])); openPets(); }; r.appendChild(fb);
+      var pb = document.createElement('button'); pb.type = 'button'; pb.className = 'z3-btn'; pb.textContent = '🎾 Play'; pb.onclick = function () { a.happy = Math.min(100, a.happy + 8); save(); news('🎾 You played space-catch with ' + a.name + '! ' + pick(['Zoom zoom!', 'Wheee!', 'Blip blip! 💛'])); openPets(); }; r.appendChild(pb);
+      var on = state.following.indexOf(a.id) > -1, wb = document.createElement('button'); wb.type = 'button'; wb.className = 'z3-btn' + (on ? '' : ' z3-main'); wb.textContent = on ? '🛸 Rest in ship' : '🐾 Follow me'; wb.disabled = !on && state.following.length >= 3;
+      wb.onclick = function () { if (on) state.following.splice(state.following.indexOf(a.id), 1); else state.following.push(a.id); save(); syncPets(); openPets(); }; r.appendChild(wb);
+      box.appendChild(r);
+    });
+    $('pets').hidden = false;
+  }
+  $('pets-btn').addEventListener('click', function () { openPets(); this.blur(); }); $('pets-close').addEventListener('click', closeModals);
+
+  /* ---------- Rocket and astronaut ---------- */
+  function makeRocket() {
+    var g = new THREE.Group(), C = new THREE.MeshPhongMaterial({ color: state.rocket, shininess: 60 }), Wm = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 80 });
+    g.add(mk(new THREE.CylinderGeometry(2, 2.3, 9, 20), Wm, 0, 6.5, 0)); g.add(mk(new THREE.ConeGeometry(2, 4.5, 20), C, 0, 13.2, 0)); g.add(mk(Z.CYLG, C, 0, 4.5, 0, 2.32, 1, 2.32));
+    addTo(g, mk(Z.CYLG, lam(0x9ad8ff, { emissive: 0x2a5a8a }), 0, 8.5, 2, 0.9, 0.2, 0.9)).rotation.x = Math.PI / 2; g.add(mk(new THREE.TorusGeometry(0.95, 0.15, 8, 20), lam(0xc8c8d0), 0, 8.5, 2.05));
+    for (var i = 0; i < 4; i++) { var a = i / 4 * Math.PI * 2, f = mk(Z.BOXG, C, Math.cos(a) * 2.6, 2.4, Math.sin(a) * 2.6, 0.3, 3.4, 1.8); f.rotation.y = -a; g.add(f); }
+    g.add(mk(new THREE.CylinderGeometry(1.4, 1.8, 1.5, 16), lam(0x5a5a68), 0, 1.6, 0));
+    var flame = mk(Z.CONEG, new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 0.9 }), 0, -0.6, 0, 1.2, 3, 1.2); flame.rotation.x = Math.PI; g.add(flame); g.userData.flame = flame;
+    return g;
+  }
+  var rocket = makeRocket(); rocket.scale.setScalar(0.8); space.add(rocket);
+  var ship = { pos: new THREE.Vector3(0, 0, -260), yaw: Math.PI, pitch: 0, speed: 0 }, mode = 'space';
+  var me = { pos: new THREE.Vector3(), yaw: 0, walker: null };
+  function buildWalker() { me.walker = Z.makePerson({ shirt: 0xffffff, pants: 0xe8e8f0, hair: 0x6b4a2f, long: true }); var helm = mk(Z.SPHG, new THREE.MeshPhongMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.35, shininess: 120 }), 0, 0, 0, 0.62, 0.62, 0.62); me.walker.userData.head.add(helm); me.walker.userData.body.add(mk(Z.BOXG, lam(state.rocket), 0, 1.6, -0.45, 0.6, 0.8, 0.3)); land.add(me.walker); }
+  function flySpace(dt, t) {
+    var f = (keys.up ? 1 : 0) - (keys.down ? 0.5 : 0), max = keys.run ? 140 : 70; ship.speed = Z.lerp(ship.speed, f * max, Math.min(1, dt * 1.4));
+    ship.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 1.4; ship.pitch = Z.clamp(ship.pitch + ((keys.jump ? 1 : 0) - (keys.sink ? 1 : 0)) * dt * 1.2, -1.2, 1.2);
+    var dir = new THREE.Vector3(Math.sin(ship.yaw) * Math.cos(ship.pitch), Math.sin(ship.pitch), Math.cos(ship.yaw) * Math.cos(ship.pitch)); ship.pos.addScaledVector(dir, ship.speed * dt);
+    if (ship.pos.length() > 800) ship.pos.multiplyScalar(800 / ship.pos.length());
+    planetObjs.forEach(function (po) { var d = ship.pos.distanceTo(po.g.position); if (d < po.p.r + 8) ship.pos.copy(po.g.position).add(ship.pos.clone().sub(po.g.position).normalize().multiplyScalar(po.p.r + 8)); });
+    rocket.position.copy(ship.pos); rocket.rotation.set(0, 0, 0); rocket.lookAt(ship.pos.clone().add(dir)); rocket.rotateX(Math.PI / 2);
+    rocket.userData.flame.scale.set(1, 0.4 + Math.abs(ship.speed) / max * 1.2 + Math.random() * 0.2, 1);
+    var back = dir.clone().multiplyScalar(-24).add(new THREE.Vector3(0, 13, 0)); camera.position.lerp(ship.pos.clone().add(back), Math.min(1, dt * 3)); camera.lookAt(ship.pos.clone().add(dir.clone().multiplyScalar(20)));
+    for (var i = snacks.length - 1; i >= 0; i--) if (snacks[i].position.distanceTo(ship.pos) < 10) { space.remove(snacks[i]); snacks.splice(i, 1); state.snacks++; hud(); if (state.snacks % 5 === 0) { save(); news('⭐ ' + state.snacks + ' space snacks! Your pets will love them.'); } setTimeout(spawnSnack, 3000); }
+    nearPlanet = null; planetObjs.forEach(function (po) { if (ship.pos.distanceTo(po.g.position) < po.p.r + 45) nearPlanet = po; });
+  }
+  var nearPlanet = null;
+  function walkLand(dt, t) {
+    var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), sp = keys.run ? 10 : 6; me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 2.6;
+    var nx = me.pos.x + Math.sin(me.yaw) * f * sp * dt, nz = me.pos.z + Math.cos(me.yaw) * f * sp * dt; if (Math.hypot(nx, nz) < 110 && !(Math.hypot(nx, nz) < 2.6)) { me.pos.x = nx; me.pos.z = nz; }
+    me.walker.position.copy(me.pos); me.walker.position.y = Math.abs(Math.sin(t * 6)) * (f ? 0.35 : 0); me.walker.rotation.y = me.yaw; Z.animatePerson(me.walker, t, !!f, false);
+    Z.follow(camera, camSt, me.pos, me.yaw, 10, 5, dt, 1.4);
+    petObjs.forEach(function (o, k) { var tx = me.pos.x - Math.sin(me.yaw) * 2.6 + Math.cos(me.yaw) * (k - 1) * 1.6, tz = me.pos.z - Math.cos(me.yaw) * 2.6 - Math.sin(me.yaw) * (k - 1) * 1.6, d = Math.hypot(tx - o.m.position.x, tz - o.m.position.z); var mv = d > 0.5; if (mv) { var a = Math.atan2(tx - o.m.position.x, tz - o.m.position.z); o.m.position.x += Math.sin(a) * Math.min(d * 3, 12) * dt; o.m.position.z += Math.cos(a) * Math.min(d * 3, 12) * dt; o.yaw = Z.turnTo(o.yaw, a, dt * 6); } o.m.rotation.y = o.yaw; animAlien(o.m, t, mv); });
+    wild.forEach(function (w) { w.t -= dt; if (w.t < 0) { w.t = rand(2, 5); w.tgt = Math.random() < 0.6 ? { x: w.m.position.x + rand(-10, 10), z: w.m.position.z + rand(-10, 10) } : null; } var mv = false, dm = Math.hypot(me.pos.x - w.m.position.x, me.pos.z - w.m.position.z); if (dm < 6) { w.yaw = Z.turnTo(w.yaw, Math.atan2(me.pos.x - w.m.position.x, me.pos.z - w.m.position.z), dt * 5); w.tgt = null; } else if (w.tgt) { var dx = w.tgt.x - w.m.position.x, dz = w.tgt.z - w.m.position.z, d = Math.hypot(dx, dz); if (d > 0.4 && Math.hypot(w.tgt.x, w.tgt.z) < 100) { var a = Math.atan2(dx, dz); w.m.position.x += Math.sin(a) * 3 * dt; w.m.position.z += Math.cos(a) * 3 * dt; w.yaw = Z.turnTo(w.yaw, a, dt * 5); mv = true; } } w.m.rotation.y = w.yaw; animAlien(w.m, t, mv); });
+  }
+
+  /* ---------- HUD, keys, start ---------- */
+  var near = null;
+  function act() {
+    if (anyModal()) return;
+    if (mode === 'space') { if (nearPlanet) landOn(nearPlanet); return; }
+    if (Math.hypot(me.pos.x, me.pos.z) < 6) { takeOff(); return; }
+    var best = null, bd = 4; wild.forEach(function (w) { var d = Math.hypot(me.pos.x - w.m.position.x, me.pos.z - w.m.position.z); if (d < bd) { bd = d; best = w; } }); if (best) openAdopt(best);
+  }
+  function promptText() {
+    if (mode === 'space') return nearPlanet ? '🛬 Press E to land on ' + nearPlanet.p.name : '';
+    if (Math.hypot(me.pos.x, me.pos.z) < 6) return '🚀 Press E to fly back to space';
+    var w = wild.filter(function (x) { return Math.hypot(me.pos.x - x.m.position.x, me.pos.z - x.m.position.z) < 4; })[0]; return w ? '👽 Press E to say hi to the ' + w.a.kind : '';
+  }
+  function hud() { $('snacks').textContent = state.snacks; $('petcount').textContent = state.pets.length; $('where').textContent = mode === 'land' && cur ? '📍 ' + cur.name : '📍 Outer space'; }
+  var MODALS = ['start', 'adopt', 'pets'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (!started) return false; if (e.key === 'Escape') { closeModals(); return true; } if (anyModal()) return false; if (e.code === 'KeyE') { act(); return true; } });
+  $('prompt').addEventListener('click', act); $('act-touch').addEventListener('click', act);
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  (function startCard() {
+    [[0xff6b8a, 'Pink'], [0x6ec6ff, 'Blue'], [0x8fd694, 'Green'], [0xffc83a, 'Gold'], [0xb79bff, 'Purple'], [0xe0403a, 'Red']].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn' + (state.rocket === c[0] ? ' z3-main' : ''); b.textContent = c[1]; b.onclick = function () { state.rocket = c[0]; $('rockets').querySelectorAll('button').forEach(function (x) { x.classList.remove('z3-main'); }); b.classList.add('z3-main'); }; $('rockets').appendChild(b); });
+    if (state.name) { $('start-title').textContent = '🚀 Welcome back, Captain ' + state.name + '!'; $('aname').value = state.name; }
+  })();
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('aname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; save(); space.remove(rocket); rocket = makeRocket(); rocket.scale.setScalar(0.8); space.add(rocket); $('start').hidden = true; started = true; hud();
+    news('🚀 Ready for launch, Captain ' + nm + '! Fly with W A S D, tilt up and down with Space and C, and hold Shift to zoom.');
+    setTimeout(function () { news('🪐 Fly close to a planet and press E to land. Cute alien pets live there!'); }, 5000);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {};
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) { if (mode === 'space') flySpace(dt, t); else walkLand(dt, t); }
+    if (!started) { camera.position.set(Math.sin(t * 0.05) * 600, 120, Math.cos(t * 0.05) * 600); camera.lookAt(0, 0, 0); }
+    planetObjs.forEach(function (po, i) { po.body.rotation.y += dt * 0.05; });
+    snacks.forEach(function (s, i) { s.rotation.y += dt; s.rotation.x += dt * 0.5; });
+    if (started) { var pt = promptText(), pr = $('prompt'); if (pt && !anyModal()) { pr.hidden = false; pr.textContent = pt; } else pr.hidden = true; hud(); }
+    if (prev && !$('adopt').hidden && prev.obj) { prev.obj.rotation.y += dt * 0.8; animAlien(prev.obj, t, false); prev.r.render(prev.sc, prev.cam); }
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  scene.fog.near = 400; scene.fog.far = 2600;
+  hud(); requestAnimationFrame(loop);
+  window.__g = { ship: ship, me: me, state: function () { return state; }, planetObjs: planetObjs, wild: function () { return wild; }, mode: function () { return mode; }, landOn: landOn, snacks: snacks, alienMesh: alienMesh, randomAlien: randomAlien, PLANETS: PLANETS };
+})();
+
+</script>
+{% endraw %}

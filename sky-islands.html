@@ -1,0 +1,246 @@
+---
+layout: default
+title: Sky Islands
+permalink: /games/sky-islands/
+---
+<link rel="stylesheet" href="{{ '/assets/css/zoo3d.css' | relative_url }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="{{ '/assets/js/zoo3d.js' | relative_url }}"></script>
+{% raw %}
+<section class="z3-wrap" style="--z3-accent:#bfe6ff;--z3-accent2:#8fd0ff;--z3-main:#5aa8ff">
+  <h1 class="z3-title">Sky Islands</h1>
+  <p class="z3-sub">Float between magical islands, collect stars and find hidden treasure!</p>
+  <div class="z3-game" id="g">
+    <canvas class="z3-main" id="cv" aria-label="Sky Islands 3D world"></canvas>
+    <div class="z3-hud">
+      <span class="z3-chip" id="where">📍 Open sky</span>
+      <span class="z3-chip">⭐ <span id="stars">0</span></span>
+      <span class="z3-chip">🗝️ <span id="found">0</span>/10</span>
+      <button class="z3-hbtn" id="bag-btn" type="button">🎒 <span class="z3-hide-sm">Treasures</span></button>
+      <button class="z3-hbtn" id="goto-btn" type="button">🗺️ <span class="z3-hide-sm">Fly to</span></button>
+      <button class="z3-hbtn" id="fs-btn" type="button">⛶ <span class="z3-hide-sm">Full screen</span></button>
+    </div>
+    <div class="z3-help z3-hide-sm">Fly: <b>W A S D</b> · Up: <b>Space</b> · Down: <b>C</b> · Fast: <b>Shift</b> · Open chests: <b>E</b></div>
+    <div class="z3-news" id="news" aria-live="polite"></div>
+    <div class="z3-prompt" id="prompt" hidden></div>
+    <div class="z3-touch">
+      <div class="z3-pad">
+        <button type="button" data-k="up" class="z3-tb z3-tb-u">⬆️</button>
+        <button type="button" data-k="left" class="z3-tb z3-tb-l">⬅️</button>
+        <button type="button" data-k="down" class="z3-tb z3-tb-d">⬇️</button>
+        <button type="button" data-k="right" class="z3-tb z3-tb-r">➡️</button>
+      </div>
+      <div class="z3-pad2">
+        <button type="button" data-k="jump" class="z3-tb">⬆️</button>
+        <button type="button" data-k="sink" class="z3-tb">⬇️</button>
+        <button type="button" data-k="run" class="z3-tb">💨</button>
+        <button type="button" id="act-touch" class="z3-tb">🗝️</button>
+      </div>
+    </div>
+    <div class="z3-modal" id="start">
+      <div class="z3-card">
+        <h2 id="start-title">🎈 Sky Islands</h2>
+        <p class="z3-small">Float between magical islands in the sky! Collect stars and find the hidden treasure chest on every island.</p>
+        <p class="z3-label">Ride a…</p>
+        <div class="z3-row"><button class="z3-btn" id="ride-balloon" type="button">🎈 Hot-air balloon</button><button class="z3-btn" id="ride-cloud" type="button">☁️ Fluffy cloud</button></div>
+        <div id="colorwrap"><p class="z3-label">Balloon colors</p><div class="z3-row" id="colors"></div></div>
+        <label class="z3-label" for="sname">Your name</label>
+        <input id="sname" class="z3-input" maxlength="12" placeholder="Like Lucy" autocomplete="off">
+        <p class="z3-err" id="start-err"></p>
+        <div class="z3-row"><button class="z3-btn z3-main" id="go" type="button">🎈 Take off!</button></div>
+      </div>
+    </div>
+    <div class="z3-modal" id="bag" hidden>
+      <div class="z3-card"><h2>🎒 Treasures</h2><p class="z3-small" id="bag-sub"></p><div id="baglist"></div><div class="z3-row"><button class="z3-btn" id="bag-close" type="button">✖ Close</button></div></div>
+    </div>
+    <div class="z3-modal" id="goto" hidden>
+      <div class="z3-card"><h2>🗺️ Fly to…</h2><div class="z3-row" id="gotolist"></div><div class="z3-row"><button class="z3-btn" id="goto-close" type="button">✖ Close</button></div></div>
+    </div>
+  </div>
+</section>
+<style>
+
+</style>
+<script>
+(function () {
+  'use strict';
+  function addTo(p, o) { p.add(o); return o; }
+  var Z = Z3, $ = function (id) { return document.getElementById(id); }, rand = Z.rand, pick = Z.pick, mk = Z.mk, lam = Z.lam;
+  var game = $('g'), W = Z.setup(game, $('cv'), 0x8fd0ff, 0xbfe6ff), scene = W.scene, camera = W.camera;
+  scene.fog.near = 120; scene.fog.far = 420; camera.far = 1200; camera.updateProjectionMatrix();
+  var fx = [], newsBox = $('news');
+  function news(t, c) { Z.news(newsBox, t, c); }
+  var KEY = 'skyIslands.v1';
+  var state = Z.load(KEY, function () { return { name: '', ride: 'balloon', c1: 0xff6b8a, c2: 0xffe14a, stars: 0, found: {}, pos: null }; });
+  function save() { if (me.obj) state.pos = [me.pos.x, me.pos.y, me.pos.z]; return Z.store(KEY, state); }
+
+  /* ---------- Islands ---------- */
+  var ISLANDS = [
+    { k: 'meadow', name: 'Flower Meadow', top: 0x8fd06a, treasure: ['👑', 'Golden crown'] },
+    { k: 'candy', name: 'Candy Island', top: 0xffc6dc, treasure: ['🍭', 'Giant lollipop'] },
+    { k: 'crystal', name: 'Crystal Peak', top: 0xd8c8ff, treasure: ['💎', 'Sky diamond'] },
+    { k: 'waterfall', name: 'Waterfall Isle', top: 0x7ad08a, treasure: ['🐚', 'Rainbow shell'] },
+    { k: 'mushroom', name: 'Mushroom Hollow', top: 0x6ac07a, treasure: ['🍄', 'Lucky mushroom'] },
+    { k: 'snow', name: 'Snowy Summit', top: 0xf4f8ff, treasure: ['❄️', 'Snowflake gem'] },
+    { k: 'tea', name: 'Tea Party Isle', top: 0xa8e08a, treasure: ['🫖', 'Magic teapot'] },
+    { k: 'lighthouse', name: 'Lighthouse Point', top: 0x9ad87a, treasure: ['🔭', 'Star telescope'] },
+    { k: 'rainbow', name: 'Rainbow Bridge', top: 0xb8f0a0, treasure: ['🌈', 'Bottled rainbow'] },
+    { k: 'castle', name: 'Cloud Castle', top: 0xffffff, treasure: ['🏆', 'Sky trophy'] }
+  ];
+  var islands = [], driftClouds = [], spinners = [], waters = [];
+  function star(c, size) { var sh = new THREE.Shape(); for (var i = 0; i < 10; i++) { var r = i % 2 ? 0.45 : 1, a = i / 10 * Math.PI * 2 + Math.PI / 2; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } var m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 1 }), lam(c, { emissive: 0x806000 })); m.scale.setScalar(size); return m; }
+  (function build() {
+    // clouds below and around
+    for (var i = 0; i < 70; i++) { var cg = new THREE.Group(), x = rand(-380, 380), z = rand(-380, 380), y = rand(-40, -10); for (var k = 0; k < 6; k++) cg.add(mk(Z.SPHG, lam(0xffffff), rand(-10, 10), rand(-2, 2), rand(-6, 6), rand(6, 11), rand(3, 5), rand(6, 9))); cg.position.set(x, y, z); scene.add(cg); }
+    for (i = 0; i < 25; i++) { var cg2 = new THREE.Group(); for (k = 0; k < 5; k++) cg2.add(mk(Z.SPHG, lam(0xffffff, { transparent: true, opacity: 0.85 }), rand(-6, 6), rand(-1.5, 1.5), rand(-4, 4), rand(3, 6), rand(2, 3), rand(3, 5))); cg2.position.set(rand(-300, 300), rand(30, 90), rand(-300, 300)); scene.add(cg2); driftClouds.push(cg2); }
+    var sun = mk(Z.SPHG, new THREE.MeshBasicMaterial({ color: 0xfff6c0, fog: false }), 300, 260, -500, 40, 40, 40); scene.add(sun);
+    ISLANDS.forEach(function (d, n) {
+      var a = n / ISLANDS.length * Math.PI * 2 + 0.4, r = n === 0 ? 0 : 110 + (n % 3) * 55, x = n === 0 ? 0 : Math.cos(a) * r, z = n === 0 ? 0 : Math.sin(a) * r, y = n === 0 ? 20 : rand(10, 60), R = n === 0 ? 22 : rand(14, 20);
+      var g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+      var rock = mk(new THREE.ConeGeometry(R, R * 1.6, 9), lam(d.k === 'candy' ? 0xd88ab0 : d.k === 'crystal' ? 0x8a7ab0 : 0x9a7a5a), 0, -R * 0.8, 0); rock.rotation.x = Math.PI; g.add(rock);
+      g.add(mk(new THREE.CylinderGeometry(R + 0.6, R, 1.6, 24), lam(d.top), 0, -0.8, 0));
+      for (k = 0; k < 6; k++) g.add(mk(new THREE.DodecahedronGeometry(1, 0), lam(0x8a6a4a), Math.cos(k) * R * 0.5, -R * 0.6 - k * 1.5, Math.sin(k) * R * 0.5, rand(1.5, 3), rand(1.5, 3), rand(1.5, 3)));
+      decorate(g, d, R);
+      var sign = Z.textSprite('🏝️ ' + d.name, 36); sign.position.set(0, 16, 0); sign.scale.set(12, 2.4, 1); g.add(sign);
+      // the hidden treasure chest
+      var ca = rand(0, 6.28), cx = Math.cos(ca) * R * 0.6, cz = Math.sin(ca) * R * 0.6, chest = new THREE.Group(); chest.position.set(cx, 0, cz); chest.rotation.y = rand(0, 6); g.add(chest);
+      chest.add(mk(Z.BOXG, lam(0x8a5a2a), 0, 0.6, 0, 2, 1.2, 1.3)); var lid = new THREE.Group(); lid.position.set(0, 1.2, -0.65); chest.add(lid); addTo(lid, mk(Z.CYLG, lam(0x8a5a2a), 0, 0, 0.65, 0.65, 2, 0.65)).rotation.z = Math.PI / 2; [-0.8, 0.8].forEach(function (bx) { chest.add(mk(Z.BOXG, lam(0xffd84a, { emissive: 0x4a3a00 }), bx, 0.6, 0, 0.15, 1.25, 1.35)); });
+      var glow = mk(Z.SPHG, new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.25, depthWrite: false }), 0, 1, 0, 2, 2, 2); chest.add(glow);
+      islands.push({ d: d, g: g, x: x, y: y, z: z, R: R, chest: chest, lid: lid, glow: glow, cx: x + cx, cz: z + cz });
+    });
+    // rainbow arcs between some islands
+    var cols = [0xff6b8a, 0xffb347, 0xffe14a, 0x8fd694, 0x6ec6ff, 0xb79bff];
+    var rb = islands[8]; cols.forEach(function (c, i) { var t = mk(new THREE.TorusGeometry(30 - i * 1.2, 0.6, 6, 40, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8 }), rb.x, rb.y, rb.z); rb.g.parent.add(t); t.rotation.y = 0.6; });
+  })();
+  function tree(g, x, z, s, c) { g.add(mk(Z.CYLG, lam(0x7a5232), x, 1.4 * s, z, 0.3 * s, 2.8 * s, 0.3 * s)); g.add(mk(Z.SPHG, lam(c || pick([0x6cc45a, 0x5fae4a, 0x8fd06a])), x, 3.8 * s, z, 2.2 * s, 2 * s, 2.2 * s)); }
+  function decorate(g, d, R) {
+    var i, a, x, z;
+    function spot() { a = rand(0, 6.28); var r = rand(2, R * 0.85); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    if (d.k === 'meadow') { for (i = 0; i < 80; i++) { spot(); g.add(mk(Z.SPHG, lam(pick([0xff7eb6, 0xffd34d, 0xffffff, 0xc39bff])), x, 0.2, z, 0.3, 0.2, 0.3)); } for (i = 0; i < 5; i++) { spot(); tree(g, x, z, 1); } var wm = new THREE.Group(); wm.position.set(-8, 0, -6); g.add(wm); wm.add(mk(Z.CYLG, lam(0xffffff), 0, 4, 0, 1.2, 8, 1.2)); wm.add(mk(Z.CONEG, lam(0xe0503a), 0, 9, 0, 1.6, 2.4, 1.6)); var bl = new THREE.Group(); bl.position.set(0, 7, 1.3); wm.add(bl); for (var b = 0; b < 4; b++) { var bb = mk(Z.BOXG, lam(0xfff0dc), 0, 2, 0, 0.6, 4, 0.1); var pv = new THREE.Group(); pv.rotation.z = b * Math.PI / 2; pv.add(bb); bl.add(pv); } spinners.push(bl); }
+    if (d.k === 'candy') { for (i = 0; i < 10; i++) { spot(); var c = pick([0xff6b8a, 0x6ec6ff, 0x8fd694, 0xffb347]); g.add(mk(Z.CYLG, lam(0xffffff), x, 2, z, 0.15, 4, 0.15)); addTo(g, mk(Z.CYLG, lam(c), x, 4.4, z, 1.2, 0.4, 1.2)).rotation.x = Math.PI / 2; g.add(mk(new THREE.TorusGeometry(0.7, 0.18, 8, 20), lam(0xffffff), x, 4.4, z + 0.21)); } for (i = 0; i < 8; i++) { spot(); g.add(mk(Z.SPHG, lam(pick([0xff9ec8, 0xfff07a, 0x9ce8c4])), x, 0.7, z, 1, 0.8, 1)); } }
+    if (d.k === 'crystal') for (i = 0; i < 18; i++) { spot(); var cr = mk(new THREE.OctahedronGeometry(1, 0), new THREE.MeshPhongMaterial({ color: pick([0xc9a8ff, 0x9ad8ff, 0xff9ad8]), emissive: 0x3a2a6a, shininess: 100, transparent: true, opacity: 0.9 }), x, 2, z); cr.scale.set(rand(0.8, 1.5), rand(2, 4.5), rand(0.8, 1.5)); g.add(cr); }
+    if (d.k === 'waterfall') { g.add(mk(Z.CYLG, lam(0x6ec6ff), 0, 0.05, 0, R * 0.5, 0.2, R * 0.4)); var wf = mk(Z.BOXG, new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.75 }), 0, -12, R * 0.98, 5, 24, 0.4); g.add(wf); waters.push(wf); for (i = 0; i < 6; i++) { spot(); tree(g, x, z, 1.2); } }
+    if (d.k === 'mushroom') for (i = 0; i < 14; i++) { spot(); var h = rand(1.5, 5), mc = pick([0xe0403a, 0xff8ad8, 0xb08aff]); g.add(mk(Z.CYLG, lam(0xfff0dc), x, h / 2, z, 0.35, h, 0.35)); g.add(mk(new THREE.SphereGeometry(1, 16, 8, 0, 6.29, 0, Math.PI / 2), lam(mc), x, h, z, h * 0.5, h * 0.35, h * 0.5)); for (var dd = 0; dd < 4; dd++) g.add(mk(Z.SPHG, lam(0xffffff), x + Math.cos(dd * 1.6) * h * 0.3, h + h * 0.22, z + Math.sin(dd * 1.6) * h * 0.3, 0.2, 0.1, 0.2)); }
+    if (d.k === 'snow') { for (i = 0; i < 10; i++) { spot(); g.add(mk(new THREE.ConeGeometry(1.6, 4.5, 8), lam(0x2f6a48), x, 2.2, z)); g.add(mk(new THREE.ConeGeometry(0.9, 1.6, 8), lam(0xffffff), x, 4, z)); } var sm = new THREE.Group(); sm.position.set(3, 0, 3); g.add(sm); [[1.4, 1.2], [1, 3.2], [0.7, 4.7]].forEach(function (s) { sm.add(mk(Z.SPHG, lam(0xffffff), 0, s[1], 0, s[0], s[0], s[0])); }); addTo(sm, mk(Z.CONEG, lam(0xff8a2a), 0, 4.7, 0.8, 0.12, 0.6, 0.12)).rotation.x = Math.PI / 2; sm.add(mk(Z.CYLG, lam(0x2a2a30), 0, 5.5, 0, 0.6, 0.6, 0.6)); }
+    if (d.k === 'tea') { g.add(mk(Z.CYLG, lam(0xffffff), 0, 1.4, 0, 3, 0.2, 3)); g.add(mk(Z.CYLG, lam(0xff9ec8), 0, 0.7, 0, 0.3, 1.4, 0.3)); for (i = 0; i < 4; i++) { a = i / 4 * 6.28; g.add(mk(Z.CYLG, lam(0xffffff), Math.cos(a) * 1.8, 1.62, Math.sin(a) * 1.8, 0.3, 0.25, 0.3)); g.add(mk(Z.BOXG, lam(0xc8e8ff), Math.cos(a) * 4.5, 0.6, Math.sin(a) * 4.5, 1.4, 1.2, 1.4)); } g.add(mk(Z.SPHG, lam(0x9ad8ff), 0, 2.1, 0, 0.7, 0.6, 0.7)); addTo(g, mk(Z.CYLG, lam(0x9ad8ff), 0.8, 2.2, 0, 0.1, 0.8, 0.1)).rotation.z = -0.8; for (i = 0; i < 4; i++) { spot(); tree(g, x * 1.1, z * 1.1, 1, 0xff9ec8); } }
+    if (d.k === 'lighthouse') { var lh = new THREE.Group(); lh.position.set(-4, 0, 0); g.add(lh); for (i = 0; i < 5; i++) lh.add(mk(new THREE.CylinderGeometry(1.6 - i * 0.15, 1.75 - i * 0.15, 2.4, 16), lam(i % 2 ? 0xe0403a : 0xffffff), 0, 1.2 + i * 2.4, 0)); lh.add(mk(Z.CYLG, lam(0xfff27a, { emissive: 0xffd84a }), 0, 13, 0, 1, 1.6, 1)); lh.add(mk(Z.CONEG, lam(0x3a3a48), 0, 14.5, 0, 1.3, 1.6, 1.3)); var beam = mk(Z.BOXG, new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: 0.25, depthWrite: false }), 6, 13, 0, 12, 1.2, 1.2); var bp = new THREE.Group(); bp.position.set(0, 0, 0); bp.add(beam); lh.add(bp); bp.userData.axis = 'y'; spinners.push(bp); }
+    if (d.k === 'rainbow') for (i = 0; i < 60; i++) { spot(); g.add(mk(Z.SPHG, lam(pick([0xff6b8a, 0xffb347, 0xffe14a, 0x8fd694, 0x6ec6ff, 0xb79bff])), x, 0.2, z, 0.3, 0.2, 0.3)); }
+    if (d.k === 'castle') { var cs = lam(0xf4f2ff); g.add(mk(Z.BOXG, cs, 0, 3, 0, 10, 6, 8)); [[-5, -4], [5, -4], [-5, 4], [5, 4]].forEach(function (p) { g.add(mk(Z.CYLG, cs, p[0], 4.5, p[1], 1.4, 9, 1.4)); g.add(mk(Z.CONEG, lam(0xb8a0ff), p[0], 10.2, p[1], 1.8, 2.6, 1.8)); }); g.add(mk(Z.BOXG, lam(0xb8a0ff), 0, 1.6, 4.05, 2, 3.2, 0.1)); for (i = 0; i < 10; i++) { spot(); g.add(mk(Z.SPHG, lam(0xffffff), x, 0.6, z, 2, 1, 2)); } }
+  }
+
+  /* ---------- Stars to collect ---------- */
+  var stars = [];
+  function spawnStar() { var isl = pick(islands), a = rand(0, 6.28), r = rand(isl.R * 0.6, isl.R + 18), s = star(pick([0xffe14a, 0xffc83a, 0xfff07a]), 1.1); s.position.set(isl.x + Math.cos(a) * r, isl.y + rand(4, 22), isl.z + Math.sin(a) * r); scene.add(s); stars.push(s); }
+  for (var s0 = 0; s0 < 70; s0++) spawnStar();
+
+  /* ---------- Friendly birds ---------- */
+  var birds = [];
+  for (var b0 = 0; b0 < 10; b0++) { var bt = pick(['parrot', 'duck', 'owl', 'eagle', 'flamingo']), L = Z.randomLook(bt), bm = Z.makeAnimal({ type: bt, color: L.color, breed: L.breed }); bm.scale.multiplyScalar(2); scene.add(bm); birds.push({ m: bm, c: pick(islands), r: rand(25, 45), a: rand(0, 6.28), h: rand(5, 25), sp: rand(0.2, 0.4) }); }
+
+  /* ---------- Your ride ---------- */
+  var me = { obj: null, pos: new THREE.Vector3(0, 34, 36), yaw: Math.PI, speed: 0, rider: null };
+  function buildMe() {
+    if (me.obj) scene.remove(me.obj); var g = new THREE.Group(); me.obj = g; scene.add(g);
+    if (state.ride === 'balloon') {
+      var env = new THREE.Group(); env.position.y = 7.5; g.add(env);
+      for (var i = 0; i < 12; i++) { var seg = new THREE.Mesh(new THREE.SphereGeometry(4, 24, 18, i / 12 * Math.PI * 2, Math.PI * 2 / 12), lam(i % 2 ? state.c1 : state.c2, { side: THREE.DoubleSide })); seg.scale.y = 1.18; env.add(seg); }
+      addTo(env, mk(new THREE.ConeGeometry(2.3, 3, 12, 1, true), lam(state.c1, { side: THREE.DoubleSide }), 0, -4.8, 0)).rotation.x = Math.PI;
+      g.add(mk(Z.BOXG, lam(0xa8743a), 0, 0.8, 0, 2.2, 1.6, 2.2)); g.add(mk(Z.BOXG, lam(0x7a4a2a), 0, 1.65, 0, 2.4, 0.15, 2.4));
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (p) { var rp = mk(Z.CYLG, lam(0x5a3a22), p[0] * 1.3, 2.9, p[1] * 1.3, 0.04, 2.6, 0.04); rp.rotation.set(p[1] * 0.25, 0, -p[0] * 0.25); g.add(rp); });
+      me.flame = mk(Z.CONEG, new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 0.9 }), 0, 2.6, 0, 0.3, 0.8, 0.3); g.add(me.flame);
+      me.rider = Z.makePerson({ shirt: 0x6ec6ff, pants: 0x4a5a8a, hair: 0x6b4a2f, long: true }); me.rider.scale.setScalar(0.6); me.rider.position.set(0, 0.6, 0); g.add(me.rider);
+    } else {
+      for (i = 0; i < 9; i++) g.add(mk(Z.SPHG, lam(0xffffff), rand(-2.2, 2.2), rand(-0.3, 0.4), rand(-1.6, 1.6), rand(1.2, 1.9), rand(0.8, 1.1), rand(1.2, 1.7)));
+      [-1, 1].forEach(function (s) { g.add(mk(Z.SPHG, lam(0x3a3040), s * 0.7, 0.4, 2.2, 0.18, 0.24, 0.1)); g.add(mk(Z.SPHG, lam(0xff9ec8), s * 1.2, 0.1, 2.1, 0.25, 0.15, 0.1)); });
+      addTo(g, mk(new THREE.TorusGeometry(0.35, 0.06, 6, 12, Math.PI), lam(0x3a3040), 0, 0.05, 2.25)).rotation.z = Math.PI;
+      me.rider = Z.makePerson({ shirt: 0x6ec6ff, pants: 0x4a5a8a, hair: 0x6b4a2f, long: true }); me.rider.scale.setScalar(0.6); me.rider.position.set(0, 0.9, -0.3); g.add(me.rider);
+    }
+    var tag = Z.textSprite(state.name + ' ' + (state.ride === 'balloon' ? '🎈' : '☁️'), 30); tag.position.y = state.ride === 'balloon' ? 15 : 3.6; tag.scale.set(5, 1, 1); g.add(tag);
+  }
+  function fly(dt, t) {
+    var f = (keys.up ? 1 : 0) - (keys.down ? 0.6 : 0), max = keys.run ? 34 : 20;
+    me.speed = Z.lerp(me.speed, f * max, Math.min(1, dt * 1.6)); me.yaw += ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * dt * 1.5;
+    var vy = (keys.jump ? 1 : 0) - (keys.sink ? 1 : 0);
+    me.pos.x += Math.sin(me.yaw) * me.speed * dt; me.pos.z += Math.cos(me.yaw) * me.speed * dt; me.pos.y = Z.clamp(me.pos.y + vy * 12 * dt, -5, 140);
+    var r0 = Math.hypot(me.pos.x, me.pos.z); if (r0 > 340) { me.pos.x *= 340 / r0; me.pos.z *= 340 / r0; }
+    // don't fly into an island: rest gently on top of it
+    islands.forEach(function (isl) { var d = Math.hypot(me.pos.x - isl.x, me.pos.z - isl.z); if (d < isl.R + 1 && me.pos.y < isl.y + 0.2 && me.pos.y > isl.y - isl.R * 1.4) { if (me.pos.y > isl.y - 3) me.pos.y = isl.y + 0.2; else { var k = (isl.R + 1) / Math.max(0.01, d); me.pos.x = isl.x + (me.pos.x - isl.x) * k; me.pos.z = isl.z + (me.pos.z - isl.z) * k; } } });
+    me.obj.position.set(me.pos.x, me.pos.y + Math.sin(t * 1.5) * 0.25, me.pos.z); me.obj.rotation.y = me.yaw; me.obj.rotation.z = Z.lerp(me.obj.rotation.z, ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * -0.08, dt * 3);
+    if (me.flame) { me.flame.visible = vy > 0 || Math.sin(t * 9) > 0.6; me.flame.scale.y = 0.8 + Math.random() * 0.6; }
+    if (me.rider) Z.animatePerson(me.rider, t, false, false);
+  }
+
+  /* ---------- Collecting ---------- */
+  var near = null;
+  function check(t) {
+    var rp = me.obj.position.clone().add(new THREE.Vector3(0, state.ride === 'balloon' ? 4 : 0.5, 0));
+    for (var i = stars.length - 1; i >= 0; i--) { var s = stars[i]; if (s.position.distanceTo(rp) < (state.ride === 'balloon' ? 6 : 4)) { scene.remove(s); stars.splice(i, 1); state.stars++; hud(); sparkle(s.position); if (state.stars % 25 === 0) { save(); news('⭐ ' + state.stars + ' stars collected! Amazing!', '#ffd84a'); } setTimeout(spawnStar, 4000); } }
+    near = null; islands.forEach(function (isl) { if (state.found[isl.d.k]) return; var d = Math.hypot(me.pos.x - isl.cx, me.pos.z - isl.cz); if (d < 9 && Math.abs(me.pos.y - isl.y) < 8) near = isl; });
+    var pr = $('prompt'); if (near && !anyModal()) { pr.hidden = false; pr.textContent = '🗝️ Press E to open the treasure chest!'; } else pr.hidden = true;
+    var cur = null; islands.forEach(function (isl) { if (Math.hypot(me.pos.x - isl.x, me.pos.z - isl.z) < isl.R + 25) cur = isl; }); var wtext = cur ? '📍 ' + cur.d.name : '📍 Open sky'; if ($('where').textContent !== wtext) { $('where').textContent = wtext; if (cur && !state['v_' + cur.d.k]) { state['v_' + cur.d.k] = 1; save(); news('🏝️ You found ' + cur.d.name + '! There\'s a treasure chest hidden here somewhere…'); } }
+  }
+  function sparkle(p) { for (var i = 0; i < 8; i++) (function () { var d = mk(Z.SPHG, new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true }), p.x, p.y, p.z, 0.25, 0.25, 0.25), v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(6); scene.add(d); fx.push({ o: d, t: 0, life: 0.6, up: function (e, dt) { e.o.position.addScaledVector(v, dt); e.o.material.opacity = 1 - e.t / e.life; } }); })(); }
+  function openChest() {
+    if (!near || anyModal()) return; var isl = near; state.found[isl.d.k] = 1; save(); isl.lid.rotation.x = -1.3; isl.glow.material.opacity = 0.6;
+    Z.confetti(scene, new THREE.Vector3(isl.cx, isl.y + 3, isl.cz), fx); var n = Object.keys(state.found).length;
+    news(isl.d.treasure[0] + ' You found the ' + isl.d.treasure[1] + '! (' + n + ' of ' + ISLANDS.length + ' treasures)', '#ffd84a');
+    if (n === ISLANDS.length) setTimeout(function () { news('🏆 You found EVERY treasure in the sky! You\'re a true Sky Explorer!', '#ffd84a'); }, 2500);
+    hud();
+  }
+  $('bag-btn').addEventListener('click', function () {
+    closeModals(); var box = $('baglist'); box.innerHTML = ''; $('bag-sub').textContent = '⭐ ' + state.stars + ' stars · ' + Object.keys(state.found).length + ' of ' + ISLANDS.length + ' treasures';
+    ISLANDS.forEach(function (d) { var f = state.found[d.k], r = document.createElement('div'); r.className = 'z3-item'; r.innerHTML = '<span class="z3-av"></span><div><b></b><small></small></div>'; r.querySelector('.z3-av').textContent = f ? d.treasure[0] : '❔'; r.querySelector('b').textContent = f ? d.treasure[1] : '???'; r.querySelector('small').textContent = 'Hidden on ' + d.name; box.appendChild(r); });
+    $('bag').hidden = false;
+  });
+  $('bag-close').addEventListener('click', closeModals);
+  $('goto-btn').addEventListener('click', function () {
+    closeModals(); var box = $('gotolist'); box.innerHTML = '';
+    islands.forEach(function (isl) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.textContent = (state.found[isl.d.k] ? '✅ ' : '🏝️ ') + isl.d.name; b.onclick = function () { var a = Math.atan2(isl.x, isl.z) || 0; me.pos.set(isl.x + Math.sin(a) * (isl.R + 20), isl.y + 8, isl.z + Math.cos(a) * (isl.R + 20)); me.yaw = a + Math.PI; me.speed = 0; closeModals(); }; box.appendChild(b); });
+    $('goto').hidden = false;
+  });
+  $('goto-close').addEventListener('click', closeModals);
+
+  /* ---------- HUD, modals, start ---------- */
+  function hud() { $('stars').textContent = state.stars; $('found').textContent = Object.keys(state.found).length; }
+  var MODALS = ['start', 'bag', 'goto'];
+  function anyModal() { return MODALS.some(function (m) { return !$(m).hidden; }); }
+  function closeModals() { MODALS.forEach(function (m) { if (m !== 'start' || started) $(m).hidden = true; }); keys.clear(); }
+  var keys = Z.controls(anyModal, function (e) { if (!started) return false; if (e.key === 'Escape') { closeModals(); return true; } if (anyModal()) return false; if (e.code === 'KeyE') { openChest(); return true; } });
+  $('prompt').addEventListener('click', openChest); $('act-touch').addEventListener('click', openChest);
+  Z.fullscreen($('fs-btn'), game);
+  var started = false;
+  (function startCard() {
+    ['balloon', 'cloud'].forEach(function (r) { $('ride-' + r).addEventListener('click', function () { state.ride = r; $('ride-balloon').classList.toggle('z3-main', r === 'balloon'); $('ride-cloud').classList.toggle('z3-main', r === 'cloud'); $('colorwrap').hidden = r !== 'balloon'; }); });
+    $('ride-' + state.ride).classList.add('z3-main'); $('colorwrap').hidden = state.ride !== 'balloon';
+    [[0xff6b8a, 0xffe14a], [0x6ec6ff, 0xffffff], [0xb79bff, 0xff9ec8], [0x8fd694, 0xffe14a], [0xff8a3a, 0xe0403a], [0x6ec6ff, 0xb79bff]].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'z3-btn'; b.style.background = 'linear-gradient(90deg,#' + new THREE.Color(c[0]).getHexString() + ' 50%,#' + new THREE.Color(c[1]).getHexString() + ' 50%)'; b.style.width = '54px'; b.style.height = '34px'; b.setAttribute('aria-label', 'balloon colors'); b.onclick = function () { state.c1 = c[0]; state.c2 = c[1]; $('colors').querySelectorAll('button').forEach(function (x) { x.style.outline = ''; }); b.style.outline = '3px solid #6a7aff'; }; if (state.c1 === c[0] && state.c2 === c[1]) b.style.outline = '3px solid #6a7aff'; $('colors').appendChild(b); });
+    if (state.name) { $('start-title').textContent = '🎈 Welcome back, ' + state.name + '!'; $('sname').value = state.name; }
+  })();
+  $('go').addEventListener('click', function () {
+    var nm = Z.niceName($('sname').value); if (!nm) { $('start-err').textContent = nm === null ? 'Let\'s pick a different name! 😊' : 'Please type your name!'; return; }
+    state.name = nm; buildMe(); if (state.pos) me.pos.set(state.pos[0], state.pos[1], state.pos[2]); save(); $('start').hidden = true; started = true; hud();
+    news('🎈 Up, up and away, ' + nm + '! Fly with W A S D, Space to go up, C to go down. Collect ⭐ stars!');
+    setTimeout(function () { news('🏝️ Every island has a hidden 🗝️ treasure chest. Can you find all 10?'); }, 5000);
+  });
+
+  /* ---------- Loop ---------- */
+  var clock = new THREE.Clock(), camSt = {}, saveT = 0;
+  function loop() {
+    var dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; W.resize();
+    if (started && !anyModal()) fly(dt, t);
+    if (started) { check(t); Z.follow(camera, camSt, me.obj.position, me.yaw, state.ride === 'balloon' ? 26 : 14, state.ride === 'balloon' ? 15 : 6, dt, state.ride === 'balloon' ? 2 : 1.5); saveT += dt; if (saveT > 20) { saveT = 0; save(); } }
+    else { camera.position.set(Math.sin(t * 0.08) * 90, 60, Math.cos(t * 0.08) * 90); camera.lookAt(0, 20, 0); }
+    stars.forEach(function (s, i) { s.rotation.y += dt * 2; s.position.y += Math.sin(t * 2 + i) * 0.01; });
+    driftClouds.forEach(function (c, i) { c.position.x += dt * (1 + i % 3); if (c.position.x > 320) c.position.x = -320; });
+    spinners.forEach(function (s) { s.rotation[s.userData.axis || 'z'] += dt * 0.8; });
+    waters.forEach(function (w) { w.material.opacity = 0.6 + Math.sin(t * 6) * 0.15; });
+    birds.forEach(function (b) { b.a += b.sp * dt; var x = b.c.x + Math.cos(b.a) * b.r, z = b.c.z + Math.sin(b.a) * b.r; b.m.position.set(x, b.c.y + b.h + Math.sin(t + b.r) * 2, z); b.m.rotation.y = b.a + Math.PI; Z.animatePet(b.m, t, 2, null); });
+    islands.forEach(function (isl) { if (!state.found[isl.d.k]) isl.glow.material.opacity = 0.15 + Math.sin(t * 3) * 0.1; });
+    Z.runFx(scene, fx, dt); W.renderer.render(scene, camera); requestAnimationFrame(loop);
+  }
+  ISLANDS.forEach(function (d, n) { if (state.found[d.k]) { islands[n].lid.rotation.x = -1.3; islands[n].glow.material.opacity = 0; } });
+  hud(); requestAnimationFrame(loop);
+  window.__g = { me: me, state: function () { return state; }, islands: islands, stars: stars, openChest: openChest };
+})();
+
+</script>
+{% endraw %}
